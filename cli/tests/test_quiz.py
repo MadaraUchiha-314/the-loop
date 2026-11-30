@@ -1333,6 +1333,19 @@ def test_quiz_published_agrees_with_the_gate_on_what_a_location_is(
         assert posted.status == "pass" and "gh api" in github.posted[-1][3]
 
 
+def test_the_escape_rule_is_spelled_out_wherever_the_agent_is_told_to_fill_the_block():
+    """Abuse case 7 — the instruction that keeps `</script>` inert must name the
+    escape sequence itself; "write `<` as `<`" protects nothing."""
+    root = Path(__file__).resolve().parents[2]
+    escape = chr(92) + "u003c"
+    for relative in (
+        "skills/the-loop/reference/quiz.md",
+        "commands/quiz.md",
+        "skills/the-loop/templates/quiz.html",
+    ):
+        assert escape in (root / relative).read_text(encoding="utf-8"), relative
+
+
 def test_check_reports_a_bypassed_gate_as_no_quiz_not_as_waiting(spec_dir, github):
     """R3.3 — after a `micro` bypass, `check` scores the gate nobody was asked at:
     satisfied, with a message that tells it from an attested pass and from a

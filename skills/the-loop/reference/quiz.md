@@ -155,7 +155,7 @@ Copy it to `docs/specs/<id>/quiz/spec-quiz.html` or `code-quiz.html`, then:
 - **Add no HTML of your own, and never edit the engine script.** The engine renders
   every string of the block with `textContent`, shows the parts the block carries and
   picks the notes.
-- **Inside the block, write every `<` as `<`.** A literal `</script>` in any string
+- **Inside the block, write every `<` as `\u003c`.** A literal `</script>` in any string
   ends the block early and turns the rest of the page into live markup. Spec, ticket and
   diff text is untrusted: it goes into the block as a string, never into the page as
   markup.

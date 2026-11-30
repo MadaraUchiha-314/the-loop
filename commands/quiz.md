@@ -44,7 +44,7 @@ only the procedure.
 4. **Fill the template**
    `${CLAUDE_PLUGIN_ROOT}/skills/the-loop/templates/quiz.html`: the header's
    placeholders and the one JSON block. Add no HTML of your own. Write every `<` inside
-   the block as `<`.
+   the block as `\u003c`.
 
 5. **Publish, in two places:**
    - Run the evidence redaction pass over the page, then commit it as
