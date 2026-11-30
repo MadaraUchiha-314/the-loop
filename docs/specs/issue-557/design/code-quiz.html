@@ -1,0 +1,251 @@
+<!doctype html>
+<!--
+  Design prototype for issue-557: the quiz page in its fullest form, a code quiz
+  with Part 1 (the spec, carried over) and Part 2 (the change).
+  It is the proposed templates/quiz.html filled with sample questions about
+  issue-557 itself. Self-contained: no network fetch, no external script, style
+  or font.
+
+  What the other forms look like (set "kind" and "part1" in the QUIZ block):
+  - spec quiz:                 {"kind": "spec", "questions": [...]}
+                               one list, no part headings, no note.
+  - code quiz without Part 1:  {"kind": "code", "part2": {...}}
+                               one list, no part headings, no note.
+  - Part 1 regenerated:        "part1": {"origin": "regenerated", ...}
+                               the note says the spec changed; no jump link.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>issue-557 code quiz</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --surface: #ffffff; --text: #1d1d1f; --muted: #5b5b66;
+    --border: #e2e0da; --accent: #3b5bdb; --accent-soft: #e8ecfd;
+    --ok: #1e7a46; --ok-soft: #e3f4ea; --no: #b3261e; --no-soft: #fbe7e5;
+    --callout: #fff7e0; --callout-border: #e8c766; --code-bg: #f3f2ee;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16171b; --surface: #1e2026; --text: #ececf1; --muted: #a3a3b0;
+      --border: #33353d; --accent: #8ea4ff; --accent-soft: #262c45;
+      --ok: #6fd39a; --ok-soft: #173426; --no: #ff8f86; --no-soft: #3a1e1c;
+      --callout: #2c2817; --callout-border: #7a6728; --code-bg: #24262d;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16171b; --surface: #1e2026; --text: #ececf1; --muted: #a3a3b0;
+    --border: #33353d; --accent: #8ea4ff; --accent-soft: #262c45;
+    --ok: #6fd39a; --ok-soft: #173426; --no: #ff8f86; --no-soft: #3a1e1c;
+    --callout: #2c2817; --callout-border: #7a6728; --code-bg: #24262d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  header .meta { color: var(--muted); font-size: 14px; }
+  header h1 { font-size: 26px; line-height: 1.25; margin: 4px 0 8px; }
+  .badge {
+    display: inline-block; padding: 1px 8px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px;
+  }
+  h2 { font-size: 20px; margin: 32px 0 8px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px;
+         background: var(--code-bg); padding: 1px 4px; border-radius: 4px; }
+  a { color: var(--accent); }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+  .callout {
+    background: var(--callout); border-left: 4px solid var(--callout-border);
+    padding: 10px 14px; border-radius: 6px; margin: 14px 0;
+  }
+  .progress { color: var(--muted); font-size: 14px; }
+  .q { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin: 14px 0; }
+  .q legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
+  .q fieldset { border: 0; margin: 0; padding: 0; }
+  .opt {
+    display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; margin: 4px 0;
+    border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+  }
+  .opt input { margin-top: 5px; }
+  .opt:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .feedback { margin-top: 10px; padding: 8px 12px; border-radius: 8px; }
+  .feedback.ok { background: var(--ok-soft); }
+  .feedback.no { background: var(--no-soft); }
+  .feedback .verdict { font-weight: 700; }
+  .feedback.ok .verdict { color: var(--ok); }
+  .feedback.no .verdict { color: var(--no); }
+  .done { border-top: 1px solid var(--border); margin-top: 32px; padding-top: 16px; }
+  .done ul { margin: 6px 0 0; padding-left: 20px; }
+  .note { color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <div class="meta">issue-557 · github:MadaraUchiha-314/the-loop#557 · <span class="badge" data-kind></span> <span class="badge">depth: deep</span></div>
+    <h1>Quiz only: standalone quizzes, and a code quiz every reviewer can see</h1>
+    <div class="meta">Written by the-loop from the approved spec and the diff. Nobody sees your answers: the-loop records only that you took it.</div>
+  </header>
+
+  <!-- The engine fills these two sections from the QUIZ block and hides what
+       the block does not carry. Nothing in them is written per work item. -->
+  <section id="part-1" aria-labelledby="part-1-title" hidden>
+    <h2 id="part-1-title">Part 1: the spec</h2>
+    <div class="callout" data-part1-note></div>
+    <p class="progress" data-progress="part1" aria-live="polite"></p>
+    <div data-questions="part1"></div>
+  </section>
+
+  <section id="part-2" aria-labelledby="part-2-title">
+    <h2 id="part-2-title" data-part2-title hidden>Part 2: the change</h2>
+    <p class="progress" data-progress="part2" aria-live="polite"></p>
+    <div data-questions="part2"></div>
+  </section>
+
+  <section class="done" aria-labelledby="done-title">
+    <h2 id="done-title">When you are done</h2>
+    <ul data-done></ul>
+  </section>
+</main>
+
+<!-- QUIZ: the only part written per work item. "answer" is the 0-based index of
+     the correct option; positions are fixed by the author and balanced. Write
+     every "<" as <. -->
+<script type="application/json" id="quiz">
+{"kind": "code",
+ "part1": {"origin": "carried", "questions": [
+  {"q": "A reviewer who is not an authorized user replies `the-loop quiz-taken` on the pull request. What happens to the code-quiz gate?",
+   "options": ["It passes, because someone has now taken the quiz.",
+               "Nothing: the reply is shown in the table and the gate still waits for the author's box.",
+               "It is refused and logged as an unauthorized command, like every other keyword."],
+   "answer": 1,
+   "why": "The two roles use two mechanisms on purpose. The author's ticked box is the gate, and only an authorized tick passes it. A reviewer's reply is visibility only, so it can be accepted from anyone without widening who may move a work item. Refusing it would defeat the point: most reviewers are not authorized users."},
+  {"q": "Why is each quiz committed to the branch as well as published as an artifact?",
+   "options": ["The artifact is private to the operator, so a reviewer could not open it.",
+               "The gate reads the committed file to check the answers.",
+               "Artifacts expire, and the committed file is the backup."],
+   "answer": 0,
+   "why": "An artifact belongs to the operator's Claude account, and the reviewers the code quiz is for usually have no access to it. Anyone with repository access can open the committed file. The gate never reads answers at all: the quiz is self-attested."},
+  {"q": "The spec changes after the author took the spec quiz but before tasks are broken down. What does the spec-quiz gate do?",
+   "options": ["It stays passed, because the author already attested.",
+               "It passes again automatically with a note in the log.",
+               "It routes back as stale, and a fresh quiz and a fresh comment follow."],
+   "answer": 2,
+   "why": "The attestation is about a particular spec. The quiz comment carries a digest of the spec files, so a changed spec makes the old tick an answer to a different question. Routing back keeps the rule that the author attests to the spec as it is."}
+ ]},
+ "part2": {"questions": [
+  {"q": "A `the-loop quiz-taken` comment also contains a markdown table row and an HTML comment shaped like the banner's marker. What reaches the pull request description?",
+   "options": ["The commenter's login, as GitHub reports it, and nothing from the comment's text.",
+               "The table row, escaped so that it renders as text.",
+               "Nothing: a comment with extra text is refused."],
+   "answer": 0,
+   "why": "The trust boundary is that only identity crosses. The table is rebuilt from recorded logins and the pull request's reviewers, so no comment text can reach the description at all. Escaping the text would still let an untrusted person choose what the-loop writes under the operator's name."},
+  {"q": "The description holds two pairs of banner markers. What does the-loop do when the table needs an update?",
+   "options": ["It rewrites the first pair and removes the second.",
+               "It leaves the description alone and keeps the table in its own comment.",
+               "It rewrites both pairs so that they agree."],
+   "answer": 1,
+   "why": "With malformed markers the-loop cannot know which block is its own, and a wrong guess deletes somebody's text. Failing closed means not writing. The fallback comment is one the-loop authored, so editing it in place is always safe."},
+  {"q": "Two events arrive out of order: a review request is removed, then an older `quiz-taken` reply from the same person is processed. What does the table show?",
+   "options": ["No row, because the removal was the later event.",
+               "A row marked not yet, because the request was removed.",
+               "A row marked taken, because the person replied."],
+   "answer": 2,
+   "why": "The table is rebuilt from recorded state on every update, never patched from the event that triggered it. A recorded reply is state, and a person who replied keeps their row whatever happens to the review request. That is what makes the update safe to repeat and to reorder."}
+ ]}}
+</script>
+
+<!-- ENGINE: never edited per work item. Every string from the QUIZ block is set
+     with textContent. Feedback nodes are created only after a selection, so
+     neither styling, option order nor labels reveal an answer beforehand. -->
+<script>
+(function () {
+  "use strict";
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function all(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+
+  var data;
+  try { data = JSON.parse(document.getElementById("quiz").textContent); } catch (err) {
+    document.getElementById("part-2").appendChild(el("p", "note", "This quiz could not be loaded."));
+    return;
+  }
+  var code = data.kind === "code";
+  var part1 = code && data.part1 && data.part1.questions && data.part1.questions.length ? data.part1 : null;
+  var part2 = code ? ((data.part2 && data.part2.questions) || []) : (data.questions || []);
+
+  all("[data-kind]").forEach(function (n) { n.textContent = code ? "code quiz" : "spec quiz"; });
+
+  function render(key, questions) {
+    var host = document.querySelector('[data-questions="' + key + '"]');
+    var progress = document.querySelector('[data-progress="' + key + '"]');
+    var answered = 0;
+    function tally() { progress.textContent = answered + " of " + questions.length + " answered"; }
+    questions.forEach(function (item, qi) {
+      var box = el("div", "q"), fs = el("fieldset");
+      fs.appendChild(el("legend", null, (qi + 1) + ". " + item.q));
+      var seen = false, feedback = null;
+      item.options.forEach(function (text, oi) {
+        var label = el("label", "opt"), input = document.createElement("input");
+        input.type = "radio"; input.name = key + "-q" + qi; input.value = String(oi);
+        label.appendChild(input); label.appendChild(el("span", null, text));
+        input.addEventListener("change", function () {
+          if (!seen) { seen = true; answered += 1; tally(); }
+          if (feedback) feedback.remove();
+          var right = oi === item.answer;
+          feedback = el("div", "feedback " + (right ? "ok" : "no"));
+          feedback.setAttribute("role", "status");
+          feedback.appendChild(el("span", "verdict", right ? "Correct. " : "Not quite. "));
+          if (!right) feedback.appendChild(el("span", null, "The answer is: " + item.options[item.answer] + " "));
+          feedback.appendChild(el("span", null, item.why));
+          box.appendChild(feedback);
+        });
+        fs.appendChild(label);
+      });
+      box.appendChild(fs); host.appendChild(box);
+    });
+    tally();
+  }
+
+  if (part1) {
+    document.getElementById("part-1").hidden = false;
+    document.querySelector("[data-part2-title]").hidden = false;
+    var note = document.querySelector("[data-part1-note]");
+    if (part1.origin === "regenerated") {
+      note.textContent = "The spec changed after the spec quiz, so these questions are new. Author and reviewers: take this part.";
+    } else {
+      note.appendChild(el("span", null, "Author: you can skip this part if you took the spec quiz before code was generated. "));
+      var jump = el("a", null, "Go to Part 2");
+      jump.href = "#part-2";
+      note.appendChild(jump);
+      note.appendChild(el("span", null, ". Reviewers: take both parts."));
+    }
+    render("part1", part1.questions);
+  }
+  render("part2", part2);
+
+  var done = document.querySelector("[data-done]");
+  function line(lead, rest, keyword) {
+    var li = el("li");
+    li.appendChild(el("strong", null, lead));
+    li.appendChild(el("span", null, rest));
+    if (keyword) { li.appendChild(el("code", null, keyword)); li.appendChild(el("span", null, " on the pull request.")); }
+    done.appendChild(li);
+  }
+  if (code) {
+    line("Author: ", "tick the box in the-loop's quiz comment on the pull request.");
+    line("Reviewer: ", "reply ", "the-loop quiz-taken");
+  } else {
+    line("Author: ", "tick the box in the-loop's quiz comment on the work item.");
+  }
+})();
+</script>
+</body>
+</html>

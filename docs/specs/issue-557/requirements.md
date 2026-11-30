@@ -144,10 +144,10 @@ not ask me to attest to an empty page.
    and Part 2 of the code quiz are classified separately.
 2. WHEN a quiz has no questions at all THEN the agent SHALL publish no page and SHALL
    write the record with depth `micro`.
-3. WHEN a human quiz node is entered and its record says depth `micro` THEN the system
-   SHALL post no quiz comment, SHALL pass the gate without a tick, and SHALL record the
-   pass as `micro`, distinguishable in the event log and in `the-loop check` from an
-   attested pass.
+3. WHEN a quiz's record says depth `micro` THEN the system SHALL post no quiz comment,
+   SHALL NOT wait for a tick at that quiz's human node, and SHALL record the bypass as
+   `micro`, distinguishable in the event log and in `the-loop check` from an attested
+   pass and from a declared skip.
 4. IF Part 2 of the code quiz is `micro` and Part 1 is present THEN the code quiz SHALL
    still be published with Part 1 only, and the `code-quiz` gate SHALL work as for any
    other code quiz.
