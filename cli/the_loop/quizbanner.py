@@ -218,9 +218,12 @@ def place(body: str, block: str) -> Optional[str]:
       start — is not ours to resolve: ``None``.
     """
     starts, ends = body.count(BANNER_START), body.count(BANNER_END)
+    # The block takes the description's own line endings, on insert and on
+    # replace alike — a description edited in a browser is CRLF, and a block
+    # that changed its endings between two writes would never compare equal.
+    newline = "\r\n" if "\r\n" in body else "\n"
+    shaped = block.replace("\r\n", "\n").replace("\n", newline)
     if starts == 0 and ends == 0:
-        newline = "\r\n" if "\r\n" in body else "\n"
-        shaped = block.replace("\n", newline)
         heading = _SHORT_VERSION.search(body)
         if not heading:
             return shaped + (newline * 2 + body if body else newline)
@@ -234,7 +237,7 @@ def place(body: str, block: str) -> Optional[str]:
     start, end = body.index(BANNER_START), body.index(BANNER_END)
     if end < start:
         return None
-    return body[:start] + block + body[end + len(BANNER_END) :]
+    return body[:start] + shaped + body[end + len(BANNER_END) :]
 
 
 def _without_banner(body: str) -> Optional[str]:
