@@ -133,8 +133,10 @@ def _record_location(path: Path) -> str:
     found = _LOCATION.search(text)
     value = found.group("value").strip() if found else ""
     # The template's own placeholder is not a location: a record copied and
-    # never filled in must block, not link the author to "<…>".
-    return "" if value.startswith("<") else value
+    # never filled in must block, not link the author to "<…>". Nor is `none`,
+    # which is what a quiz with no page records.
+    unset = value.startswith("<") or value.strip("`").lower() == "none"
+    return "" if unset else value
 
 
 def _record_artifact(path: Path) -> str:

@@ -1289,6 +1289,19 @@ def test_with_the_quiz_declared_skipped_the_briefing_takes_its_ordinary_edge(spe
     )
 
 
+def test_quiz_published_blocks_a_quiz_with_questions_whose_location_is_none(spec_dir):
+    """R5.7 — `none` is what a `micro` record writes; with questions it is no location."""
+    _page(spec_dir)
+    _record(spec_dir, "none")
+    ctx = _ctx(
+        spec_dir,
+        node="spec-quiz-write",
+        params={"record": "evidence/spec-quiz.md", "page": "quiz/spec-quiz.html"},
+    )
+    result = quiz.quiz_published(ctx)
+    assert result.status == "block" and "Location" in result.messages[0].text
+
+
 def test_check_reports_a_bypassed_gate_as_no_quiz_not_as_waiting(spec_dir, github):
     """R3.3 — after a `micro` bypass, `check` scores the gate nobody was asked at:
     satisfied, with a message that tells it from an attested pass and from a
