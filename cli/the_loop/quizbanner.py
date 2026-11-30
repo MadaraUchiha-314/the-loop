@@ -242,8 +242,8 @@ def place(body: str, block: str) -> Optional[str]:
       from the first to the second is replaced, and not one other character.
     - No marker at all: the block is inserted at the end of *The short
       version* section — before the next ``#`` or ``##`` heading — or, when the
-      description has no such section, at the very top. Existing text is moved,
-      never changed.
+      description has no such section, at the very top. Existing text is never
+      changed, blank lines included: characters are only added.
     - Anything else — a marker without its pair, two pairs, an end before its
       start — is not ours to resolve: ``None``.
     """
@@ -257,10 +257,13 @@ def place(body: str, block: str) -> Optional[str]:
         end = _section_end(body)
         if end is None:
             return shaped + (newline * 2 + body if body else newline)
-        if end == len(body):
-            return body.rstrip("\r\n") + newline * 2 + shaped + newline
-        head = body[:end].rstrip("\r\n")
-        return head + newline * 2 + shaped + newline * 2 + body[end:]
+        # Only ever add: whatever blank lines the author left stay where they
+        # are, and just enough are added for the block to stand on its own.
+        head, rest = body[:end], body[end:]
+        trailing = len(head) - len(head.rstrip("\r\n"))
+        have = head[len(head) - trailing :].count("\n")
+        lead = newline * max(0, 2 - have) if head else ""
+        return head + lead + shaped + (newline * 2 if rest else newline) + rest
     if starts != 1 or ends != 1:
         return None
     start, end = body.index(BANNER_START), body.index(BANNER_END)

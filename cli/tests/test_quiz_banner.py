@@ -263,6 +263,41 @@ def test_place_inserts_at_the_end_of_a_short_version_that_is_the_last_section():
     assert place(body, BLOCK) == f"## The short version\n\nOnly this.\n\n{BLOCK}\n"
 
 
+@pytest.mark.parametrize(
+    "body",
+    [
+        "## The short version\n\nText.\n\n\n\n\n## Guided tour\n",
+        "## The short version\n\nText.\n## Guided tour\n",
+        "## The short version\n\nText.",
+        "## The short version\n\nText.\n\n\n\n",
+        "## The short version\r\n\r\nText.\r\n\r\n\r\n## Guided tour\r\n",
+        "intro   \n\n## The short version\n\t\n## Next\n\ntail  \n\n",
+        "no heading at all\n\n\n",
+    ],
+)
+def test_place_insertion_only_adds_characters(body):
+    """R8.9 — every character of the description survives, in order; the
+    banner and its separating newlines are the only additions."""
+    placed = place(body, BLOCK)
+    assert placed is not None
+    shaped = BLOCK.replace("\n", "\r\n") if "\r\n" in body else BLOCK
+    start = placed.index(shaped)
+    before, after = placed[:start], placed[start + len(shaped) :]
+    # `before` is a prefix of the body plus only newlines; `after` is only
+    # newlines plus the rest of the body.
+    cut = len(before.rstrip("\r\n")) if not body.startswith(before) else len(before)
+    assert body.startswith(before[:cut])
+    assert set(before[cut:]) <= {"\r", "\n"}
+    kept = (
+        len(before)
+        if body.startswith(before)
+        else max(n for n in range(len(before) + 1) if body.startswith(before[:n]))
+    )
+    rest = body[kept:]
+    assert after.endswith(rest) and set(after[: len(after) - len(rest)]) <= {"\r", "\n"}
+    assert place(placed, BLOCK) == placed
+
+
 def test_place_goes_to_the_top_without_a_short_version_heading():
     body = "Fixes #7.\n\nSome notes.\n"
     assert place(body, BLOCK) == f"{BLOCK}\n\n{body}"
