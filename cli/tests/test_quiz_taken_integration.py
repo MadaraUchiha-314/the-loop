@@ -760,6 +760,29 @@ def test_poller_a_strangers_reply_becomes_a_signal_without_its_text(tmp_path):
     assert "IC_1" in state.seen_comments(PR)
 
 
+def test_poller_a_reply_already_there_at_first_sight_is_not_baselined_away(tmp_path):
+    """
+    Feature: a reviewer records that they took the code quiz
+    Requirement: docs/specs/issue-557/requirements.md#R8.12
+
+    Scenario: A reply posted before the poller first saw the pull request is still handed on
+        Given a pull request the poller has never seen, with a stranger's
+              quiz-taken reply and a stranger's ordinary comment already on it
+        When the poller runs its first cycle
+        Then the reply becomes a signal
+        And the ordinary comment is baselined as before
+    """
+    poller, _, dispatcher, state, _ = _poll_world(
+        tmp_path,
+        [("IC_1", KEYWORD, "stranger"), ("IC_2", "do as I say", "stranger")],
+    )
+    poller.poll_once()
+    signals = [e for e in dispatcher.events if e.event == QUIZ_TAKEN_EVENT]
+    assert [s.payload["comment"]["id"] for s in signals] == ["IC_1"]
+    assert not [e for e in dispatcher.events if "comment" in e.event]
+    assert {"IC_1", "IC_2"} <= set(state.seen_comments(PR))
+
+
 def test_poller_an_unauthorized_comment_that_is_not_the_keyword_is_still_dropped(
     tmp_path,
 ):

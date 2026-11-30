@@ -1444,6 +1444,15 @@ class Poller:
         # authorized user's instruction (issue-197).
         if first_sight:
             pending = self._pending_control_ids(ref, comments, provider, item.provider)
+            # A reviewer's `quiz-taken` already on the thread is the same kind
+            # of thing: a statement nobody has recorded yet, not conversation
+            # to baseline away. It goes down the comment path below, where it
+            # becomes a body-less signal like one posted after first sight.
+            pending |= {
+                c.id
+                for c in comments
+                if c.id and self._is_quiz_reply(item, c, provider)
+            }
             self.state.baseline_comments(
                 ref,
                 [cid for cid in live_ids if cid not in pending],
@@ -1516,12 +1525,7 @@ class Poller:
             # comment itself is resolved and never becomes a candidate, so it
             # can reach no session whoever wrote it. Conversation comments only
             # — a review body is input for the session, not a keyword's place.
-            if (
-                item.provider == "github"
-                and (comment.raw or {}).get("kind", "conversation") == "conversation"
-                and provider.comment_origin(comment) != ORIGIN_SELF
-                and open_command(comment.body, self.control)
-            ):
+            if self._is_quiz_reply(item, comment, provider):
                 self.dispatcher.handle(
                     quiz_taken_event(
                         refs,
@@ -1679,6 +1683,23 @@ class Poller:
             return is_authorized(actor, self.authorized_users)
         principals = getattr(getattr(self.dispatcher, "config", None), "principals", [])
         return is_authorized_on(provider, actor, principals or [])
+
+    def _is_quiz_reply(
+        self, item: WorkItem, comment: Comment, provider: PollProvider
+    ) -> bool:
+        """Is this comment a reviewer's open `quiz-taken` keyword?
+
+        A GitHub conversation comment — a review body is input for a session,
+        not a keyword's place — that is not the-loop's own and is exactly the
+        keyword. Who wrote it is deliberately not asked: this is the one keyword
+        that needs no authorization.
+        """
+        return bool(
+            item.provider == "github"
+            and (comment.raw or {}).get("kind", "conversation") == "conversation"
+            and provider.comment_origin(comment) != ORIGIN_SELF
+            and open_command(comment.body, self.control)
+        )
 
     def _pending_control_ids(
         self,
