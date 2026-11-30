@@ -77,22 +77,17 @@ Not phases. The requirements, design, testing plan and task list become one page
 
 Ticking both uses the default — the ticked one above. On any other harness the-loop ignores these boxes. The markdown files stay the source of truth either way, every gate still reads them, and an edit made in the doc is feedback the session folds into the file.
 
-h4. 🎓 Explain the change and quiz the author?
+h4. 🎓 Quiz the author before code generation, and the author and reviewers before review?
 
-*Default:* yes — already ticked. Untick it to skip all three.
+*Default:* yes — already ticked. Untick it to skip both quizzes.
 
-* (/) {{explainer}} — a spec explainer and quiz before code generation, an explainer of the change for the reviewer, and a code quiz before review is requested.
-
-🧪 Experiments, off unless you tick them (they need {{explainer}} ticked):
-
-* (x) {{explainer-slides}} — the explainer as a slide deck, one idea per slide.
-* (x) {{explainer-flashcards}} — flashcards on the spec and the change, question on the front.
+* (/) {{quiz}} — a spec quiz before code generation, and a code quiz for the author and every reviewer before review is requested.
 
 *ℹ️ What this means*
 
-The author reads a plain-language explainer of the approved spec and takes a short quiz before any code is generated, then the same for the finished change before review is requested — each time by ticking one box on the-loop's comment. The reviewer starts from the explainer of the change.
+The author takes a short quiz on the approved spec before any code is generated, and a quiz on the finished change before review is requested — each time by ticking one box on the-loop's comment. The code quiz is announced at the top of the pull request for every reviewer too, with a table of who has taken it. Nobody's answers are recorded.
 
-Unticked, the four nodes behind it ({{spec-explainer}}, {{spec-quiz}}, {{code-explainer}}, {{code-quiz}}) are declared skipped in your name, like any phase.
+Unticked, the four nodes behind it ({{spec-quiz-write}}, {{spec-quiz}}, {{code-quiz-write}}, {{code-quiz}}) are declared skipped in your name, like any phase.
 
 h4. 🧵 How many sessions should this work item's pull requests get?
 

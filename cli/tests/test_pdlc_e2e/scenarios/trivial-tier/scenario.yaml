@@ -27,7 +27,7 @@ steps:
         - [ ] evidence
         - [ ] capability-docs
         - [ ] reviewer-briefing
-        - [ ] `explainer`
+        - [ ] `quiz`
   - emit: {artifact: evidence/verification.md, fixture: evidence-verification.md}
   - complete: {node: implementation}
   - complete: {node: verification}
@@ -47,7 +47,7 @@ expect:
     - design-critic-review~
     - test-planning~
     - design-approval~
-    - spec-explainer~
+    - spec-quiz-write~
     - spec-quiz~
     - tasks-breakdown~
     - implementation
@@ -55,7 +55,7 @@ expect:
     - self-review~
     - critic-review~
     - security-review~
-    - code-explainer~
+    - code-quiz-write~
     - evidence~
     - capability-docs~
     - reviewer-briefing~
@@ -70,9 +70,14 @@ expect:
   events:
     - {event: graph.skips_declared, via: selection}
     - {event: graph.node_skipped, node: requirements-definition, via: selection, by: "@owner"}
+    # issue-557: the unticked `quiz` row is four skips under one token.
+    - {event: graph.node_skipped, node: spec-quiz-write, via: selection, token: quiz, by: "@owner"}
+    - {event: graph.node_skipped, node: spec-quiz, via: selection, token: quiz, by: "@owner"}
     - {event: graph.advanced, node: phase-selection, to: implementation, outcome: selected}
     - {event: graph.advanced, node: implementation, to: verification, outcome: pass}
     - {event: graph.node_skipped, node: self-review, via: selection}
     - {event: graph.node_skipped, node: security-review, via: selection}
+    - {event: graph.node_skipped, node: code-quiz-write, via: selection, token: quiz, by: "@owner"}
+    - {event: graph.node_skipped, node: code-quiz, via: selection, token: quiz, by: "@owner"}
     - {event: graph.advanced, node: verification, to: human-approval, outcome: pass}
     - {event: graph.completed, node: complete}

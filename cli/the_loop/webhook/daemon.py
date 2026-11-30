@@ -238,6 +238,11 @@ def _build_ingress(routing_config: dict, gh_webhook_config: dict):
         principals=config.principals,
         # A PR naming a registered Jira key routes to it (issue-475, §C9).
         jira_linkage=jira_linkage(whole, dispatcher.registry),
+        # The open `quiz-taken` keyword and the quiz banner's reviewer bell
+        # (issue-557): the router recognises the one keyword anyone may type,
+        # and tells the dispatcher which pull request's reviewers changed.
+        control=config.control,
+        banner_bell=dispatcher.refresh_quiz_banner,
     )
 
     # The Jira doorbell (issue-475, design §C8): built only with the Jira
@@ -280,6 +285,7 @@ def _build_ingress(routing_config: dict, gh_webhook_config: dict):
         router.auto_execute_labels = list(new.auto_execute_labels)
         router.authorized_users = resolve_authorized_users(new.authorized_users)
         router.principals = list(new.principals)
+        router.control = new.control  # the open keyword may have been re-spelled
         # The whole document, not `routing`: `repositories` is a top-level sibling.
         router.repositories = repository_bounds(cfg)
         router.jira_linkage = jira_linkage(cfg, dispatcher.registry)

@@ -397,6 +397,12 @@ class Graph:
     #: the whole set. Compile-validated — every member is a declared, skippable
     #: node — so no set can smuggle a protected gate into the vocabulary.
     skip_sets: Dict[str, Tuple[str, ...]] = field(default_factory=dict)
+    #: Names this graph used to use, each mapped to the node id or skip-set
+    #: name that replaced it (issue-557). State written before a rename still
+    #: names the old one, so every read of a stored id goes through
+    #: :meth:`current_name`. Compile-validated: a target must exist, and an old
+    #: name may not shadow a live one.
+    renamed: Dict[str, str] = field(default_factory=dict)
     #: This REPOSITORY's own hooks (issue-248), by ``x-`` name. Carried on the
     #: compiled graph rather than in the process-global registry because a daemon
     #: walks several repositories in one process, and two of them may legitimately
@@ -421,6 +427,11 @@ class Graph:
             raise GraphConfigError(
                 f"unknown node {node_id!r}; declared nodes are: {', '.join(self.nodes)}"
             ) from None
+
+    def current_name(self, name: str) -> str:
+        """``name`` as this graph spells it today — a renamed node id or
+        skip-set token resolved, anything else returned unchanged (issue-557)."""
+        return self.renamed.get(name, name)
 
     def edges_from(self, node_id: str) -> List[Edge]:
         return [e for e in self.edges if e.source == node_id]
@@ -450,7 +461,7 @@ class Graph:
         accepted: Dict[str, str] = {}
         rejected: List[str] = []
         for raw in tokens:
-            token = str(raw).strip()
+            token = self.current_name(str(raw).strip())
             if not token:
                 continue
             if token in self.skip_sets:
@@ -715,6 +726,24 @@ def compile_graph(
             resolved.append(member_id)
         skip_sets[str(set_name)] = tuple(resolved)
 
+    renamed: Dict[str, str] = {}
+    raw_renamed = data.get("renamed") or {}
+    if not isinstance(raw_renamed, Mapping):
+        raise GraphConfigError("renamed must be a mapping of old name -> new name")
+    for old, new in raw_renamed.items():
+        old_name, new_name = str(old), str(new)
+        if old_name in nodes or old_name in skip_sets:
+            raise GraphConfigError(
+                f"renamed lists {old_name!r}, which this graph still declares — "
+                "an old name may not shadow a live one (issue-557)"
+            )
+        if new_name not in nodes and new_name not in skip_sets:
+            raise GraphConfigError(
+                f"renamed maps {old_name!r} to {new_name!r}, which is neither a "
+                "declared node nor a skip set (issue-557)"
+            )
+        renamed[old_name] = new_name
+
     return Graph(
         nodes=nodes,
         edges=edges,
@@ -722,8 +751,40 @@ def compile_graph(
         version=int(data.get("version", 1)),
         name=str(data.get("name", "")),
         skip_sets=skip_sets,
+        renamed=renamed,
         _index=index,
     )
+
+
+_RENAMES: Dict[str, Dict[str, str]] = {}
+
+_LOOP_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+
+
+def shipped_renames(loop: str = "") -> Dict[str, str]:
+    """The ``renamed`` table of the shipped loop ``loop`` — old name -> new name.
+
+    What the state loader translates stored node ids with (issue-557). It reads
+    the YAML's one mapping without compiling the graph, so it needs no hook
+    registry and can be called from the state module. ``loop`` comes from a state
+    file, which an agent can write: a name that is not a plain loop name, or that
+    names no shipped graph (an operator's own loop), has no table.
+    """
+    name = loop or PDLC_WORK_ITEM_LOOP
+    if name not in _RENAMES:
+        table: Dict[str, str] = {}
+        if _LOOP_NAME.match(name):
+            try:
+                raw = yaml.safe_load(
+                    shipped_graph_path(name).read_text(encoding="utf-8")
+                )
+            except (GraphConfigError, OSError, yaml.YAMLError):
+                raw = None
+            renamed = raw.get("renamed") if isinstance(raw, Mapping) else None
+            if isinstance(renamed, Mapping):
+                table = {str(old): str(new) for old, new in renamed.items()}
+        _RENAMES[name] = table
+    return dict(_RENAMES[name])
 
 
 _CACHE: Dict[Tuple[str, str, str, str], Graph] = {}

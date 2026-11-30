@@ -225,6 +225,8 @@ query($owner: String!, $name: String!, $labels: [String!], $first: Int!, $after:
         author { login }
         labels(first: 100) { nodes { name } }
         closingIssuesReferences(first: 50) { nodes { number } }
+        reviewRequests(first: 50) { nodes { requestedReviewer { ... on User { login } } } }
+        latestReviews(first: 50) { nodes { author { login } } }
       }
     }
   }
@@ -356,6 +358,10 @@ class GhItem:
     body: str = ""  # PRs only (closing keywords live here)
     # PRs only: issue numbers GitHub itself reports the PR as closing (issue-93)
     linked_issues: List[int] = field(default_factory=list)
+    # PRs only: who is asked to review and who has reviewed, as one comparable
+    # string (issue-557). The poller compares it cycle to cycle to learn that a
+    # pull request's reviewers changed; nothing reads the logins out of it.
+    reviewers: str = ""
 
 
 # ---------------------------------------------------------------- the config
@@ -1237,6 +1243,107 @@ class GitHubClient:
             )
         return data
 
+    # -- the quiz banner (issue-557) ----------------------------------------------
+
+    def pull_people(
+        self, owner: str, repo: str, number: int, host: str = ""
+    ) -> Dict[str, Any]:
+        """Who a pull request involves, and its description (issue-557).
+
+        ``{author, body, state, requested, reviewed}`` — ``requested`` the
+        logins whose review is asked for (teams are not people and are left
+        out), ``reviewed`` the logins of every submitted review, an approval
+        with no text included. Two reads; logins are whatever GitHub returned,
+        unvalidated — the caller decides what it will write anywhere.
+        """
+        pull = self.get_pull(owner, repo, number, host=host)
+        reviewed: List[str] = []
+        for row in self.rest_pages(
+            f"/repos/{owner}/{repo}/pulls/{self._number(number)}/reviews", host=host
+        ):
+            login = _login(row.get("user"))
+            if str(row.get("state") or "").upper() != _REVIEW_PENDING and login:
+                if login not in reviewed:
+                    reviewed.append(login)
+        requested = [
+            _login(row)
+            for row in pull.get("requested_reviewers") or []
+            if isinstance(row, dict) and _login(row)
+        ]
+        return {
+            "author": _login(pull.get("user")),
+            "body": str(pull.get("body") or ""),
+            "state": str(pull.get("state") or ""),
+            "requested": requested,
+            "reviewed": reviewed,
+        }
+
+    def update_pull_body(
+        self, owner: str, repo: str, number: int, body: str, host: str = ""
+    ) -> None:
+        """``PATCH /repos/{o}/{r}/pulls/{n}`` — the description, and only it."""
+        owner, repo = self._coordinates(owner, repo)
+        self.rest(
+            "PATCH",
+            f"/repos/{owner}/{repo}/pulls/{self._number(number)}",
+            {"body": str(body)},
+            host=host,
+        )
+
+    def create_comment(
+        self, owner: str, repo: str, number: int, body: str, host: str = ""
+    ) -> Dict[str, str]:
+        """Post a conversation comment and say which one it is: ``{id, url}``.
+
+        :meth:`post_comment` returns only the URL; a caller that will edit its
+        own comment later needs the REST id (issue-557).
+        """
+        owner, repo = self._coordinates(owner, repo)
+        data = self.rest(
+            "POST",
+            f"/repos/{owner}/{repo}/issues/{self._number(number)}/comments",
+            {"body": str(body)},
+            host=host,
+        )
+        row = data if isinstance(data, dict) else {}
+        return {"id": str(row.get("id") or ""), "url": str(row.get("html_url") or "")}
+
+    def get_comment(
+        self, owner: str, repo: str, comment_id: Any, host: str = ""
+    ) -> Dict[str, str]:
+        """One conversation comment by its REST id: ``{author, body, number}``.
+
+        ``number`` is the issue or pull request it sits on, read from the
+        comment's own ``issue_url`` — so a caller can check a comment belongs to
+        the thread it was told it does (issue-557).
+        """
+        owner, repo = self._coordinates(owner, repo)
+        data = self.rest(
+            "GET",
+            f"/repos/{owner}/{repo}/issues/comments/"
+            f"{self._number(comment_id, 'comment id')}",
+            host=host,
+        )
+        row = data if isinstance(data, dict) else {}
+        return {
+            "author": _login(row.get("user")),
+            "body": str(row.get("body") or ""),
+            "number": str(row.get("issue_url") or "").rstrip("/").rpartition("/")[2],
+        }
+
+    def edit_comment(
+        self, owner: str, repo: str, comment_id: Any, body: str, host: str = ""
+    ) -> None:
+        """``PATCH /repos/{o}/{r}/issues/comments/{id}`` — replace a comment's body."""
+        owner, repo = self._coordinates(owner, repo)
+        self.rest(
+            "PATCH",
+            f"/repos/{owner}/{repo}/issues/comments/"
+            f"{self._number(comment_id, 'comment id')}",
+            {"body": str(body)},
+            host=host,
+        )
+
     def commit_checks(
         self, owner: str, repo: str, sha: str, host: str = ""
     ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
@@ -1481,9 +1588,24 @@ class GitHubClient:
             for ref in ((node.get("closingIssuesReferences") or {}).get("nodes") or [])
             if isinstance(ref, Mapping) and isinstance(ref.get("number"), int)
         ]
+        requested = sorted(
+            _login(row.get("requestedReviewer")).lower()
+            for row in ((node.get("reviewRequests") or {}).get("nodes") or [])
+            if isinstance(row, Mapping) and _login(row.get("requestedReviewer"))
+        )
+        reviewed = sorted(
+            {
+                _login(row.get("author")).lower()
+                for row in ((node.get("latestReviews") or {}).get("nodes") or [])
+                if isinstance(row, Mapping) and _login(row.get("author"))
+            }
+        )
         return GhItem(
             number=int(node["number"]),
             title=str(node.get("title") or ""),
+            reviewers=f"requested:{','.join(requested)};reviewed:{','.join(reviewed)}"
+            if is_pr
+            else "",
             labels=labels,
             updated_at=_iso(node.get("updatedAt")),
             url=str(node.get("url") or ""),

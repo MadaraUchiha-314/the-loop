@@ -128,18 +128,75 @@ def _string(raw: Any) -> str:
     return raw.strip() if isinstance(raw, str) else ""
 
 
-#: The explainer experiments a work item can opt into, in the order they are
-#: recorded and named. A value outside this list is never loaded.
-EXPLAINER_EXPERIMENTS = ("slides", "flashcards")
+def _renamed(data: Dict[str, Any]) -> Dict[str, Any]:
+    """``data`` with every stored node id and skip token spelled the way its
+    loop spells it today (issue-557).
 
+    A graph may rename a node or a skip set; a state file written before the
+    rename still carries the old name, and the runtime refuses a node id it does
+    not know. The translation is applied here, on read, so every one of the
+    callers of :meth:`WorkItemState.load` sees current names and none of them has
+    to know a rename happened. The file itself is not touched: an item in flight
+    is written back under the new names by its next ordinary save, and a
+    finished item is never saved again.
+    """
+    from .model import shipped_renames  # deferred: model imports the hook registry
 
-def explainer_experiments(raw: Any) -> List[str]:
-    """The known experiments in ``raw``, once each, in :data:`EXPLAINER_EXPERIMENTS`
-    order; ``[]`` for anything that is not a list of them."""
-    if not isinstance(raw, (list, tuple)):
-        return []
-    chosen = {entry for entry in raw if isinstance(entry, str)}
-    return [name for name in EXPLAINER_EXPERIMENTS if name in chosen]
+    names = shipped_renames(str(data.get("loop") or ""))
+    if not names:
+        return data
+
+    def now(name: Any) -> Any:
+        return names.get(name, name) if isinstance(name, str) else name
+
+    def keys(raw: Any) -> Any:
+        if not isinstance(raw, dict):
+            return raw
+        out: Dict[str, Any] = {}
+        for key, value in raw.items():
+            # The current spelling wins when a file somehow holds both.
+            if now(key) != key and now(key) in raw:
+                continue
+            out[now(key)] = value
+        return out
+
+    data = dict(data)
+    data["currentNode"] = now(data.get("currentNode", ""))
+    for section in ("nodes", "completions", "optIns"):
+        if section in data:
+            data[section] = keys(data[section])
+    if isinstance(data.get("skips"), dict):
+        data["skips"] = {
+            node: (
+                {**decl, "token": now(decl.get("token"))} if "token" in decl else decl
+            )
+            if isinstance(decl, dict)
+            else decl
+            for node, decl in keys(data["skips"]).items()
+        }
+    if isinstance(data.get("parked"), dict) and "node" in data["parked"]:
+        data["parked"] = {**data["parked"], "node": now(data["parked"]["node"])}
+    decisions = data.get("decisions")
+    selection = (
+        decisions.get("phase-selection") if isinstance(decisions, dict) else None
+    )
+    graph = selection.get("graph") if isinstance(selection, dict) else None
+    nodes = graph.get("nodes") if isinstance(graph, dict) else None
+    if (
+        isinstance(decisions, dict)
+        and isinstance(selection, dict)
+        and isinstance(graph, dict)
+        and isinstance(nodes, list)
+    ):
+        frozen = [
+            {**node, "id": now(node.get("id"))} if isinstance(node, dict) else node
+            for node in nodes
+        ]
+        data["decisions"] = {
+            **decisions,
+            "phase-selection": {**selection, "graph": {**graph, "nodes": frozen}},
+        }
+    return data
 
 
 def _string_list(raw: Any) -> List[str]:
@@ -454,10 +511,6 @@ class WorkItemState:
     #: ``is True`` and never true beside :attr:`claude_artifact`: a hand-edited
     #: file that sets both keeps the artifact, the choice that existed first.
     claude_doc: bool = False
-    #: The explainer experiments chosen at selection — a subset of
-    #: :data:`EXPLAINER_EXPERIMENTS`, empty when none was chosen or the
-    #: explainer was declared away.
-    explainer_experiments: List[str] = field(default_factory=list)
     #: The handoff record this work item arrived with (issue-517): the parsed
     #: record plus ``author``, ``commentUrl`` and ``recordedAt``, written once by
     #: ``Runtime.start`` before the first save. ``{}`` is *no handoff*, and a
@@ -517,6 +570,7 @@ class WorkItemState:
         if not isinstance(data, dict):
             logger.warning("%s is not an object; ignoring it", path)
             return cls(work_item=work_item)
+        data = _renamed(data)
         return cls(
             work_item=str(data.get("workItem", work_item)),
             current_node=str(data.get("currentNode", "")),
@@ -558,9 +612,6 @@ class WorkItemState:
             claude_artifact=data.get("claudeArtifact") is True,
             claude_doc=data.get("claudeDoc") is True
             and data.get("claudeArtifact") is not True,
-            explainer_experiments=explainer_experiments(
-                data.get("explainerExperiments")
-            ),
             handoff=_mapping(data.get("handoff")),
             handoff_demoted=_mapping_list(data.get("handoffDemoted")),
             claude_artifact_url=_string(data.get("claudeArtifactUrl")),
@@ -624,8 +675,6 @@ class WorkItemState:
             out["claudeDoc"] = True
         if self.claude_doc_url:
             out["claudeDocUrl"] = self.claude_doc_url
-        if self.explainer_experiments:
-            out["explainerExperiments"] = list(self.explainer_experiments)
         return out
 
     # -- pull requests (issue-368) --------------------------------------------

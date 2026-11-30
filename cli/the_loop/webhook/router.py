@@ -32,6 +32,7 @@ from ..sessions.refs import UnknownJiraProject, jira_site, origin_ref
 
 if TYPE_CHECKING:  # the roster is injected, never built here (issue-307)
     from ..collaborators import CollaboratorStore
+    from ..control import ControlConfig
     from ..identity import Principal
 
 logger = logging.getLogger("the-loop.gh-webhook")
@@ -118,6 +119,63 @@ def quiz_attestation_event(
         },
         labeled=False,
     )
+
+
+#: A reviewer said they took a code quiz (issue-557). Internal, like the
+#: doorbell above: built by an ingress from a comment that is the open
+#: ``quiz-taken`` keyword, BEFORE the authorization check — the one keyword
+#: accepted from any account. It carries who and where, and **no body**: the
+#: comment's text stops at the ingress, so nothing downstream can write it.
+QUIZ_TAKEN_EVENT = "quiz_taken"
+
+#: Where a quiz-taken signal came from. A webhook's account of who wrote a
+#: comment is confirmed against GitHub before it is recorded; the poller's
+#: already came from GitHub's API.
+SOURCE_WEBHOOK, SOURCE_POLL = "webhook", "poll"
+
+
+def quiz_taken_event(
+    work_items: "List[WorkItemRef]",
+    thread: "WorkItemRef",
+    comment_id: str,
+    login: str,
+    source: str,
+    is_pull_request: bool,
+) -> "RoutedEvent":
+    """The signal for one ``quiz-taken`` comment, deduplicated per comment.
+
+    The payload holds exactly what the dispatcher needs and the reactor can
+    address: the thread's repository, the comment's id (for the acknowledgement
+    and, on the webhook path, for reading the comment back), the author's login
+    as the ingress was told it, and whether the thread is a pull request. There
+    is no ``body`` key, here or nested.
+    """
+    return RoutedEvent(
+        event=QUIZ_TAKEN_EVENT,
+        action="replied",
+        delivery_id=f"quiz-taken-{thread.ref}-{comment_id}",
+        work_items=list(work_items),
+        payload={
+            "repository": {"full_name": f"{thread.owner}/{thread.repo}"},
+            "comment": {"id": str(comment_id)},
+            "reply": {
+                "thread": thread.ref,
+                "login": str(login or ""),
+                "source": source,
+                "pullRequest": bool(is_pull_request),
+            },
+        },
+        labeled=False,
+    )
+
+
+#: The pull-request events that change who a quiz banner's table lists
+#: (issue-557): a review asked for, a request withdrawn, a review submitted or
+#: dismissed. ``{event: actions}``.
+BANNER_EVENTS = {
+    "pull_request": ("review_requested", "review_request_removed"),
+    "pull_request_review": ("submitted", "dismissed"),
+}
 
 
 #: The delivery-id prefix of a Jira comment, the same from the poller and the
@@ -780,8 +838,20 @@ class Router:
         repositories: Optional[Set[str]] = None,
         principals: Sequence["Principal"] = (),
         jira_linkage: Optional[JiraLinkage] = None,
+        control: Optional["ControlConfig"] = None,
+        banner_bell: Optional[Callable[["WorkItemRef"], None]] = None,
     ):
         self.events = list(events)
+        # The open keyword (issue-557): `routing.control`, read for ONE thing —
+        # whether a comment is the `quiz-taken` keyword. ``None`` (tests,
+        # embedders) recognises none, and every comment takes the path it
+        # always took. No other keyword is parsed here: control commands are
+        # the dispatcher's, behind the authorization check below.
+        self.control = control
+        # Rung with a pull request's ref when its reviewers change (issue-557),
+        # so that pull request's quiz banner is rebuilt. Injected like the
+        # publisher; it is told a ref and nothing else, and may do nothing.
+        self.banner_bell = banner_bell
         # PR → Jira linkage (issue-475, design §C9): ``None`` unless
         # ``integrations.jira`` is configured, which links no Jira key at all.
         self.jira_linkage = jira_linkage
@@ -958,6 +1028,30 @@ class Router:
                     body,
                     f"e{comment.get('updated_at') or ''}",
                 )
+        # The quiz banner changing (issue-557): the-loop rewrites one marked
+        # block of a pull request's description under the operator's
+        # credentials, and GitHub reports that as the pull request being edited
+        # by an authorized user. An edit that changed the block and nothing
+        # else is the-loop's own table — dropped here like its own replies, so
+        # a reviewer's `quiz-taken` never costs the session a prompt.
+        if event == "pull_request" and action == "edited":
+            from ..quizbanner import only_banner_changed
+
+            changes = payload.get("changes") or {}
+            if set(changes) == {"body"} and only_banner_changed(
+                (changes.get("body") or {}).get("from"),
+                (payload.get("pull_request") or {}).get("body"),
+            ):
+                eventlog.emit(
+                    "routing.dropped",
+                    level="debug",
+                    reason="self-authored",
+                    gh_event=event,
+                    action=action,
+                    delivery_id=delivery_id,
+                    work_items=[w.ref for w in work_items],
+                )
+                return None
         # Self-reply guard (issue-64): the-loop's own replies are posted under
         # the operator's own credentials, so they would otherwise pass the
         # actor check below and re-enter the loop. Checked before authorization
@@ -978,6 +1072,18 @@ class Router:
                 work_items=[w.ref for w in work_items],
             )
             return None
+        # The quiz banner's two signals (issue-557), taken here on purpose:
+        # after the self-reply guard, so the-loop's own comment is never a
+        # reviewer's reply, and BEFORE the authorization guard, because a
+        # reviewer need not be an authorized user. Neither lets anything of the
+        # event past this point but identity: the reply becomes a body-less
+        # signal and returns; a reviewer change rings a bell with the pull
+        # request's ref and then takes the ordinary path below, unchanged.
+        if not known:
+            reply = self._quiz_reply(event, action, payload, work_items)
+            if reply is not None:
+                return reply
+            self._ring_banner(event, action, payload, work_items)
         # Authorization guard (prompt-injection remediation). Closing the work
         # item (a merged/closed PR, or — issue-94 — a closed issue) is a
         # lifecycle signal: it only auto-closes the-loop's own session and
@@ -1073,6 +1179,78 @@ class Router:
             payload=payload,
             labeled=labeled,
         )
+
+    @staticmethod
+    def _thread(
+        payload: dict, key: str, work_items: "Sequence[WorkItemRef]"
+    ) -> Optional["WorkItemRef"]:
+        """The ref of the issue or pull request ``payload[key]`` is, taken from
+        the refs the router itself extracted — never built from payload text."""
+        number = (payload.get(key) or {}).get("number")
+        full_name = str((payload.get("repository") or {}).get("full_name") or "")
+        for item in work_items:
+            if (
+                item.provider == "github"
+                and isinstance(number, int)
+                and item.number == number
+                and f"{item.owner}/{item.repo}".lower() == full_name.lower()
+            ):
+                return item
+        return None
+
+    def _quiz_reply(
+        self,
+        event: str,
+        action: str,
+        payload: dict,
+        work_items: "Sequence[WorkItemRef]",
+    ) -> Optional[RoutedEvent]:
+        """A new conversation comment that IS the open keyword, as its signal.
+
+        ``None`` for everything else, which then takes the ordinary path: a
+        comment that merely mentions the keyword, one that also opens a line
+        with a control keyword, an edit (an edit is not a new statement), a
+        review body, and any comment while no control config is known.
+        """
+        if self.control is None or event != "issue_comment" or action != "created":
+            return None
+        from ..control import open_command
+
+        if not open_command(event_body(event, payload), self.control):
+            return None
+        thread = self._thread(payload, "issue", work_items)
+        comment_id = (payload.get("comment") or {}).get("id")
+        if thread is None or not isinstance(comment_id, int):
+            return None
+        return quiz_taken_event(
+            list(work_items),
+            thread,
+            str(comment_id),
+            event_actor(event, payload) or "",
+            SOURCE_WEBHOOK,
+            bool((payload.get("issue") or {}).get("pull_request")),
+        )
+
+    def _ring_banner(
+        self,
+        event: str,
+        action: str,
+        payload: dict,
+        work_items: "Sequence[WorkItemRef]",
+    ) -> None:
+        """Tell the banner writer a pull request's reviewers changed. Never raises,
+        and never changes what happens to the event."""
+        if self.banner_bell is None or action not in BANNER_EVENTS.get(event, ()):
+            return
+        thread = self._thread(payload, "pull_request", work_items)
+        if thread is None:
+            return
+        try:
+            self.banner_bell(thread)
+        except Exception:  # noqa: BLE001 — a table refresh never costs an event
+            logger.warning(
+                "the quiz banner bell raised for %s", thread.ref, exc_info=True
+            )
 
     def _publish(self, kind: str, event: str, payload: dict, work_items) -> None:
         """Hand a comment to the bus as ``comment.<kind>`` — best-effort, and only

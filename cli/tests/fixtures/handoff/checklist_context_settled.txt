@@ -89,23 +89,18 @@ Ticking both uses the default — the ticked one above. On any other harness the
 
 </details>
 
-#### 🎓 Explain the change and quiz the author?
+#### 🎓 Quiz the author before code generation, and the author and reviewers before review?
 
-**Default:** yes — already ticked. Untick it to skip all three.
+**Default:** yes — already ticked. Untick it to skip both quizzes.
 
-- [x] `explainer` — a spec explainer and quiz before code generation, an explainer of the change for the reviewer, and a code quiz before review is requested.
-
-🧪 Experiments, off unless you tick them (they need `explainer` ticked):
-
-- [ ] `explainer-slides` — the explainer as a slide deck, one idea per slide.
-- [ ] `explainer-flashcards` — flashcards on the spec and the change, question on the front.
+- [x] `quiz` — a spec quiz before code generation, and a code quiz for the author and every reviewer before review is requested.
 
 <details>
 <summary>ℹ️ What this means</summary>
 
-The author reads a plain-language explainer of the approved spec and takes a short quiz before any code is generated, then the same for the finished change before review is requested — each time by ticking one box on the-loop's comment. The reviewer starts from the explainer of the change.
+The author takes a short quiz on the approved spec before any code is generated, and a quiz on the finished change before review is requested — each time by ticking one box on the-loop's comment. The code quiz is announced at the top of the pull request for every reviewer too, with a table of who has taken it. Nobody's answers are recorded.
 
-Unticked, the four nodes behind it (`spec-explainer`, `spec-quiz`, `code-explainer`, `code-quiz`) are declared skipped in your name, like any phase.
+Unticked, the four nodes behind it (`spec-quiz-write`, `spec-quiz`, `code-quiz-write`, `code-quiz`) are declared skipped in your name, like any phase.
 
 </details>
 

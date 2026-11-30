@@ -73,11 +73,17 @@ def test_a_tier_3_work_item_walks_the_full_outer_loop(run_scenario):
         And the expected events land in the event log in order
         And the inner loop parks implementation until it completes
     Scenario: review is not requested until the code quiz is ticked
-        Requirement: docs/specs/issue-488/requirements.md#R3.6, #R3.7
-        Given the explainer is selected (the default) and the review chain has passed
+        Requirement: docs/specs/issue-557/requirements.md#R6.2
+        Given the quiz row is ticked (the default) and the review chain has passed
         When reviewer-briefing completes
         Then the work item parks at code-quiz, not human-approval
         And only an authorized tick on the code-quiz comment moves it to human-approval
+    Scenario: each quiz-writing node passes on a committed page and its record
+        Requirement: docs/specs/issue-557/requirements.md#R5.7
+        Given quiz/spec-quiz.html and quiz/code-quiz.html are in the spec folder
+        And evidence/spec-quiz.md and evidence/code-quiz.md name them as Location
+        When spec-quiz-write and code-quiz-write are completed
+        Then each advances to the next node on the outcome pass
     """
     run_scenario("happy-path")
 
@@ -90,6 +96,8 @@ def test_a_trivial_tier_item_short_circuits_with_declared_skips(run_scenario):
         Given an authorized selection reply that unticks the spec chain and review chain
         When the item walks implementation, verification and the approval gate only
         Then every removed phase is recorded as skipped with provenance, never as a pass
+        And the unticked quiz row skips the four quiz nodes under the token quiz
+            (docs/specs/issue-557/requirements.md#R1.2)
         And the label trail contains only the walked phases and never regresses
         And verification gates evidence/verification.md instead of passing vacuously
             with its testing plan declared away
@@ -103,22 +111,35 @@ def test_the_spec_quiz_gate_obeys_only_an_authorized_tick_on_the_current_spec(
 ):
     """
     Scenario: a tick by an unauthorized user is refused
-        Requirement: docs/specs/issue-488/requirements.md#R2.5 (abuse cases 1, 4)
-        Given the spec explainer is published and the-loop's quiz comment is posted
+        Requirement: docs/specs/issue-557/requirements.md#R6.3 (abuse case 2)
+        Given the spec quiz is published and the-loop's quiz comment is posted
         When a user who is not authorized ticks the box, and the owner says "approved"
         Then the work item stays parked at spec-quiz
-    Scenario: a changed spec sends the spec quiz back to the explainer
-        Requirement: docs/specs/issue-488/requirements.md#R5.6
+    Scenario: a changed spec sends the spec quiz back to be rewritten
+        Requirement: docs/specs/issue-557/requirements.md#R6.4
         Given the box is ticked by the owner after design.md changed
         When the gate compares the spec with the digest its comment was posted for
-        Then the pointer routes back to spec-explainer on the outcome stale
+        Then the pointer routes back to spec-quiz-write on the outcome stale
     Scenario: a tick by an authorized user advances the spec quiz
-        Requirement: docs/specs/issue-488/requirements.md#R2.6
-        Given the explainer was rewritten and a new round's comment posted
+        Requirement: docs/specs/issue-557/requirements.md#R6.1
+        Given the quiz was rewritten and a new round's comment posted
         When the owner ticks the box
         Then the pointer advances to tasks-breakdown
     """
     run_scenario("quiz-gates")
+
+
+@covers("quiz-micro")
+def test_a_spec_quiz_with_no_questions_routes_around_its_gate(run_scenario):
+    """
+    Scenario: a micro spec quiz has no gate to wait at
+        Requirement: docs/specs/issue-557/requirements.md#R3.3
+        Given a spec quiz whose record says depth micro, and no quiz page
+        When the session reports spec-quiz-write done
+        Then the pointer advances to tasks-breakdown on the outcome micro
+        And spec-quiz is never entered and the work item is not parked
+    """
+    run_scenario("quiz-micro")
 
 
 @covers("ask-reply")

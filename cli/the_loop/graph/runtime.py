@@ -31,7 +31,6 @@ from .state import (
     STATE_FILENAME,
     StateLockBusy,
     WorkItemState,
-    explainer_experiments,
     state_lock,
     utc_now,
 )
@@ -777,12 +776,6 @@ class Runtime:
                     # Or as one Claude doc (issue-536); the hook never sets both.
                     record["claudeDoc"] = True
                     state.claude_doc = True
-                experiments = explainer_experiments(
-                    result.data.get("explainerExperiments")
-                )
-                if experiments:
-                    record["explainerExperiments"] = experiments
-                    state.explainer_experiments = experiments
                 goal = result.data.get("goal")
                 if goal:
                     # The contribution loop's goal gate (issue-185): the goal
@@ -1115,6 +1108,12 @@ class Runtime:
                 visited=_visited(state),
             )
             messages = [m.render() for m in outcome.messages]
+            # A hook may say WHY a satisfied node is satisfied when that is not
+            # the obvious reason (issue-557): a quiz gate the walk routed around
+            # reads "no quiz (micro)", so it is told apart from an attested one.
+            messages += [
+                str(r.data["note"]) for r in outcome.results if r.data.get("note")
+            ]
             if node.id in refused:
                 messages.append(
                     "work-item state declares a skip on this node, which is not "
@@ -1388,7 +1387,9 @@ class Runtime:
                 "reason": "not-started",
             }
         current = state.current_node
-        claimed = node or current
+        # A session assigned before a rename claims under the id it was given
+        # (issue-557): read it as the node that replaced it.
+        claimed = self.graph.current_name(node) if node else current
         order = [n.id for n in self.graph.ordered()]
         if claimed != current:
             past = (

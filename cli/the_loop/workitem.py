@@ -77,6 +77,7 @@ __all__ = [
     "INDEX_FILE",
     "POLL",
     "PULL_REQUESTS",
+    "QUIZ_TAKEN",
     "SEALED",
     "WorkItemStore",
 ]
@@ -151,6 +152,12 @@ ENDED = "ended"
 #: control record when the item ends or a hook refuses the start.
 LIFECYCLE = "lifecycle"
 
+#: Who replied ``the-loop quiz-taken`` on each pull request delivering this work
+#: item (issue-557): ``{"pullRequests": {<pr ref>: {round, takers, comment?}}}``.
+#: Here, not in the checked-in state, because the reply is accepted from any
+#: account — see :mod:`the_loop.quiztaken`.
+QUIZ_TAKEN = "quizTaken"
+
 #: Every section a record may carry. A record with none of them is deleted
 #: rather than kept as an empty husk. ``GRAPH`` is still listed — it is no
 #: longer written, but a record that carries one from before issue-368 is a
@@ -166,6 +173,7 @@ SECTIONS = (
     CHANNELS,
     PULL_REQUESTS,
     LIFECYCLE,
+    QUIZ_TAKEN,
 )
 
 #: The directory's index (issue-130) — one file listing every record beside it,

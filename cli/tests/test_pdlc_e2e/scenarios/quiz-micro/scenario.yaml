@@ -1,0 +1,50 @@
+# issue-557: a quiz with no questions has no gate. The spec quiz is classified
+# `micro`, so `spec-quiz-write` leaves on the outcome `micro` and the walk goes
+# straight to `tasks-breakdown`: `spec-quiz` is never entered, nothing is posted
+# for it, and nobody is asked to tick anything.
+name: quiz-micro
+description: a micro spec quiz routes around its gate — no comment, no tick, recorded as micro
+tier: 3
+workItem: issue-57
+steps:
+  - comment:
+      author: owner
+      body: |
+        the-loop execute
+
+        - [ ] brainstorming
+  - emit: {artifact: requirements.md, fixture: requirements.md}
+  - complete: {node: requirements-definition}
+  - comment: {author: owner, body: "approved"}
+  - emit: {artifact: design.md, fixture: design.md}
+  - complete: {node: design}
+  - emit: {artifact: testing-plan.md, fixture: testing-plan.md}
+  - complete: {node: test-planning}
+  - comment: {author: owner, body: "approved"}
+  # No quiz page: there are no questions to put on one.
+  - emit: {artifact: evidence/spec-quiz.md, fixture: evidence-spec-quiz.md}
+  - complete: {node: spec-quiz-write}
+  - expect:
+      currentNode: tasks-breakdown
+      parked: false
+      events:
+        - {event: graph.advanced, node: spec-quiz-write, to: tasks-breakdown, outcome: micro}
+expect:
+  finalNode: tasks-breakdown
+  completed: false
+  nodes:
+    - phase-selection
+    - import-handoff~
+    - context-gathering~
+    - brainstorming~
+    - requirements-definition
+    - requirements-approval
+    - design
+    - design-critic-review~
+    - test-planning
+    - design-approval
+    - spec-quiz-write
+    - tasks-breakdown
+  events:
+    - {event: graph.advanced, node: design-approval, to: spec-quiz-write, outcome: approved}
+    - {event: graph.advanced, node: spec-quiz-write, to: tasks-breakdown, outcome: micro}

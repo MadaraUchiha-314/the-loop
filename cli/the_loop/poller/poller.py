@@ -53,7 +53,7 @@ from ..authz import (
 )
 from ..comments import post_issue_comment
 from ..ghapi import GitHubClient
-from ..control import ControlConfig, ControlStore, parse_command
+from ..control import ControlConfig, ControlStore, open_command, parse_command
 from ..pollclocks import CLOCK_KEYS, PollClockStore
 from ..reload import Reloader
 from ..sessions import SessionRegistry, WorkItemRef
@@ -67,7 +67,11 @@ from ..workitem import (
 )
 from ..quizmarks import attestation_ticked, is_quiz_comment
 from ..webhook.dispatcher import Dispatcher
-from ..webhook.router import quiz_attestation_event
+from ..webhook.router import (
+    SOURCE_POLL,
+    quiz_attestation_event,
+    quiz_taken_event,
+)
 from .base import (
     KIND_PULL_REQUEST,
     REPROBE_EVERY_CYCLES,
@@ -783,6 +787,11 @@ class Poller:
         # (the very same body) rings again while an unchanged tick does not.
         self._quiz_ticked: Set[str] = set()
         self._quiz_untick: Dict[str, int] = {}
+        # Each pull request's reviewers as last seen (issue-557), so a change —
+        # a review asked for, withdrawn or submitted — rebuilds that pull
+        # request's quiz banner. In memory on purpose: a restart rebuilds each
+        # banner once, which writes nothing when nothing changed.
+        self._reviewers: Dict[str, str] = {}
         self._closure_store: Optional[ControlStore] = None
         # Work items whose abandoned comments this *run* has already considered
         # re-arming (issue-146) — the check is once per item per run, and the
@@ -1367,6 +1376,16 @@ class Poller:
         comments = provider.list_comments(item)
         live_ids = [c.id for c in comments if c.id]
         first_sight = not self.state.is_known(ref)
+        # A pull request whose reviewers changed (issue-557): ring its quiz
+        # banner. The dispatcher decides whether there is a banner to rebuild —
+        # a pull request that delivers nothing, or has no code quiz, costs no
+        # request — and nothing about the item's own processing changes.
+        if item.kind == KIND_PULL_REQUEST and item.provider == "github":
+            reviewers = str((item.raw or {}).get("reviewers") or "")
+            if reviewers and self._reviewers.get(ref) != reviewers:
+                self._reviewers[ref] = reviewers
+                self.dispatcher.refresh_quiz_banner(ref)
+
         # Authorization guard (prompt-injection remediation). Who OPENED the work
         # item is evidence about exactly one thing: whether the poller may start
         # work on it by itself — a presence event spawns a session whose *subject*
@@ -1489,6 +1508,31 @@ class Poller:
         candidates = []
         for comment in comments:
             if not comment.id or comment.id in seen:
+                continue
+            # A reviewer's `quiz-taken` (issue-557): the one keyword accepted
+            # from someone who is not an authorized user, so it is recognised
+            # HERE, before the allow-list below would drop the comment unread.
+            # What goes on is a signal with the author's login and no body; the
+            # comment itself is resolved and never becomes a candidate, so it
+            # can reach no session whoever wrote it. Conversation comments only
+            # — a review body is input for the session, not a keyword's place.
+            if (
+                item.provider == "github"
+                and (comment.raw or {}).get("kind", "conversation") == "conversation"
+                and provider.comment_origin(comment) != ORIGIN_SELF
+                and open_command(comment.body, self.control)
+            ):
+                self.dispatcher.handle(
+                    quiz_taken_event(
+                        refs,
+                        WorkItemRef.parse(ref),
+                        comment.id,
+                        comment.author,
+                        SOURCE_POLL,
+                        item.kind == KIND_PULL_REQUEST,
+                    )
+                )
+                self.state.resolve_comment(ref, comment.id)
                 continue
             # Two ways to be an input, one of them narrower (issue-307): the
             # global allow-list, or a collaborator grant on THIS item's refs. The

@@ -109,7 +109,6 @@ from ...prsessions import (
     session_per_pr_mode,
 )
 from ..contract import HookContext, HookResult
-from ..state import EXPLAINER_EXPERIMENTS
 from ..registry import hook
 from .feedback import _authorized_comments
 
@@ -209,18 +208,19 @@ UNTICKED_BY_DEFAULT = frozenset({"brainstorming", "brainstorm-approval"})
 DEFAULT_EFFORT = "medium"
 
 #: The checklist token that keeps (ticked, the default) or declares away
-#: (unticked) the explainer and the two quizzes (issue-488). It is also the name
-#: of the graph's skip set it expands to, so the row, `the-loop graph skip --node
-#: explainer` and the recorded provenance all say the same word.
-EXPLAINER_TOKEN = "explainer"
+#: (unticked) the two quizzes (issue-488, quiz-only since issue-557). It is also
+#: the name of the graph's skip set it expands to, so the row, `the-loop graph
+#: skip --node quiz` and the recorded provenance all say the same word.
+QUIZ_TOKEN = "quiz"
 
-#: The explainer's experiment rows: ``explainer-<format>``, one per known format,
-#: unticked. The whole prefix is a setting, so a format this version does not
-#: know is ignored rather than read as a phase.
-EXPLAINER_EXPERIMENT_PREFIX = f"{EXPLAINER_TOKEN}-"
-EXPLAINER_EXPERIMENT_TOKENS = {
-    f"{EXPLAINER_EXPERIMENT_PREFIX}{name}": name for name in EXPLAINER_EXPERIMENTS
-}
+#: The row's name before issue-557. A reply that still carries it — a checklist
+#: copied from an older comment — is read as :data:`QUIZ_TOKEN`.
+LEGACY_QUIZ_TOKEN = "explainer"
+
+#: The rows of the explainer experiments issue-557 removed (`explainer-slides`,
+#: `explainer-flashcards`). Still a SETTING prefix, so a reply that carries one
+#: is neither a declared skip nor a refusal — it is ignored.
+LEGACY_EXPERIMENT_PREFIX = f"{LEGACY_QUIZ_TOKEN}-"
 
 #: The one harness that can publish a Claude artifact — the Claude Code
 #: adapter's name. A tick on a work item resolved to any other is not applied.
@@ -275,7 +275,8 @@ _NON_PHASE_TOKENS = {
     SURFACE_TOKEN,
     CLAUDE_ARTIFACT_TOKEN,
     CLAUDE_DOC_TOKEN,
-    EXPLAINER_TOKEN,
+    QUIZ_TOKEN,
+    LEGACY_QUIZ_TOKEN,
     *PR_SESSIONS_TOKENS,
 }
 
@@ -286,7 +287,7 @@ def _is_non_phase(token: str) -> bool:
         or token.startswith(HARNESS_PREFIX)
         or token.startswith(MODEL_PREFIX)
         or token.startswith(EFFORT_PREFIX)
-        or token.startswith(EXPLAINER_EXPERIMENT_PREFIX)
+        or token.startswith(LEGACY_EXPERIMENT_PREFIX)
     )
 
 
@@ -641,8 +642,8 @@ def _phase_rows(ctx: HookContext) -> Tuple[List[str], List[str], List[str]]:
     graph = ctx.graph
     if graph is None:
         return [], [], []
-    # The explainer's nodes are one SETTING row, not four phase rows (issue-488).
-    grouped = set(_explainer_nodes(ctx))
+    # The quiz nodes are one SETTING row, not four phase rows (issue-488).
+    grouped = set(_quiz_nodes(ctx))
     # A `requiresHandoff` node is no human's choice (issue-517): the handoff
     # record decides whether it runs, so it is never a row — and a reply that
     # names it is neither a skip nor a refusal.
@@ -668,15 +669,15 @@ def _phase_rows(ctx: HookContext) -> Tuple[List[str], List[str], List[str]]:
     return skippable, opt_in, protected
 
 
-def _explainer_nodes(ctx: HookContext) -> Tuple[str, ...]:
-    """The nodes the `explainer` row stands for — the graph's skip set (issue-488).
+def _quiz_nodes(ctx: HookContext) -> Tuple[str, ...]:
+    """The nodes the `quiz` row stands for — the graph's skip set (issue-488).
 
     Empty for a loop that has none (the inner PR loop, a contribution, an
     ad-hoc task, a review), which is what keeps the row off their checklists.
     """
     graph = ctx.graph
     sets = getattr(graph, "skip_sets", None) or {}
-    members = sets.get(EXPLAINER_TOKEN) or ()
+    members = sets.get(QUIZ_TOKEN) or ()
     return tuple(n for n in members if n in getattr(graph, "nodes", {}))
 
 
@@ -920,30 +921,21 @@ def _checklist_body(ctx: HookContext) -> str:
             strings.t("graph.selection.publish.about"),
             strings.t("graph.selection.publish.about-harness"),
         )
-        if _explainer_nodes(ctx):
-            experiment_rows = strings.section("graph.selection.explainer.experiment")
+        if _quiz_nodes(ctx):
             lines += [
-                "#### " + strings.t("graph.selection.explainer.heading"),
+                "#### " + strings.t("graph.selection.quiz.heading"),
                 "",
-                strings.t("graph.selection.explainer.default"),
+                strings.t("graph.selection.quiz.default"),
                 "",
-                f"- [x] `{EXPLAINER_TOKEN}` — "
-                + strings.t("graph.selection.explainer.row"),
-                "",
-                strings.t("graph.selection.explainer.experiments"),
-                "",
-                *(
-                    f"- [ ] `{token}` — " + experiment_rows[name]
-                    for token, name in EXPLAINER_EXPERIMENT_TOKENS.items()
-                ),
+                f"- [x] `{QUIZ_TOKEN}` — " + strings.t("graph.selection.quiz.row"),
                 "",
             ]
             lines += _collapsed(
                 strings.t("graph.selection.details.what-this-means"),
-                strings.t("graph.selection.explainer.about"),
+                strings.t("graph.selection.quiz.about"),
                 strings.t(
-                    "graph.selection.explainer.about-skip",
-                    nodes="`, `".join(_explainer_nodes(ctx)),
+                    "graph.selection.quiz.about-skip",
+                    nodes="`, `".join(_quiz_nodes(ctx)),
                 ),
             )
     else:
@@ -1197,33 +1189,25 @@ def _artifact_is_default(ctx: HookContext) -> bool:
     return bool(str(_handoff(ctx).get("specArtifact") or ""))
 
 
-def _parse_explainer(body: str) -> bool:
-    """Whether one reply keeps the explainer and its quizzes (issue-488).
+def _parse_quiz(body: str) -> bool:
+    """Whether one reply keeps the two quizzes (issue-488).
 
     The inverse default of :func:`_parse_claude_artifact`: only a row that is
-    present AND unticked turns it off. Absent and unreadable mean on — Slack's
+    present AND unticked turns them off. Absent and unreadable mean on — Slack's
     Execute button composes a reply without setting rows, and a truncated reply
     must fail toward more process, as an unmentioned phase does.
+
+    The row's pre-issue-557 name, `explainer`, is read the same way. When a
+    reply carries both, the current name decides.
     """
+    marks: Dict[str, bool] = {}
     for match in _CHECK_LINE.finditer(body):
-        if match.group("token") == EXPLAINER_TOKEN:
-            return bool(match.group("mark").strip())
-    return True
-
-
-def _parse_explainer_experiments(body: str) -> List[str]:
-    """The experiments one reply ticks, in :data:`EXPLAINER_EXPERIMENTS` order.
-
-    Only a ticked row of a known format counts: unticked, absent, unreadable and
-    unknown all mean off, as for any offered addition. A row given more than once
-    counts only when every copy is ticked, so a contradictory reply means off.
-    """
-    marks: Dict[str, List[bool]] = {}
-    for match in _CHECK_LINE.finditer(body):
-        name = EXPLAINER_EXPERIMENT_TOKENS.get(match.group("token"))
-        if name:
-            marks.setdefault(name, []).append(bool(match.group("mark").strip()))
-    return [name for name in EXPLAINER_EXPERIMENTS if all(marks.get(name) or [False])]
+        token = match.group("token")
+        if token in (QUIZ_TOKEN, LEGACY_QUIZ_TOKEN):
+            marks.setdefault(token, bool(match.group("mark").strip()))
+    if QUIZ_TOKEN in marks:
+        return marks[QUIZ_TOKEN]
+    return marks.get(LEGACY_QUIZ_TOKEN, True)
 
 
 def _claude_artifact_applies(harness: str) -> bool:
@@ -1281,9 +1265,7 @@ def _confirmation(
     claude_doc_requested: bool = False,
     claude_doc: bool = False,
     both_ticked: bool = False,
-    explainer: Optional[bool] = None,
-    experiments: Optional[List[str]] = None,
-    experiments_dropped: Optional[List[str]] = None,
+    quiz: Optional[bool] = None,
 ) -> str:
     lines = [strings.t("graph.selection.confirm.heading"), ""]
     if skips:
@@ -1385,40 +1367,19 @@ def _confirmation(
                 + line
             )
         lines += ["", line]
-    # The explainer row, in both directions (issue-488, R1.5).
-    if explainer is True:
+    # The quiz row, in both directions (issue-488, R1.5).
+    if quiz is True:
         lines += [
             "",
-            strings.t("graph.selection.confirm.explainer-on"),
+            strings.t("graph.selection.confirm.quiz-on"),
         ]
-    elif explainer is False:
+    elif quiz is False:
         lines += [
             "",
             strings.t(
-                "graph.selection.confirm.explainer-off",
+                "graph.selection.confirm.quiz-off",
                 actor=actor,
-                nodes=", ".join(f"`{n}`" for n in _explainer_nodes(ctx)),
-            ),
-        ]
-    if experiments:
-        lines += [
-            "",
-            strings.t(
-                "graph.selection.confirm.experiments",
-                experiments=", ".join(experiments),
-            ),
-        ]
-    if experiments_dropped:
-        lines += [
-            "",
-            strings.t(
-                "graph.selection.confirm.experiments-dropped",
-                actor=actor,
-                rows=", ".join(
-                    f"`{EXPLAINER_EXPERIMENT_PREFIX}{name}`"
-                    for name in experiments_dropped
-                ),
-                explainer=EXPLAINER_TOKEN,
+                nodes=", ".join(f"`{n}`" for n in _quiz_nodes(ctx)),
             ),
         ]
     # A loop that was never asked the surface question confirms nothing about
@@ -1610,14 +1571,9 @@ def classify_phase_selection(ctx: HookContext) -> HookResult:
     actor = str(reply["author"]).lstrip("@")
     # One row, four declared skips (issue-488) — each carrying the row's token,
     # so `the-loop check` names the choice rather than four separate phases.
-    explainer_nodes = _explainer_nodes(ctx)
-    explainer = _parse_explainer(body) if explainer_nodes else None
-    grouped_skips = [] if explainer in (None, True) else list(explainer_nodes)
-    # An experiment is part of the explainer: without it there is nothing to
-    # extend, so a ticked experiment is dropped here and the confirmation says so.
-    experiments_ticked = _parse_explainer_experiments(body) if explainer_nodes else []
-    experiments = experiments_ticked if explainer is True else []
-    experiments_dropped = [] if experiments else experiments_ticked
+    quiz_nodes = _quiz_nodes(ctx)
+    quiz = _parse_quiz(body) if quiz_nodes else None
+    grouped_skips = [] if quiz in (None, True) else list(quiz_nodes)
 
     confirmation_error = ""
     try:
@@ -1647,9 +1603,7 @@ def classify_phase_selection(ctx: HookContext) -> HookResult:
                 claude_doc_requested=claude_doc_requested,
                 claude_doc=claude_doc,
                 both_ticked=both_ticked,
-                explainer=explainer,
-                experiments=experiments,
-                experiments_dropped=experiments_dropped,
+                quiz=quiz,
             ),
         )
     except Exception as exc:  # noqa: BLE001
@@ -1675,7 +1629,7 @@ def classify_phase_selection(ctx: HookContext) -> HookResult:
     for node in grouped_skips:
         declared[node] = {
             "via": "selection",
-            "token": EXPLAINER_TOKEN,
+            "token": QUIZ_TOKEN,
             "by": f"@{actor}",
             "reason": "",
         }
@@ -1698,7 +1652,6 @@ def classify_phase_selection(ctx: HookContext) -> HookResult:
             "effort": effort,
             "claudeArtifact": claude_artifact,
             "claudeDoc": claude_doc,
-            "explainerExperiments": experiments,
             "frozenGraph": _frozen_graph(
                 ctx,
                 skips + grouped_skips,

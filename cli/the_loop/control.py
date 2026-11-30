@@ -103,6 +103,9 @@ __all__ = [
     "SPAWN_COMMANDS",
     "TEARDOWN_COMMANDS",
     "DEFAULT_KEYWORDS",
+    "DEFAULT_OPEN_KEYWORDS",
+    "OPEN_COMMANDS",
+    "QUIZ_TAKEN",
     "ControlConfig",
     "ControlRecord",
     "ControlResult",
@@ -110,6 +113,7 @@ __all__ = [
     "CONTROL_DELIVERIES_FILE",
     "ControlDeliveries",
     "command_comment",
+    "open_command",
     "parse_command",
 ]
 
@@ -168,6 +172,21 @@ COMMANDS = (
     ADD_CHANNEL,
     REMOVE_CHANNEL,
 )
+
+#: The one **open** command (issue-557): a keyword accepted from ANY account
+#: that can comment, where every command above is refused for anyone outside
+#: ``routing.authorizedUsers``. A reviewer replies it on a pull request to say
+#: they took the work item's code quiz.
+#:
+#: It is deliberately NOT in :data:`COMMANDS`. That tuple is "what an authorized
+#: user may make the-loop do" — it feeds :func:`parse_command`, the dispatcher's
+#: executor, the Slack command surface and the operator's command bindings — and
+#: an open word must be unable to reach any of them. It has its own parser
+#: (:func:`open_command`) and its own, far smaller, executor: record one login,
+#: refresh one table. See :mod:`the_loop.quiztaken`.
+QUIZ_TAKEN = "quiz-taken"
+OPEN_COMMANDS = (QUIZ_TAKEN,)
+DEFAULT_OPEN_KEYWORDS: Dict[str, str] = {QUIZ_TAKEN: "the-loop quiz-taken"}
 
 #: Commands the *graph* acts on rather than the session registry. The
 #: dispatcher records them and then lets the event through, because the thing
@@ -265,6 +284,12 @@ class ControlConfig:
     enabled: bool = True
     require_start_command: bool = True
     keywords: Dict[str, str] = field(default_factory=lambda: dict(DEFAULT_KEYWORDS))
+    #: The open commands' keywords (issue-557) — configured under the same
+    #: ``routing.control.keywords`` map, held apart because they are parsed and
+    #: executed apart. An empty string disables the word.
+    open_keywords: Dict[str, str] = field(
+        default_factory=lambda: dict(DEFAULT_OPEN_KEYWORDS)
+    )
     #: Where the daemon's GitHub token is (issue-442): `integrations.github.api`,
     #: fanned in under the private `_github` key by `cli_config.apply_integrations`.
     github: GitHubApiConfig = GitHubApiConfig()
@@ -297,6 +322,25 @@ class ControlConfig:
                 # An empty string disables that ONE command (documented), which
                 # is why this is not a truthiness filter.
                 keywords[command] = str(configured[command] or "").strip()
+        open_keywords = dict(DEFAULT_OPEN_KEYWORDS)
+        for command in OPEN_COMMANDS:
+            if command in configured:
+                open_keywords[command] = str(configured[command] or "").strip()
+        for command, keyword in open_keywords.items():
+            clash = next(
+                (c for c, k in keywords.items() if k and k.lower() == keyword.lower()),
+                None,
+            )
+            if keyword and clash is not None:
+                # An open word spelled like a control word would let anyone who
+                # can comment type the control word's keyword and have it read
+                # as theirs to use. Refused at load.
+                from .graph.model import GraphConfigError
+
+                raise GraphConfigError(
+                    f"CLI config: `routing.control.keywords.{command}` is "
+                    f"{keyword!r}, which `{clash}` already uses"
+                )
         bindings: Dict[str, str] = {}
         # Imported here, not at the top: this module is below the graph package,
         # which imports it back (the catalog validates words against COMMANDS).
@@ -329,6 +373,7 @@ class ControlConfig:
             enabled=bool(data.get("enabled", True)),
             require_start_command=bool(data.get("requireStartCommand", True)),
             keywords=keywords,
+            open_keywords=open_keywords,
             github=GitHubApiConfig.from_mapping(data.get("_github")),
             bindings=bindings,
             loops=loops,
@@ -336,6 +381,10 @@ class ControlConfig:
 
     def keyword(self, command: str) -> str:
         return self.keywords.get(command, "")
+
+    def open_keyword(self, command: str) -> str:
+        """An open command's keyword, or ``""`` when it — or all of control — is off."""
+        return self.open_keywords.get(command, "") if self.enabled else ""
 
     @property
     def custom_commands(self) -> Tuple[str, ...]:
@@ -519,6 +568,42 @@ def parse_command(body: Optional[str], config: ControlConfig) -> ControlResult:
         # spawn command or a new word, so nothing else can pick up a loop here.
         loop=config.bindings.get(command, "") if command in SPAWN_COMMANDS else "",
     )
+
+
+def open_command(body: Optional[str], config: ControlConfig) -> str:
+    """The OPEN command ``body`` is, or ``""`` (issue-557; pure, side-effect free).
+
+    The same anchor as :func:`parse_command` — the body must open with the
+    keyword, as a whole token — and one rule more: no line of the body may open
+    with any OTHER configured keyword. A comment that says `the-loop quiz-taken`
+    and `the-loop stop` is not an open command with a control command attached;
+    it is not an open command at all, and takes the ordinary path, where an
+    unauthorized author's comment is dropped as it always was.
+
+    Returns a constant from :data:`OPEN_COMMANDS`, never a piece of the body.
+    """
+    if not config.enabled or not body:
+        return ""
+    text = body.lstrip()
+    found = ""
+    for command in OPEN_COMMANDS:
+        keyword = config.open_keyword(command)
+        if keyword and re.match(
+            re.escape(keyword) + _BOUNDARY_AFTER, text, re.IGNORECASE
+        ):
+            found = command
+    if not found:
+        return ""
+    others = [config.keyword(c) for c in (*COMMANDS, *config.custom_commands)]
+    others += [config.open_keyword(c) for c in OPEN_COMMANDS if c != found]
+    for keyword in others:
+        if keyword and re.search(
+            "^" + re.escape(keyword) + _BOUNDARY_AFTER,
+            text,
+            re.IGNORECASE | re.MULTILINE,
+        ):
+            return ""
+    return found
 
 
 def command_comment(
