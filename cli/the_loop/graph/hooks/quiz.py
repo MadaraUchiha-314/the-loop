@@ -44,6 +44,7 @@ from ...quizmarks import (
     is_quiz_comment,
     quiz_marker_text,
 )
+from ...quizmarks import _repo_of, location_repository
 from ...quizmarks import quiz_marker as _marker
 from ...quiztaken import QuizTakenStore
 from ...quizmarks import view_commands as _view_commands
@@ -770,6 +771,18 @@ def quiz_published(ctx: HookContext) -> HookResult:
         problems.append(
             f"{page} is not in the spec folder — the quiz page is committed to "
             "the branch every time, with or without an artifact"
+        )
+    named = location_repository(location)
+    ref = str(ctx.work_item.ref)
+    home = "/".join(_repo_of(ref)).lower() if ref.startswith("github:") else ""
+    if named and home and named != home:
+        # The record is written by an agent that has just read untrusted spec
+        # and diff text. The-loop turns its Location into a command people run
+        # to open a page in their browser, so the page must be this work item's
+        # own repository's, never one a record was talked into naming.
+        problems.append(
+            f"{_record_name(record)}'s `Location` names {named}, not this work "
+            f"item's repository ({home}) — the quiz page is the one committed here"
         )
     if problems:
         return HookResult.blocked(

@@ -25,6 +25,7 @@ __all__ = [
     "is_quiz_comment",
     "quiz_marker",
     "quiz_marker_text",
+    "location_repository",
     "view_commands",
 ]
 
@@ -136,6 +137,17 @@ def _repo_of(ref: str) -> Tuple[str, str]:
     return (parts[-2], parts[-1]) if len(parts) >= 2 else ("", "")
 
 
+def location_repository(location: str) -> str:
+    """``owner/repo``, lower-cased, of a GitHub blob URL — ``""`` for anything
+    else, a repository-relative path included (it names no repository)."""
+    parsed = urlparse(str(location or ""))
+    if parsed.scheme in ("http", "https") and parsed.netloc == "github.com":
+        found = _GITHUB_BLOB.match(parsed.path)
+        if found:
+            return f"{found.group('owner')}/{found.group('repo')}".lower()
+    return ""
+
+
 def view_commands(location: str, ref: str) -> List[str]:
     """Copy-paste commands that open a committed quiz page in a local browser.
 
@@ -167,6 +179,10 @@ def view_commands(location: str, ref: str) -> List[str]:
     if not all(_SAFE.match(v) for v in (owner, repo, path)) or (
         branch and not _SAFE.match(branch)
     ):
+        return []
+    if ".." in f"{owner}/{repo}/{branch}/{path}".split("/"):
+        # A parent-directory segment has no business in a repository path, and
+        # a command that walks out of one is not a command the-loop prints.
         return []
     out = f"/tmp/{repo}-{Path(path).stem}.html"
     query = f"?ref={branch}" if branch else ""

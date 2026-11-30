@@ -1313,6 +1313,12 @@ def test_quiz_published_blocks_a_quiz_with_questions_whose_location_is_none(spec
         (f"[the page]({PAGE})", False),
         ("https://example.com/quiz.html", False),
         ("https://github.com/o/r/blob/x/a$(rm -rf ~).html", False),
+        # another repository's page, however it is spelled
+        (PAGE.replace("/o/r/", "/mallory/r/"), False),
+        (PAGE.replace("/o/r/", "/O/R/"), True),
+        # a path that walks out of the repository
+        ("docs/specs/../../../etc/quiz/spec-quiz.html", False),
+        (PAGE.replace("/docs/specs/", "/docs/../specs/"), False),
     ],
 )
 def test_quiz_published_agrees_with_the_gate_on_what_a_location_is(

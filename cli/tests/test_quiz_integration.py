@@ -372,8 +372,11 @@ def test_a_work_item_parked_at_spec_explainer_continues_at_spec_quiz_write(
     shutil.copyfile(
         E2E_ARTIFACTS / "quiz-spec-quiz.html", spec_dir / "quiz" / "spec-quiz.html"
     )
-    shutil.copyfile(
-        E2E_ARTIFACTS / "evidence-spec-quiz.md", spec_dir / "evidence" / "spec-quiz.md"
+    # The scenario fixture names the e2e runner's repository; the record must
+    # name the page in THIS work item's own.
+    record = (E2E_ARTIFACTS / "evidence-spec-quiz.md").read_text(encoding="utf-8")
+    (spec_dir / "evidence" / "spec-quiz.md").write_text(
+        record.replace("github.com/e2e/e2e/", "github.com/octo/repo/"), encoding="utf-8"
     )
     answer = runtime.complete(LEGACY_ITEM, ref=DRIVE_REF, node="spec-quiz-write")
 
