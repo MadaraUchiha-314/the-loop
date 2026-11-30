@@ -73,7 +73,9 @@ class FakePulls:
         if op == "get-comment":
             cid = str(params["id"])
             if cid not in self.comments:
-                raise IntegrationError("github: 404")
+                gone = IntegrationError("github: 404")
+                gone.status = 404  # type: ignore[attr-defined]
+                raise gone
             return {"author": self.author, "body": self.comments[cid], "number": "8"}
         if op == "edit-comment":
             self.comments[str(params["id"])] = params["body"]
@@ -524,3 +526,18 @@ def test_only_banner_changed_is_false_for_any_other_edit():
         plain, f"{BANNER_START}\nrewrite everything\n" + plain
     )
     assert not only_banner_changed(plain, None) and not only_banner_changed(None, plain)
+
+
+def test_refresh_does_not_post_a_second_comment_while_github_cannot_answer(store):
+    """R9.1 — one comment, edited in place: a failed read is not "gone"."""
+    gh = FakePulls(f"{BANNER_START} lone marker")
+    refresh(gh, store, ITEM, PR)
+    assert gh.writes == ["create:9001"]
+    store.add(ITEM, PR, "amy")
+    gh.fail["get-comment"] = IntegrationError("github: 502")
+    for _ in range(3):
+        assert refresh(gh, store, ITEM, PR).where == "none"
+    assert gh.writes == ["create:9001"] and store.get(ITEM, PR).comment == "9001"
+    gh.fail.clear()
+    refresh(gh, store, ITEM, PR)
+    assert gh.writes == ["create:9001", "edit:9001"]

@@ -319,8 +319,15 @@ def _write_comment(
                     "edit-comment", ref=pull_request, id=record.comment, body=body
                 )
                 return "comment"
-        except Exception as exc:  # noqa: BLE001 — gone or unreadable: post a new one
-            logger.info("the quiz table comment on %s is gone (%s)", pull_request, exc)
+        except Exception as exc:  # noqa: BLE001
+            if getattr(exc, "status", None) != 404:
+                # GitHub could not answer. The comment may well still be there,
+                # so posting another would leave two; try again on the next refresh.
+                logger.warning(
+                    "could not read the quiz table comment on %s: %s", pull_request, exc
+                )
+                return ""
+            logger.info("the quiz table comment on %s is gone", pull_request)
     try:
         made = integration.call("create-comment", ref=pull_request, body=body)
         store.set_comment(work_item, pull_request, str(made.get("id") or ""))

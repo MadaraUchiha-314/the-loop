@@ -117,7 +117,11 @@ class GitHubProvider:
         try:
             return fn()
         except GitHubApiError as exc:
-            raise IntegrationError(f"github: {exc}") from None
+            error = IntegrationError(f"github: {exc}")
+            # The HTTP status travels with the error, so a caller can tell
+            # "that does not exist" (404) from "GitHub could not answer".
+            error.status = getattr(exc, "status", None)  # type: ignore[attr-defined]
+            raise error from None
 
     def call(self, op: str, **params: Any) -> Dict[str, Any]:
         if op not in self.operations:
