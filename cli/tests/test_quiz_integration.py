@@ -660,3 +660,31 @@ def test_without_a_cli_config_there_is_no_banner_and_the_gate_is_unchanged(
     result = quiz.post_quiz_attestation(bare)
     assert result.status == "pass" and result.data["banners"] == []
     assert "pull_people" not in [name for name, _ in github.calls]
+
+
+def test_a_round_starts_only_where_the_quiz_comment_was_posted(banner_world):
+    """
+    Feature: the code quiz is announced on the pull request, with who has taken it
+    Requirement: docs/specs/issue-557/requirements.md#R7.8
+    Scenario: A pull request whose quiz comment failed to post gets no round and no banner
+        Given GitHub refuses the quiz comment on the delivering pull request
+        When the gate's entry hook runs
+        Then no round is recorded for that pull request, so no reply can be
+        And its description is not edited
+        And when the comment lands on a later evaluation, the round and the banner follow
+    """
+    github, ctx, store, _ = banner_world
+    before = github.pulls[("o", "r", 20)]["body"]
+    github.fail_on["post_comment"] = http_error(502)
+    result = quiz.post_quiz_attestation(ctx("entry"))
+    assert result.status == "pass" and result.data["banners"] == []
+    assert store.get(BANNER_ITEM, BANNER_PR).round == 0
+    assert github.pulls[("o", "r", 20)]["body"] == before
+    with pytest.raises(ValueError):
+        store.add(BANNER_ITEM, BANNER_PR, "amy")
+
+    github.fail_on.clear()
+    waiting = quiz.quiz_attested(ctx("exit", event={"comments": []}))
+    assert waiting.status == "wait"  # posted again; still needs the author's tick
+    assert store.get(BANNER_ITEM, BANNER_PR).round == 1
+    assert BANNER_START in github.pulls[("o", "r", 20)]["body"]

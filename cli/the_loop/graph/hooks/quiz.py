@@ -264,7 +264,11 @@ def _quiz_store(ctx: HookContext) -> Optional[QuizTakenStore]:
 
 
 def _refresh_banners(
-    ctx: HookContext, record: str = "", round_: int = 0, author: str = ""
+    ctx: HookContext,
+    record: str = "",
+    round_: int = 0,
+    author: str = "",
+    only: Optional[Sequence[str]] = None,
 ) -> List[str]:
     """Bring the quiz banner of every delivering pull request up to date
     (issue-557). Returns the pull requests it was asked to refresh.
@@ -272,6 +276,8 @@ def _refresh_banners(
     ``round_`` (with ``record``) is passed when the quiz comment was just
     posted: it says which round replies now belong to and where the quiz can be
     opened. ``author`` is passed when the gate passed: whose tick it was.
+    ``only`` limits the work to the pull requests the quiz comment is actually
+    on, so a round never starts where the comment failed to post.
 
     Best-effort, like every outbound hook step, and stricter: nothing here may
     change the gate's result (R9.4), so every failure is logged and swallowed.
@@ -288,8 +294,8 @@ def _refresh_banners(
     keyword = keywords.get("quiz-taken") if isinstance(keywords, Mapping) else None
     done: List[str] = []
     for ref in _targets(ctx, "pull-requests"):
-        if ref == item:
-            continue  # no pull request yet: the comment went to the ticket
+        if ref == item or (only is not None and ref not in only):
+            continue  # the ticket itself, or a pull request without the comment
         try:
             if round_:
                 artifact, _ = quiz_links(spec_dir, record, ref)
@@ -399,12 +405,14 @@ def post_quiz_attestation(ctx: HookContext) -> HookResult:
     digest = spec_digest(ctx.work_item.spec_dir, names) if names else "-"
     round_ = _round(ctx)
     where = str(ctx.params.get("on") or _WHERE[node])
-    posted = _post(ctx, node, record, round_, digest, where, micro)
+    present: List[str] = []
+    posted = _post(ctx, node, record, round_, digest, where, micro, present)
     banners: List[str] = []
     if node == "code-quiz" and where == "pull-requests" and not micro:
         # The code quiz is for every reviewer too: announce it at the top of
-        # each delivering pull request, with the table of who has taken it.
-        banners = _refresh_banners(ctx, record=record, round_=round_)
+        # each delivering pull request that now carries the quiz comment, with
+        # the table of who has taken it.
+        banners = _refresh_banners(ctx, record=record, round_=round_, only=present)
     return HookResult.ok(
         name, posted=posted, round=round_, digest=digest, banners=banners
     )
@@ -431,8 +439,15 @@ def _post(
     digest: str,
     where: str,
     micro: bool = False,
+    present: Optional[List[str]] = None,
 ) -> List[str]:
-    """Post this round's comment wherever it is not already. Best-effort."""
+    """Post this round's comment wherever it is not already. Best-effort.
+
+    Returns where it was posted now. ``present``, when given, collects every
+    target that HAS the comment afterwards — posted now or there already — and
+    leaves out one where the post failed: a reviewer's reply is only about a
+    quiz whose comment is on the pull request.
+    """
     allowed = [str(u) for u in (ctx.config.get("authorizedUsers") or [])]
     posted: List[str] = []
     for ref in _targets(ctx, where):
@@ -442,6 +457,8 @@ def _post(
                 for _, m in _ours(_comments(ctx, ref), node, allowed)
             )
             if already:
+                if present is not None:
+                    present.append(ref)
                 continue
             artifact, commands = quiz_links(Path(ctx.work_item.spec_dir), record, ref)
             _resolve(ctx).call(
@@ -450,6 +467,8 @@ def _post(
                 body=_quiz_body(node, artifact, commands, round_, digest, ref, micro),
             )
             posted.append(ref)
+            if present is not None:
+                present.append(ref)
         except Exception as exc:  # noqa: BLE001 — best-effort, never wedge
             logger.warning("could not post the %s comment on %s: %s", node, ref, exc)
     return posted
@@ -548,9 +567,13 @@ def quiz_attested(ctx: HookContext) -> HookResult:
         return HookResult.ok(name, decision=node, via="reply", **typed)
     if read_any and not found_any and record:
         ready = bool(micro) or _published(spec_dir, record, ctx.work_item.ref)
+        landed: List[str] = []
         if ready and _post(
-            ctx, node, record, int(round_), current, _WHERE[node], bool(micro)
+            ctx, node, record, int(round_), current, _WHERE[node], bool(micro), landed
         ):
+            if node == "code-quiz" and not micro:
+                # The comment had not landed, so neither had its banner.
+                _refresh_banners(ctx, record=record, round_=int(round_), only=landed)
             return HookResult.waiting(
                 name, "posted the quiz comment again — it had not landed"
             )
