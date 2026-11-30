@@ -1182,6 +1182,47 @@ removes poll latency.
 5. Restart the receiver. It logs `Jira webhook doorbell on …/jira-webhook` when the
    route is served.
 
+### The open keyword and the quiz banner (issue-557)
+
+- The open keyword (issue-557, decision-158): WHEN a new conversation comment on an
+  issue or pull request opens with the `quiz-taken` keyword, and no line of it opens
+  with any other configured keyword, THEN the ingress SHALL hand the dispatcher a
+  `quiz_taken` signal **whoever wrote it** — after the self-authored check, so
+  the-loop's own comment is never one, and before the authorization check. The signal
+  SHALL carry the thread's ref, the comment's id and the author's login, and SHALL carry
+  no body. Any other comment by that author SHALL be treated exactly as before. The
+  keyword SHALL NOT be one of the control commands: `parse_command` never returns it,
+  and it reaches neither the authorized executor, the Slack command surface nor a
+  command binding.
+  - The dispatcher SHALL record the login only when the thread is a pull request
+    recorded as delivering a live work item, a code quiz was posted on it, and the
+    login fits GitHub's login grammar. On the webhook path it SHALL first read the
+    comment back from GitHub and require the same author, the same thread, a body that
+    is still the keyword and no self-authored marker; a read that fails SHALL record
+    nothing and release the delivery for a retry.
+  - A recorded reply SHALL be emitted as `graph.quiz_taken`, acknowledged with the
+    *completed* reaction, and followed by a rebuild of that pull request's quiz banner.
+    A second reply by the same person SHALL change nothing. A reply where no code quiz
+    was posted, or on a tracked work item itself, SHALL be refused with the *error*
+    reaction and `graph.quiz_taken_refused`; a reply on a pull request that delivers no
+    live work item SHALL leave no record, no reaction and no request to GitHub.
+  - The handler SHALL NOT read the graph, advance a gate, start, resume or spawn a
+    session, or deliver anything to one.
+- Reviewer changes (issue-557): WHEN a `pull_request` event with the action
+  `review_requested` or `review_request_removed`, or a `pull_request_review` event with
+  the action `submitted` or `dismissed`, is received THEN the router SHALL ring the
+  quiz-banner refresh for that pull request before its authorization check, and SHALL
+  route the event itself exactly as before. The poller SHALL read each labelled pull
+  request's requested reviewers and review authors with its listing and SHALL ring the
+  same refresh when they differ from the previous cycle. A refresh SHALL cost no
+  request for a pull request with no posted code quiz, and a failing refresh SHALL NOT
+  change what happens to the event.
+- The banner's own edit (issue-557): WHEN a `pull_request` `edited` event changed the
+  description only, and the old and new descriptions are equal once the quiz banner
+  block is removed from each, THEN the router SHALL drop it as the-loop's own
+  (`routing.dropped`, reason `self-authored`), so a banner write never reaches a
+  session. An edit that changes anything else SHALL be routed as before.
+
 ## Design
 
 [`docs/specs/issue-15/design.md`](../specs/issue-15/design.md) ·
@@ -1193,6 +1234,7 @@ provider, the webhook doorbell, the allow-list by provider)
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
+| issue-557 | The first **open** keyword, `the-loop quiz-taken` (2026-11-30): a reviewer replies it on a pull request to say they took the work item's code quiz, and it is accepted from any account that can comment. Both ingresses recognise it after the self-authored check and **before** the authorization check — the router for a new conversation comment, the poller before it drops an unauthorized comment — and hand the dispatcher a `quiz_taken` signal that carries the thread, the comment's id and the author's login, and no body. The dispatcher confirms a webhook's author against GitHub, records the login in the work item's portable `quizTaken` section, acknowledges the comment and rebuilds that pull request's quiz banner. It calls no graph and reaches no session. The keyword is not one of `COMMANDS`, so it cannot reach the authorized executor, the Slack command surface or a command binding; a comment that also opens a line with another keyword is not an open command. A review requested, withdrawn, submitted or dismissed rings the same banner refresh on the webhook, and the poller compares each pull request's reviewers cycle to cycle. Configurable at `routing.control.keywords.quiz-taken`; an empty string disables it | [spec](../specs/issue-557/), [decision-158](../decisions/decision-158.md), [process-graph](process-graph.md), [routing](../config/cli/routing-options.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/557) |
 | issue-524 | A reviewer is never told to heal a check (2026-10-27): the CI gate used to attach the "make the smallest fix … then push" section to whichever session a CI event matched, a `the-loop review` session included — one told by its own prompt to change no code — and each red check spent an attempt nobody would use. The gate now leaves every session walking the review loop out of a CI event (`dispatch.dropped` reason `ci-review-loop`) and judges the event against the authoring sessions alone; with none left, the event is settled and the budget untouched. A `pause` or `resume` control record now keeps the command that armed the item (`armedBy`) and its loop, so a paused or resumed reviewer is still known as one (critic round 1). | [issue-524](https://github.com/MadaraUchiha-314/the-loop/issues/524) |
 | issue-498 | A control keyword counts only where a comment opens with it (2026-10-23): `parse_command` anchors each keyword to the start of the body, and a further one to the start of a line, so a keyword mentioned in prose, backticks, a quote or a code block is conversation. A comment opening lines with two different commands executes neither, emits `control.ambiguous` and is routed as conversation; the settled outcome `control-ambiguous` is retired | [spec](../specs/issue-498/), [learning-018](../learnings/learning-018.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/498) |
 | issue-517 | Handed-off issues (2026-10-21): on the arming path, for a GitHub issue not yet on the graph, the dispatcher lists comments once and admits the newest v1 handoff record from an authorized, non-empty author (the self-marker grants nothing), prepares the workspace on the record's `the-loop/` spec branch, and passes the record to `Runtime.start`. A Jira item labelled `the-loop-mirror` is refused at arming (`arm.refused reason=mirror`, settled `mirror-refused`). New events `handoff.honoured`, `handoff.ignored`, `handoff.unreadable` | [spec](../specs/issue-517/), [process-graph](process-graph.md), [decision-150](../decisions/decision-150.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/517) |

@@ -17,7 +17,7 @@ NO human intervention, escalating only when a decision/opinion is genuinely requ
 > - `reference/onboarding.md` — the guided, schema-driven config onboarding `/init`, `/init-cli` and `/init-gateway` run (groups, ask levels, sensible-defaults precedence).
 > - `reference/instructions.md` — user-provided custom instruction docs (`customInstructions`): when to read them, precedence, what they can and cannot override.
 > - `reference/design-artifacts.md` — UI/UX design artifacts (Figma / HTML prototypes) in the design phase and the designer iteration loop.
-> - `reference/explainer.md` — the explainer page and the two quizzes (spec quiz before code generation, code quiz before review): the depth ladder, the section contract, the quiz rules, publishing.
+> - `reference/quiz.md` — the two quizzes (spec quiz before code generation, code quiz for the author and every reviewer before review): the depth ladder, the quiz rules, the two-part code quiz, publishing, the banner on the pull request.
 > - `reference/reviewing.md` — the self/critic review procedure the review counts drive.
 > - `reference/security.md` — the security lens on every phase gate: threat-model-lite, security design, the security-review gate, human sign-off tiers.
 > - `reference/tooling.md` — repo management, per-language tooling matrix, hooks, CI parity.
@@ -330,21 +330,26 @@ self/critic-review counts, evidence, resumability and DAG orchestration.
 - **…or one Claude doc instead** (issue-536). The same section offers a `claude-doc` box,
   **ticked by default** (the artifact box is then unticked; both ticked uses
   the default). WHEN `work-item-state.json` says `claudeDoc: true` THEN publish the spec
-  chain as **one** Claude doc with the Claude Docs connector — a tab per spec file (and
-  per explainer/quiz page), each rewritten from its file on every change, linked once
-  from the ticket. **Read a tab before rewriting it**: a human edit there is feedback to
+  chain as **one** Claude doc with the Claude Docs connector — a tab per spec file, each
+  rewritten from its file on every change, linked once from the ticket. A quiz is never
+  a tab: it is its own page (issue-557). **Read a tab before rewriting it**: a human edit there is feedback to
   fold into the file (or decline on the PR), never discarded and never a gate answer.
   With no docs connector, ignore the choice and say so once on the ticket. See
   `reference/workflow.md` § The spec chain as one Claude doc.
-- **Explain the change, and quiz the author** (issue-488). On by default in the outer
-  loop; one ticked `explainer` row at `phase-selection` switches it off. Four nodes:
-  `spec-explainer` (you write a spec-level explainer and quiz) → `spec-quiz` (the author
-  ticks a box on the-loop's ticket comment) before `tasks-breakdown`, and
-  `code-explainer` (the explainer of the change — the reviewer's starting point — and
-  the code quiz) after `security-review` → `code-quiz` (a box on the PR) before
-  `human-approval`. Work the agent nodes with `/the-loop:explain`; the box passes only
-  when GitHub's edit history names an **authorized** user. **Never tick an attestation
-  box or post its line yourself.** See `reference/explainer.md`.
+- **Quiz the author, and the reviewers** (issue-488, quiz-only since issue-557). On by
+  default in the outer loop; one ticked `quiz` row at `phase-selection` switches it off.
+  Four nodes: `spec-quiz-write` (you write the spec quiz) → `spec-quiz` (the author ticks
+  a box on the-loop's ticket comment) before `tasks-breakdown`, and `code-quiz-write`
+  (you write the code quiz: Part 1 the spec questions, Part 2 the change) after
+  `security-review` → `code-quiz` (a box on the PR) before `human-approval`. Work the
+  agent nodes with `/the-loop:quiz`. Each quiz is its own HTML page, committed under
+  `docs/specs/<id>/quiz/` every time and published as its own artifact when possible —
+  never a tab, and there is no explainer page. The box passes only when GitHub's edit
+  history names an **authorized** user. The code quiz is also announced in a banner at
+  the top of each pull request, with a table the-loop keeps of who has taken it; a
+  reviewer records theirs by replying `the-loop quiz-taken`, which gates nothing. A quiz
+  with no questions (`micro`) routes around its gate. **Never tick an attestation box,
+  post its line or reply `the-loop quiz-taken` yourself.** See `reference/quiz.md`.
 - **RULE: mark every comment/reply as your own (loop prevention).** You post as the
   operator's own credentials, so an unmarked reply is indistinguishable from a human
   one and can resume your own session forever. Before posting **any** comment, PR
@@ -613,8 +618,8 @@ Granular commands (one step at a time; same flow `work-on` runs end-to-end):
   at the stage reached (the `handoff-to-the-loop` skill, issue-517).
 - `/the-loop:create-design <id>` — `requirements.md` → `design.md` (Phase 2).
 - `/the-loop:create-testing-plan <id>` — requirements + design → `testing-plan.md`.
-- `/the-loop:explain <id>` — at `spec-explainer` / `code-explainer`: write and publish the
-  explainer page and its quiz (issue-488).
+- `/the-loop:quiz <id>` — at `spec-quiz-write` / `code-quiz-write`: write, commit and
+  publish the quiz (issue-488, issue-557).
 - `/the-loop:create-tasks-plan <id>` — requirements + design + testing plan → `tasks.md` DAG.
 - `/the-loop:execute-tasks <id>` — implement the DAG, self-check, self/critic-review.
 - `/the-loop:verify-work <id>` — execute the testing plan; record results and evidence.

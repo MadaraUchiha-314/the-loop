@@ -94,7 +94,7 @@ full process.
 - [x] claude-doc                  ← or as one Claude doc instead (issue-536) —
                                      the default. Tick at most one; both ticked
                                      uses the default.
-- [x] explainer                   ← the explainer and two quizzes (issue-488):
+- [x] quiz                        ← the two quizzes (issue-488, issue-557):
                                      ticked (the default) = they run; unticked =
                                      their four nodes are declared skipped.
 
@@ -159,12 +159,18 @@ two rows are one choice: tick at most one, and both ticked uses the default. A h
 that already published a spec-chain artifact ticks `claude-artifact` instead, so the
 session republishes to it. Frozen as `claudeDoc`, under the same harness rule.
 
-**`explainer` is four nodes behind one row** (issue-488). Ticked by default, it keeps
-`spec-explainer` → `spec-quiz` (before `tasks-breakdown`) and `code-explainer` →
+**`quiz` is four nodes behind one row** (issue-488, issue-557). Ticked by default, it
+keeps `spec-quiz-write` → `spec-quiz` (before `tasks-breakdown`) and `code-quiz-write` →
 `code-quiz` (before `human-approval`); unticked, it declares all four skipped under the
-token `explainer`, which `the-loop graph skip <id> --node explainer` also accepts. Each
-quiz gate waits for an authorized user to tick the-loop's checkbox comment — attributed
-through GitHub's edit history (decision-143). Offered only in `pdlc-work-item-loop`.
+token `quiz`, which `the-loop graph skip <id> --node quiz` also accepts. Each quiz gate
+waits for an authorized user to tick the-loop's checkbox comment — attributed through
+GitHub's edit history (decision-143). A quiz with no questions (`micro`) routes around
+its gate, and `check` shows that gate as *no quiz (micro)*. Offered only in
+`pdlc-work-item-loop`.
+
+The row was called `explainer` before issue-557, and the two writing nodes
+`spec-explainer` and `code-explainer`. All three old names are still read — in a reply,
+in `--node`, and in the state of a work item that started before the rename.
 
 ## `show`
 

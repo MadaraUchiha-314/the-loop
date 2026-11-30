@@ -120,11 +120,14 @@ shape alone. They live in `docs/specs/<id>/`, in the
 Evidence is committed under `docs/specs/<id>/evidence/` — a link to a CI run that expires
 is not evidence.
 
-**Understanding is checked, not assumed** (issue-488). Unless its author unticks the
-`explainer` row, a work item gets a plain-language **spec explainer and quiz** before any
-code is generated, and an **explainer of the change and a code quiz** before review is
-requested — the reviewer's starting point. Each quiz is answered by one tick on the-loop's
-comment, which counts only when GitHub names an authorized user as the one who ticked it.
+**Understanding is checked, not assumed** (issue-488, issue-557). Unless its author
+unticks the `quiz` row, a work item gets a **spec quiz** before any code is generated and
+a **code quiz** before review is requested. Each quiz is one self-contained page, committed
+to the branch so anyone with access to the repository can open it. The author answers a
+quiz with one tick on the-loop's comment, which counts only when GitHub names an authorized
+user as the one who ticked it. The code quiz is for every reviewer too: it is announced at
+the top of the pull request with a table of who has taken it, and a reviewer adds
+themselves by replying `the-loop quiz-taken`, which gates nothing.
 
 ## The CLI
 

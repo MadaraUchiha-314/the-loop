@@ -54,7 +54,7 @@ const operatingModelItems = [
   { text: "Onboarding", link: "/operating-model/reference/onboarding" },
   { text: "Instructions", link: "/operating-model/reference/instructions" },
   { text: "Design artifacts", link: "/operating-model/reference/design-artifacts" },
-  { text: "Explainer & quizzes", link: "/operating-model/reference/explainer" },
+  { text: "Quizzes", link: "/operating-model/reference/quiz" },
   { text: "Reviewing", link: "/operating-model/reference/reviewing" },
   { text: "Security", link: "/operating-model/reference/security" },
   { text: "Tooling", link: "/operating-model/reference/tooling" },
@@ -286,7 +286,7 @@ const config = defineConfig({
     html: false,
 
     // The same Vue-template strictness reads `{{…}}` inside inline code as an
-    // interpolation and fails the build (docs/operating-model/reference/explainer.md
+    // interpolation and fails the build (docs/operating-model/reference/quiz.md
     // documents `{{…}}` placeholders). Fenced blocks already carry `v-pre`; give inline
     // code the same, so a code span is always literal text, as on GitHub.
     config(md) {

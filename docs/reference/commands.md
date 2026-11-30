@@ -26,7 +26,7 @@ Run the same flow one step at a time:
 | `/the-loop:handoff [title]` | Hand a conversation to the-loop from any surface (Claude Code, Cursor, the Claude apps): draft the artifacts it settled, a four-question interview, the GitHub issue (plus an optional Jira copy) and a handoff record, so the loop starts at the stage reached. |
 | `/the-loop:create-design <id>` | Create `design.md` from the approved requirements (Phase 2). |
 | `/the-loop:create-testing-plan <id>` | Create `testing-plan.md` from requirements + design — which kinds of testing apply, the verification environment, the evidence to capture. |
-| `/the-loop:explain <id>` | At `spec-explainer` / `code-explainer` (issue-488): write and publish the explainer page — the spec explainer and spec quiz before code generation, the explainer of the change and the code quiz before review — and record where it lives. |
+| `/the-loop:quiz <id>` | At `spec-quiz-write` / `code-quiz-write` (issue-488, issue-557): write the quiz — the spec quiz before code generation, the two-part code quiz before review — commit its page under `docs/specs/<id>/quiz/`, publish it as its own artifact when possible, and record where it lives. |
 | `/the-loop:create-tasks-plan <id>` | Create the `tasks.md` DAG from requirements + design + testing plan. |
 | `/the-loop:execute-tasks <id>` | Implement the task DAG; verify against the testing plan; self-check; self/critic-review; present evidence. |
 | `/the-loop:derive-pr-spec <id> --pr <n>` | *(Inner loop, multi-PR work items, issue-543)* Derive the pull request's PR spec from the approved chain, commit it in the PR's branch, and record it with `the-loop graph pr-spec`. |
