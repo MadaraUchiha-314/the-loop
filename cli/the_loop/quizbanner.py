@@ -272,10 +272,11 @@ def place(body: str, block: str) -> Optional[str]:
     return body[:start] + shaped + body[end + len(BANNER_END) :]
 
 
-def _without_banner(body: str) -> Optional[str]:
-    """``body`` with its one well-formed banner block removed and whitespace
-    collapsed, or ``None`` when its markers are malformed."""
+def _split_banner(body: str) -> Optional[Tuple[str, str]]:
+    """``(the banner block, everything else with whitespace collapsed)``, or
+    ``None`` when the markers are malformed. The block is ``""`` without one."""
     starts, ends = body.count(BANNER_START), body.count(BANNER_END)
+    block = ""
     if starts or ends:
         if (
             starts != 1
@@ -283,9 +284,9 @@ def _without_banner(body: str) -> Optional[str]:
             or body.index(BANNER_END) < body.index(BANNER_START)
         ):
             return None
-        start, end = body.index(BANNER_START), body.index(BANNER_END)
-        body = body[:start] + body[end + len(BANNER_END) :]
-    return " ".join(body.split())
+        start, end = body.index(BANNER_START), body.index(BANNER_END) + len(BANNER_END)
+        block, body = body[start:end], body[:start] + body[end:]
+    return block.replace("\r\n", "\n"), " ".join(body.split())
 
 
 def only_banner_changed(before: object, after: object) -> bool:
@@ -294,19 +295,21 @@ def only_banner_changed(before: object, after: object) -> bool:
     the-loop writes the banner under the operator's credentials, so GitHub
     reports each write as a pull request edited by an authorized user — which an
     ingress would deliver to the work item's session as an event to act on. An
-    edit whose two bodies are equal once the banner block is taken out of each
-    is the-loop's own table changing (or a person editing inside the-loop's
-    block): there is nothing in it for a session. False when the bodies are
-    identical — then something else was edited — when neither holds a banner,
-    so an ordinary edit that only moved whitespace is still an edit, and when
-    either has markers the-loop would not itself write between.
+    edit in which the banner block differs and the rest does not is the-loop's
+    own table changing (or a person editing inside the-loop's block): there is
+    nothing in it for a session.
+
+    False for every other edit: the block is the same on both sides, so
+    whatever changed is a person's (a re-indented code block included); the
+    rest differs by more than the blank lines a block's insertion adds; or
+    either side has markers the-loop would not itself write between.
     """
-    if not isinstance(before, str) or not isinstance(after, str) or before == after:
+    if not isinstance(before, str) or not isinstance(after, str):
         return False
-    if BANNER_START not in before and BANNER_START not in after:
+    old, new = _split_banner(before), _split_banner(after)
+    if old is None or new is None:
         return False
-    old, new = _without_banner(before), _without_banner(after)
-    return old is not None and new is not None and old == new
+    return old[0] != new[0] and old[1] == new[1]
 
 
 # -------------------------------------------------------------------- refresh
