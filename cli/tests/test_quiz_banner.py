@@ -240,7 +240,8 @@ def test_place_replaces_only_between_the_markers():
     old = f"{BANNER_START}\n> old | table |\n{BANNER_END}"
     placed = place(before + old + after, BLOCK)
     assert placed is not None
-    assert placed == before + BLOCK + after
+    # the block takes the description's own line endings; nothing else moves
+    assert placed == before + BLOCK.replace("\n", "\r\n") + after
     assert place(placed, BLOCK) == placed  # writing it again changes nothing
 
 
@@ -541,3 +542,31 @@ def test_refresh_does_not_post_a_second_comment_while_github_cannot_answer(store
     gh.fail.clear()
     refresh(gh, store, ITEM, PR)
     assert gh.writes == ["create:9001", "edit:9001"]
+
+
+def test_place_a_crlf_description_is_stable_across_insert_and_replace(store):
+    """NFR — one write, then unchanged: the block keeps the body's line endings."""
+    gh = FakePulls("## The short version\r\n\r\nText.\r\n\r\n## Guided tour\r\n")
+    assert refresh(gh, store, ITEM, PR).where == "description"
+    assert "\n" not in gh.body.replace("\r\n", "")
+    assert refresh(gh, store, ITEM, PR).where == "unchanged"
+    store.add(ITEM, PR, "amy")
+    assert refresh(gh, store, ITEM, PR).where == "description"
+    assert "\n" not in gh.body.replace("\r\n", "")
+    assert refresh(gh, store, ITEM, PR).where == "unchanged"
+    assert gh.writes == ["description", "description"]
+
+
+def test_place_does_not_read_a_fenced_line_as_a_heading():
+    """A `# comment` in a code block under the short version is not the next section."""
+    body = (
+        "## The short version\n\nRun:\n\n```sh\n# build first\nmake\n```\n\n"
+        "~~~\n## not a heading either\n~~~\n\n## Guided tour\n\n1. a\n"
+    )
+    placed = place(body, BLOCK)
+    assert placed is not None
+    assert placed.index("~~~\n\n" + BANNER_START) < placed.index("## Guided tour")
+    assert "```sh\n# build first\nmake\n```" in placed  # the fence is intact
+    # and a short-version heading that only appears inside a fence is not one
+    fenced = "```\n## The short version\n```\n\ntext\n"
+    assert place(fenced, BLOCK) == f"{BLOCK}\n\n{fenced}"

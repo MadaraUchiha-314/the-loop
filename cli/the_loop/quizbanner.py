@@ -73,8 +73,38 @@ DEFAULT_KEYWORD = "the-loop quiz-taken"
 #: description's size; the rest are counted in one line.
 MAX_EXTRA_ROWS = 20
 
-_SHORT_VERSION = re.compile(r"^##[ \t]+The short version[ \t]*\r?$", re.M)
-_NEXT_HEADING = re.compile(r"^#{1,2}[ \t]+\S", re.M)
+_SHORT_VERSION = re.compile(r"^##[ \t]+The short version[ \t]*\r?$")
+_HEADING = re.compile(r"^#{1,2}[ \t]+\S")
+_FENCE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})")
+
+
+def _section_end(body: str) -> Optional[int]:
+    """Where *The short version* section ends: the offset of the next ``#`` or
+    ``##`` heading after it, ``len(body)`` when it is the last section, or
+    ``None`` when the description has no such heading.
+
+    Lines inside a fenced code block are not headings — a ``# comment`` in a
+    shell snippet must not split the author's code block around the banner.
+    """
+    offset, fence, inside = 0, "", False
+    for line in body.splitlines(keepends=True):
+        text = line.rstrip("\r\n")
+        opened = _FENCE.match(text)
+        if fence:
+            if (
+                opened
+                and opened.group(1)[0] == fence[0]
+                and len(opened.group(1)) >= len(fence)
+            ):
+                fence = ""
+        elif opened:
+            fence = opened.group(1)
+        elif inside and _HEADING.match(text):
+            return offset
+        elif not inside and _SHORT_VERSION.match(text):
+            inside = True
+        offset += len(line)
+    return len(body) if inside else None
 
 
 @dataclass(frozen=True)
@@ -224,14 +254,13 @@ def place(body: str, block: str) -> Optional[str]:
     newline = "\r\n" if "\r\n" in body else "\n"
     shaped = block.replace("\r\n", "\n").replace("\n", newline)
     if starts == 0 and ends == 0:
-        heading = _SHORT_VERSION.search(body)
-        if not heading:
+        end = _section_end(body)
+        if end is None:
             return shaped + (newline * 2 + body if body else newline)
-        following = _NEXT_HEADING.search(body, heading.end())
-        if not following:
+        if end == len(body):
             return body.rstrip("\r\n") + newline * 2 + shaped + newline
-        head = body[: following.start()].rstrip("\r\n")
-        return head + newline * 2 + shaped + newline * 2 + body[following.start() :]
+        head = body[:end].rstrip("\r\n")
+        return head + newline * 2 + shaped + newline * 2 + body[end:]
     if starts != 1 or ends != 1:
         return None
     start, end = body.index(BANNER_START), body.index(BANNER_END)
