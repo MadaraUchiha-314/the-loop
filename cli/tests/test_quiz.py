@@ -1381,16 +1381,41 @@ def test_check_reports_a_bypassed_gate_as_no_quiz_not_as_waiting(spec_dir, githu
         assert report["spec-quiz-write"].satisfied
 
 
-def test_a_micro_gate_that_was_entered_still_waits_for_its_box(spec_dir, github):
-    """The other half: a gate the walk DID enter (the node before it was declared
+def test_a_micro_gate_the_work_item_is_parked_at_still_waits_for_its_box(
+    spec_dir, github
+):
+    """The other half: a gate the pointer is AT (the node before it was declared
     skipped) is not waved through by the record alone."""
     _record(spec_dir, "none", depth="micro")
     ctx = _ctx(spec_dir, params={"digest": DIGEST, "record": SPEC_RECORD})
-    ctx.visited = frozenset({"spec-quiz"})
+    state = WorkItemState(work_item="issue-7", current_node="spec-quiz")
+    state.save(spec_dir)
     assert quiz.quiz_attested(ctx).status == "wait"
-    ctx.visited = frozenset()
+    state.current_node = "tasks-breakdown"
+    state.save(spec_dir)
     result = quiz.quiz_attested(ctx)
     assert result.status == "skip" and "no quiz (micro)" in result.messages[0].text
+
+
+def test_a_gate_visited_before_and_bypassed_later_is_not_reported_as_waiting(
+    spec_dir, github
+):
+    """A quiz went stale, was rewritten as `micro`, and the walk routed around
+    the gate it had stood at earlier: `check` must not show that gate waiting."""
+    _page(spec_dir)
+    runtime = _runtime_at(spec_dir, "spec-quiz-write")
+    runtime.complete("issue-7", ref=REF, node="spec-quiz-write")  # enters spec-quiz
+    state = WorkItemState.load(spec_dir, "issue-7")
+    assert state.current_node == "spec-quiz"
+    state.nodes["spec-quiz"].outcome = "stale"
+    state.enter("spec-quiz-write")
+    state.parked = None
+    state.save(spec_dir)
+    _record(spec_dir, "none", depth="micro")
+    answer = runtime.complete("issue-7", ref=REF, node="spec-quiz-write")
+    assert answer["outcome"] == "micro" and answer["currentNode"] == "tasks-breakdown"
+    gate = {r.node: r for r in runtime.status("issue-7").nodes}["spec-quiz"]
+    assert gate.satisfied and any("no quiz (micro)" in m for m in gate.messages)
 
 
 def test_a_claim_under_the_pre_change_node_id_is_read_as_the_new_one(spec_dir, github):

@@ -502,16 +502,19 @@ def quiz_attested(ctx: HookContext) -> HookResult:
         return HookResult.blocked(name, [Message(f"unknown quiz node {node!r}")])
     if ctx.event is None:
         record = str(ctx.params.get("record") or "")
+        state = _state(ctx)
+        waiting_here = getattr(state, "current_node", "") == node
         if (
             record
-            and node not in ctx.visited
+            and not waiting_here
             and _record_micro(record_path(Path(ctx.work_item.spec_dir), record))
         ):
-            # The walk routed around this gate (`quiz-micro-bypass`): there was
+            # The walk routed around this gate (`quiz-micro-bypass`): there is
             # no quiz to take. `check` scores every node, this one included, and
-            # must not report a gate nobody was asked at as waiting — nor as
-            # attested. Only while the gate was never entered: one that was
-            # (the node before it was declared skipped) still waits for its box.
+            # must not report a gate nobody is being asked at as waiting — nor
+            # as attested. Only while the pointer is elsewhere: a gate the work
+            # item is parked at (the node before it was declared skipped) still
+            # waits for its box, whatever its record says.
             note = (
                 "no quiz (micro) — the quiz has no questions, so nobody was "
                 "asked to take it"
