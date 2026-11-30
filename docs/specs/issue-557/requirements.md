@@ -151,6 +151,10 @@ not ask me to attest to an empty page.
 4. IF Part 2 of the code quiz is `micro` and Part 1 is present THEN the code quiz SHALL
    still be published with Part 1 only, and the `code-quiz` gate SHALL work as for any
    other code quiz.
+5. IF a quiz gate is entered with a `micro` record, because an authorized user declared
+   the node before it skipped, THEN the gate SHALL post a box that says there is no quiz
+   and SHALL wait for an authorized tick. Criterion 3 does not apply then: the work
+   item is never left at a gate that nothing can answer.
 
 ### Requirement 4 — the code quiz has two parts on one page
 
@@ -200,9 +204,11 @@ Claude account, I want to open the quiz from the branch, so that I can take it.
    present, and whether it was carried over or regenerated.
 7. IF a record names no committed location for a quiz that has questions THEN the agent
    node SHALL block.
-8. WHEN the system posts a quiz comment or a banner THEN it SHALL give the artifact URL
-   when the record has one, and the two existing one-line commands that open the
-   committed file rendered in a local browser.
+8. WHEN the system posts a quiz comment THEN it SHALL give the artifact URL when the
+   record has one, and the two existing one-line commands that open the committed file
+   rendered in a local browser. The banner SHALL give the artifact URL when the record
+   has one and the `gh` command, and stays short: the quiz comment on the same pull
+   request carries both commands.
 9. WHEN the spec files change after the spec quiz's record was committed THEN the agent
    node SHALL block until the quiz is rewritten and its record committed again, as the
    spec explainer node does today.

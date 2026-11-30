@@ -332,17 +332,15 @@ Decisions inside it:
 **One component rebuilds the banner from sources and writes it only when it differs.**
 Every trigger is just "refresh this pull request". No trigger says what changed.
 
-On a refresh it:
+Three decisions shape a refresh:
 
-1. Reads the taken record. If no code quiz was posted on this pull request, it stops
-   before it asks GitHub anything.
-2. Reads the pull request: its author, its description, the people whose review is
-   requested, and the authors of its submitted reviews. A closed or merged pull request
-   stops here.
-3. Takes the attester and the quiz's links from the taken record.
-4. Builds the rows and renders the banner from the string catalog.
-5. Reads the description again, places the banner, and writes only if the result
-   differs from what is there.
+- **The record is read before GitHub.** A pull request on which no code quiz was posted
+  costs no request, and a closed or merged one is left alone.
+- **Everything shown is derived.** The rows come from the pull request's author, its
+  requested reviewers and review authors, and the taken record; the links and the
+  attester come from the taken record. Nothing comes from the event.
+- **The description is read again immediately before it is written**, and written only
+  when the result differs from what is there.
 
 **Placing the banner:**
 
