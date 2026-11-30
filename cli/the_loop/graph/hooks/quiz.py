@@ -131,11 +131,12 @@ def _record_location(path: Path) -> str:
     except OSError:
         return ""
     found = _LOCATION.search(text)
-    value = found.group("value").strip() if found else ""
+    # Read through the inline-code backticks a markdown table cell often gets.
+    value = found.group("value").strip().strip("`").strip() if found else ""
     # The template's own placeholder is not a location: a record copied and
     # never filled in must block, not link the author to "<…>". Nor is `none`,
     # which is what a quiz with no page records.
-    unset = value.startswith("<") or value.strip("`").lower() == "none"
+    unset = value.startswith("<") or value.lower() == "none"
     return "" if unset else value
 
 
@@ -735,10 +736,22 @@ def quiz_published(ctx: HookContext) -> HookResult:
     if _record_micro(path):
         return HookResult.ok(name, depth="micro")
     problems = []
-    if not _record_location(path):
+    location = _record_location(path)
+    if not location:
         problems.append(
             f"{_record_name(record)} names no `Location` — commit the quiz page "
             "and record where it is"
+        )
+    elif not _view_commands(location, ctx.work_item.ref) or (
+        page and not location.endswith(page)
+    ):
+        # The same test the gate applies when it builds the commands that open
+        # the page. A value it could not use would pass here and then leave the
+        # gate with nothing to post — a work item waiting on a comment nobody saw.
+        problems.append(
+            f"{_record_name(record)}'s `Location` is not the committed page as a "
+            f"GitHub blob URL or a repository path ({location!r}) — record it as "
+            f"https://github.com/<owner>/<repo>/blob/<branch>/docs/specs/<id>/{page}"
         )
     if page and not (spec_dir / page).is_file():
         problems.append(

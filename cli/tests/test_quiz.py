@@ -1302,6 +1302,37 @@ def test_quiz_published_blocks_a_quiz_with_questions_whose_location_is_none(spec
     assert result.status == "block" and "Location" in result.messages[0].text
 
 
+@pytest.mark.parametrize(
+    "location, passes",
+    [
+        (PAGE, True),
+        (f"`{PAGE}`", True),  # the table cell in backticks
+        ("docs/specs/issue-7/quiz/spec-quiz.html", True),
+        ("n/a", False),
+        ("-", False),
+        (f"[the page]({PAGE})", False),
+        ("https://example.com/quiz.html", False),
+        ("https://github.com/o/r/blob/x/a$(rm -rf ~).html", False),
+    ],
+)
+def test_quiz_published_agrees_with_the_gate_on_what_a_location_is(
+    spec_dir, github, location, passes
+):
+    """R5.7 — whatever passes the writing node, the gate can post a way to open."""
+    _page(spec_dir)
+    _record(spec_dir, location)
+    ctx = _ctx(
+        spec_dir,
+        node="spec-quiz-write",
+        params={"record": "evidence/spec-quiz.md", "page": "quiz/spec-quiz.html"},
+    )
+    result = quiz.quiz_published(ctx)
+    assert (result.status == "pass") is passes, result.messages
+    if passes:
+        posted = quiz.post_quiz_attestation(_ctx(spec_dir, boundary="entry"))
+        assert posted.status == "pass" and "gh api" in github.posted[-1][3]
+
+
 def test_check_reports_a_bypassed_gate_as_no_quiz_not_as_waiting(spec_dir, github):
     """R3.3 — after a `micro` bypass, `check` scores the gate nobody was asked at:
     satisfied, with a message that tells it from an attested pass and from a
