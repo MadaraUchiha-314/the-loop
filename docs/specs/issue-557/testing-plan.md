@@ -126,24 +126,46 @@ are invented.
 
 ## Verification activities
 
-- [ ] T1 — Run `cd cli && uv run python -m pytest -q` and record the summary.
-- [ ] T2 — Run the two integration files and record the output with the scenario table.
-- [ ] T4 — Run `cd cli && uv run python -m pytest -q tests/test_pdlc_e2e_integration.py`.
-- [ ] T5 — Run `node docs/specs/issue-557/evidence/ui/check.mjs skills/the-loop/templates/quiz.html docs/specs/issue-557/evidence/ui` and compare the captures with `design/code-quiz.html`.
-- [ ] T6 — Confirm the parity and golden-fixture tests ran inside T1 and name them.
-- [ ] T8 — Run `cd cli && uv run python -m pytest -q -k "abuse or quiz_taken or banner"` and fill the abuse-case table.
-- [ ] T9 — Read the axe results and the keyboard checks from the T5 run.
-- [ ] T10 — Run `cd cli && uv run python -m pytest -q -k "legacy or renamed or pre_change"`, then `git diff --stat origin/main...HEAD -- docs/specs ':!docs/specs/issue-557'`.
-- [ ] T11 — Render the banner for a sample table to HTML with `npx --yes marked@12 --gfm`, capture it with headless Chromium, and check it against `design.md` § The banner.
-- [ ] T12 — Run `make check` and `npx --yes markdownlint-cli2@0.18.1`.
+- [x] T1 — Run `cd cli && uv run python -m pytest -q` and record the summary.
+- [x] T2 — Run the two integration files and record the output with the scenario table.
+- [x] T4 — Run `cd cli && uv run python -m pytest -q tests/test_pdlc_e2e_integration.py`.
+- [x] T5 — Run `node docs/specs/issue-557/evidence/ui/check.mjs skills/the-loop/templates/quiz.html docs/specs/issue-557/evidence/ui` and compare the captures with `design/code-quiz.html`.
+- [x] T6 — Confirm the parity and golden-fixture tests ran inside T1 and name them.
+- [x] T8 — Run `cd cli && uv run python -m pytest -q -k "abuse or quiz_taken or banner"` and fill the abuse-case table.
+- [x] T9 — Read the axe results and the keyboard checks from the T5 run.
+- [x] T10 — Run `cd cli && uv run python -m pytest -q -k "legacy or renamed or pre_change"`, then `git diff --stat origin/main...HEAD -- docs/specs ':!docs/specs/issue-557'`.
+- [x] T11 — Render the banner for a sample table to HTML with `npx --yes marked@12 --gfm`, capture it with headless Chromium, and check it against `design.md` § The banner.
+- [x] T12 — Run `make check` and `npx --yes markdownlint-cli2@0.18.1`.
 
 ## Verification results
 
-_Not yet executed._
+Executed on 2026-11-30, in the work item's checkout. Every activity ran and passed.
 
 | Activity | Command / procedure | Outcome | Evidence |
 |----------|--------------------|---------|----------|
-| | | | |
+| T1 | `cd cli && uv run python -m pytest -q` | pass: 8143 passed, 2 skipped | [`evidence/unit.md`](evidence/unit.md) |
+| T2 | `cd cli && uv run python -m pytest -q tests/test_quiz_integration.py tests/test_quiz_taken_integration.py -v` | pass: 47 passed | [`evidence/integration.md`](evidence/integration.md) |
+| T4 | `cd cli && uv run python -m pytest -q tests/test_pdlc_e2e_integration.py -v` | pass: 17 passed | [`evidence/e2e.md`](evidence/e2e.md) |
+| T5 | `node docs/specs/issue-557/evidence/ui/check.mjs skills/the-loop/templates/quiz.html docs/specs/issue-557/evidence/ui`, then the captures compared with `design/code-quiz.html` | pass: 155 checks; the page matches the prototype | [`evidence/ui/check.md`](evidence/ui/check.md) |
+| T6 | the parity and golden-fixture files, named in the evidence | pass: 159 passed | [`evidence/unit.md`](evidence/unit.md) § T6 |
+| T8 | `cd cli && uv run python -m pytest -q -k "abuse or quiz_taken or banner"` | pass: 419 passed; every abuse case has a passing negative test | [`evidence/security-tests.md`](evidence/security-tests.md) |
+| T9 | the axe results and keyboard checks of the T5 run | pass: no violation in any form or theme; Tab reaches the Part 2 link and an option, Space answers | [`evidence/ui/check.md`](evidence/ui/check.md) |
+| T10 | `cd cli && uv run python -m pytest -q -k "legacy or renamed or pre_change"`; `git diff --stat origin/main...HEAD -- docs/specs ':!docs/specs/issue-557'` | pass: 45 passed; no other work item's file changed | [`evidence/unit.md`](evidence/unit.md) § T10, [`evidence/upgrade.md`](evidence/upgrade.md) |
+| T11 | the banner rendered for a sample table with `npx --yes marked@12 --gfm --breaks`, captured with headless Chromium | pass: a quote with the three lines and the table, as `design.md` shows it | [`evidence/banner.png`](evidence/banner.png) |
+| T12 | `make check` | pass: exit 0 | [`evidence/checks.md`](evidence/checks.md) |
+
+Three things a reader should know:
+
+- **The environment.** The test commands were run with `THE_LOOP_INSTANCE`,
+  `THE_LOOP_WORK_ITEM` and `THE_LOOP_CLI_CONFIG` unset. This session runs inside a
+  the-loop daemon, and those variables make about 46 unrelated tests fail on `main` too.
+- **T11 used `--breaks`.** GitHub renders a line break inside a pull request description
+  as a line break, and plain GFM does not. The capture uses the option that matches
+  GitHub. Nothing was posted to a real pull request for this.
+- **No live GitHub call was made**, as planned. The banner writer and the reply path ran
+  against in-memory fakes of the five new operations.
+
+**Not executed:** none.
 
 ## Review comments
 

@@ -257,9 +257,10 @@ the author and the other reviewers can see it without me touching the author's c
    record for that person on that pull request.
 7. IF the comment is the-loop's own (it carries the loop-prevention marker) THEN the
    system SHALL record nothing.
-8. IF the reply arrives on a work item, or on a pull request that has no code quiz
-   comment THEN the system SHALL record nothing and SHALL acknowledge the reply the way
-   it acknowledges any refused keyword.
+8. IF the reply arrives on a work item the-loop is running, or on a delivering pull
+   request that has no code quiz comment THEN the system SHALL record nothing and SHALL
+   acknowledge the reply the way it acknowledges any refused keyword. A reply on a
+   thread that is neither is covered by abuse case 8: nothing at all.
 9. WHEN the keyword appears anywhere other than the start of a line of its own, or in a
    comment that opens lines with two different keywords THEN the system SHALL treat it as
    the existing keyword parser treats every keyword.

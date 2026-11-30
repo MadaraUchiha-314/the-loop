@@ -90,8 +90,9 @@ The graph file also declares its **renamed ids**: `spec-explainer → spec-quiz-
 
 - **`the-loop graph skip <id> --node quiz`** declares the four nodes skipped. `--node
   explainer` does the same.
-- **`the-loop check`** shows a `micro` bypass as its own state, *"no quiz (micro)"*, on
-  the quiz gate's row. It is not a pass and not a declared skip.
+- **`the-loop check`** shows a `micro` bypass with the note *"no quiz (micro)"* on the
+  quiz gate's row. The gate counts as satisfied, and the note tells it from an attested
+  pass and from a declared skip.
 - **`the-loop events --types`** lists the four new event types below.
 - No new verb. A session still has no verb that edits a pull request description; see
   *Open questions*.
@@ -101,10 +102,12 @@ The graph file also declares its **renamed ids**: `spec-explainer → spec-quiz-
 - **`the-loop quiz-taken`**, on a delivering pull request. It follows the existing parse
   rule: it must open the comment, alone on its line.
 - **It is the first keyword in a new family, *open* keywords:** accepted from any
-  account, executed by the daemon, never forwarded to a session.
+  account, executed by the daemon, never forwarded to a session. It is kept out of the
+  vocabulary of control commands, so it cannot reach the code that executes them, the
+  Slack command surface or an operator's command binding.
 - **Acknowledged like any keyword:** the *completed* reaction when recorded, the *error*
-  reaction when the pull request has no code quiz. A pull request that delivers no work
-  item gets nothing at all.
+  reaction when the pull request has no code quiz, or when it was typed on the work item
+  itself. A pull request that delivers no work item gets nothing at all.
 
 ### Configuration
 
@@ -119,7 +122,7 @@ One new key in the CLI config, `routing.control.keywords.quiz-taken`. Its defaul
 | `graph.quiz_taken` | `work_item`, `pull_request`, `node`, `login`, `role` | a reply was recorded (`role` is `reviewer`) |
 | `graph.quiz_taken_refused` | `pull_request`, `reason` | a reply was not recorded: `no-quiz`, `unnamed-author`, `bad-login`, `not-confirmed` |
 | `graph.quiz_banner` | `work_item`, `pull_request`, `where`, `rows` | the banner was written (`where` is `description` or `comment`) |
-| `graph.quiz_banner_failed` | `work_item`, `pull_request`, `reason` | a description write failed or was declined |
+| `graph.quiz_banner_failed` | `work_item`, `pull_request`, `reason` | a description write failed or was declined, or a source could not be read |
 
 No event carries comment text. `graph.quiz_refused` and `dispatch.quiz_gate` are
 unchanged.
@@ -131,12 +134,14 @@ unchanged.
   *Location* (the committed file), *Artifact* (its URL, or `none`). The code quiz record
   adds *Part 1*: `carried over`, `regenerated` or `none`.
 - **Quiz pages.** `docs/specs/<id>/quiz/spec-quiz.html` and `code-quiz.html`.
-- **The taken record.** A new section of the work item's portable record, the
-  daemon-side file that already holds its collaborators and channels. Per delivering
-  pull request it holds the quiz round, the logins that replied with the time of each,
-  and the id of the fallback comment when one exists. It is not checked in.
-- **Work-item state.** A passed quiz gate records who attested, beside its outcome. A
-  selection frozen after this change carries no `explainerExperiments`.
+- **The taken record.** A new section, `quizTaken`, of the work item's portable record,
+  the daemon-side file that already holds its collaborators and channels. Per delivering
+  pull request it holds everything the banner needs that GitHub cannot say: the quiz
+  round, where the quiz can be opened, who attested as the author, the logins that
+  replied with the time of each, and the id of the fallback comment when one exists. It
+  is not checked in.
+- **Work-item state.** A passed quiz gate records who attested, beside its outcome, as
+  it does today. A selection frozen after this change carries no `explainerExperiments`.
 - **Old names are read, never rewritten.** State that names an old node id, an old skip
   token or `explainerExperiments` loads. A human quiz gate that finds only the old
   record name reads it.
@@ -259,16 +264,27 @@ flowchart LR
 A code quiz is `micro` only when it has no questions in either part. A `micro` Part 2
 with a Part 1 still has questions, so it takes the ordinary path (Requirement 3.4).
 
+Two details follow from routing around a node instead of passing through it:
+
+- **`check` scores every node, the bypassed gate included.** The gate's own check
+  reports "no quiz (micro)" while the gate was never entered, so the node reads as
+  satisfied with that note and not as waiting.
+- **The route-around needs the node before the gate to run.** If `reviewer-briefing` is
+  itself declared skipped, `code-quiz` is entered with a `micro` record. The gate then
+  posts a box that says there is no quiz and waits for a tick, so the work item is never
+  stranded at a gate with nothing to answer.
+
 ### The author's gate
 
 **Unchanged, with two additions.** The entry hook posts the checkbox comment exactly as
 today, with the new wording and both ways to open the page. The exit hook attributes the
 tick through the edit history exactly as today.
 
-- When the `code-quiz` entry hook has posted its comments, it asks the banner writer to
-  refresh each delivering pull request.
-- When either gate passes, it records who attested in the work item's state. For
-  `code-quiz` it then asks for the same refresh.
+- When the `code-quiz` entry hook has posted its comments, it writes the round and the
+  quiz's links into the taken record, and asks the banner writer to refresh each
+  delivering pull request.
+- When `code-quiz` passes, it writes who attested into the taken record and asks for the
+  same refresh. The attester is also in the work item's state, as today.
 
 A failed refresh never changes the hook's result (Requirement 9.4).
 
@@ -321,11 +337,12 @@ Every trigger is just "refresh this pull request". No trigger says what changed.
 
 On a refresh it:
 
-1. Checks that the pull request is recorded as delivering a work item whose code quiz
-   was posted. If not, it stops.
+1. Reads the taken record. If no code quiz was posted on this pull request, it stops
+   before it asks GitHub anything.
 2. Reads the pull request: its author, its description, the people whose review is
-   requested, and the authors of its submitted reviews.
-3. Reads the taken record and the attester from the work item's state.
+   requested, and the authors of its submitted reviews. A closed or merged pull request
+   stops here.
+3. Takes the attester and the quiz's links from the taken record.
 4. Builds the rows and renders the banner from the string catalog.
 5. Reads the description again, places the banner, and writes only if the result
    differs from what is there.
@@ -343,6 +360,9 @@ On a refresh it:
 **The fallback comment** is one the-loop comment per pull request, carrying its own
 marker and the loop-prevention marker. Its id is kept in the taken record, and later
 refreshes edit it in place. The ingress already drops an edit of a the-loop comment.
+The comment is found by that stored id, never by searching for the marker, and it is
+edited only while it still carries the-loop's own stamp. Once it exists it is kept
+current alongside the description, so the two never disagree.
 
 **A new quiz round empties the list.** The taken record stores the round its logins
 belong to. When the code quiz is rewritten and posted again, the round changes, and the
@@ -355,6 +375,11 @@ the pull request query gains the requested reviewers and the review authors. The
 keeps a fingerprint of the two lists per pull request and signals a refresh when it
 changes.
 
+**A banner write must not come back as work.** The-loop writes the description under
+the operator's credentials, so GitHub reports each write as the pull request being
+edited by an authorized user, which the webhook ingress would deliver to the session.
+The router drops an edit whose only change is inside the banner block.
+
 **Two writers can still collide.** A person, or a session posting its briefing, may edit
 the description while the writer does. GitHub offers no conditional update for a
 description, so the writer narrows the window by reading immediately before it writes.
@@ -365,8 +390,10 @@ from the rendered one.
 
 - **The taken record is daemon-side, not checked in.** An untrusted account must not be
   able to cause a commit in the repository, and a reply must not need a session.
-- **The attester is in the work item's state.** It is a gate result, written by the
-  graph, and it belongs with the gate's outcome.
+- **The attester and the quiz's links are copied into the taken record.** A refresh is
+  triggered from the daemon by events that carry no work-item checkout, so the writer
+  must not need one. The gate's own record of who attested stays in the work item's
+  state.
 - **Reviewers are never stored.** They are read from GitHub on every refresh, so a
   missed event corrects itself.
 
@@ -405,7 +432,8 @@ assigned, so the work item's owner plays that role on the pull request.
   announced as a status. The jump to Part 2 is a link. Light and dark themes both pass
   the contrast the current template passed.
 - **Evidence:** [`design/screenshots/code-quiz-dark.png`](design/screenshots/code-quiz-dark.png).
-  Light-theme and phone-width captures are taken at verification.
+  Captures of all four forms, in both themes and at phone width, are taken at
+  verification.
 
 ## Security design
 

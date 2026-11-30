@@ -33,7 +33,7 @@ tests.
 
 Each task writes or changes its test first, watches it fail, then makes it pass.
 
-- [ ] 1. Rename the graph's quiz nodes and declare the renamed ids
+- [x] 1. Rename the graph's quiz nodes and declare the renamed ids
   - In `cli/the_loop/graph/pdlc-work-item-loop.yaml`: skip set `quiz`; nodes
     `spec-quiz-write` and `code-quiz-write` with `command: quiz` and `stage: quiz`; every
     edge that named the old ids; the comments.
@@ -44,7 +44,7 @@ Each task writes or changes its test first, watches it fail, then makes it pass.
   - *Depends on:* none
   - *Requirements:* R1.4, R1.5, R2.1, R2.2
   - *Test:* T1 — `pytest tests/test_graph_model.py tests/test_graph_skips.py tests/test_graph_parity.py` (red→green)
-- [ ] 2. Translate old names when state is read
+- [x] 2. Translate old names when state is read
   - `WorkItemState.load` applies the graph's `renamed` map to the current node, the node
     history, the frozen selection's node ids and the skip records. The runtime's
     `declared_skips` and `_frozen_node_ids` see only new ids.
@@ -57,7 +57,7 @@ Each task writes or changes its test first, watches it fail, then makes it pass.
   - *Depends on:* 1
   - *Requirements:* R1.7, R10.1–R10.3, R10.6
   - *Test:* T10 — `pytest tests/test_quiz.py tests/test_state_portability.py -k "legacy or renamed or pre_change"`; delete `tests/test_explainer_experiments*.py` (red→green)
-- [ ] 3. Phase selection offers one `quiz` row
+- [x] 3. Phase selection offers one `quiz` row
   - `graph/hooks/selection.py`: the token `quiz`, the row and its text, the parse (an
     unticked `quiz` or `explainer` row means off), grouped skips under `quiz`, no
     experiment rows, no `explainerExperiments` in the result.
@@ -69,7 +69,7 @@ Each task writes or changes its test first, watches it fail, then makes it pass.
   - *Depends on:* 1
   - *Requirements:* R1.1–R1.3, R1.5, R1.6, R1.8
   - *Test:* T1, T6 — `pytest tests/test_selection_layout.py tests/test_selection_control.py tests/test_graph_skips.py` and the fixture tests (red→green)
-- [ ] 4. New record names, old ones still read; a quiz comment without an explainer
+- [x] 4. New record names, old ones still read; a quiz comment without an explainer
   - `templates/evidence/spec-quiz.md` and `code-quiz.md` (fields *Depth*, *Questions*,
     *Location*, *Artifact*, and *Part 1* for the code quiz) replace the two explainer
     records. `.the-loop/manifest.yaml` roles follow.
@@ -84,7 +84,7 @@ Each task writes or changes its test first, watches it fail, then makes it pass.
   - *Depends on:* 1
   - *Requirements:* R5.6–R5.8, R6.1–R6.7, R10.4, R10.5
   - *Test:* T1, T10 — `pytest tests/test_quiz.py tests/test_quiz_integration.py` (red→green)
-- [ ] 5. The `micro` bypass
+- [x] 5. The `micro` bypass
   - A hook that ends the exit chain of `spec-quiz-write` and of `reviewer-briefing`: it
     reads the quiz's record and returns the outcome `micro` when the depth is `micro`,
     and nothing when the record is absent.
@@ -95,14 +95,14 @@ Each task writes or changes its test first, watches it fail, then makes it pass.
   - *Depends on:* 4
   - *Requirements:* R3.1–R3.4, R8.11
   - *Test:* T1 — `pytest tests/test_quiz.py -k micro tests/test_graph_model.py` (red→green)
-- [ ] 6. Part 1 must not be carried over a changed spec
+- [x] 6. Part 1 must not be carried over a changed spec
   - At `code-quiz-write`'s exit: when the record says *Part 1* `carried over`, run the
     "record postdates spec" check against the spec quiz's record and block when the spec
     is newer. Rename the hook `explainer-postdates-spec` to `quiz-postdates-spec`.
   - *Depends on:* 4
   - *Requirements:* R4.2, R5.9
   - *Test:* T1 — `pytest tests/test_quiz.py -k "postdates or part1"` (red→green)
-- [ ] 7. The quiz page template
+- [x] 7. The quiz page template
   - `skills/the-loop/templates/quiz.html` from `design/code-quiz.html`, with
     placeholders in the header and an example JSON block; delete
     `templates/explainer.html`.
@@ -112,7 +112,7 @@ Each task writes or changes its test first, watches it fail, then makes it pass.
   - *Depends on:* none
   - *Requirements:* R2.4, R4.1, R4.3–R4.6; abuse case 7
   - *Test:* T5, T9, T8 (7) — `node docs/specs/issue-557/evidence/ui/check.mjs skills/the-loop/templates/quiz.html docs/specs/issue-557/evidence/ui` (red→green)
-- [ ] 8. The command and the reference
+- [x] 8. The command and the reference
   - `commands/quiz.md` replaces `commands/explain.md`.
   - `skills/the-loop/reference/quiz.md` replaces `reference/explainer.md`: the two
     nodes, the depth ladder, the quiz rules with the richer `why`, the two-part code
@@ -123,7 +123,7 @@ Each task writes or changes its test first, watches it fail, then makes it pass.
   - *Depends on:* 5, 6, 7
   - *Requirements:* R2.3, R2.5–R2.8, R5.1–R5.5, R11.1
   - *Test:* T6 — `pytest tests/test_writing_parity.py tests/test_docs_parity.py tests/test_graph_parity.py` (red→green)
-- [ ] 9. GitHub operations the banner needs
+- [x] 9. GitHub operations the banner needs
   - In `ghapi.py` and `graph/integrations/github.py`: read a pull request with its
     author, description and requested reviewers; list the authors of its submitted
     reviews, empty-bodied ones included; update a description; create a comment and
@@ -132,7 +132,7 @@ Each task writes or changes its test first, watches it fail, then makes it pass.
   - *Depends on:* none
   - *Requirements:* R8.1, R8.3, R9.1
   - *Test:* T1 — `pytest tests/test_graph_integrations.py tests/test_ghapi.py` (red→green)
-- [ ] 10. The taken record
+- [x] 10. The taken record
   - A `quizTaken` section of the portable record with its store, modelled on the
     collaborator store: per pull request, the round, the logins with their times, and
     the fallback comment's id. Adding a login that is present is a no-op. A new round
@@ -140,7 +140,7 @@ Each task writes or changes its test first, watches it fail, then makes it pass.
   - *Depends on:* none
   - *Requirements:* R7.1, R7.6, R8.10
   - *Test:* T1 — `pytest tests/test_quiz_taken.py -k store` (red→green)
-- [ ] 11. The banner writer
+- [x] 11. The banner writer
   - A module that, for one pull request: checks it delivers a work item with a posted
     code quiz; reads the pull request, the reviews, the taken record and the attester;
     builds the rows; renders from `graph.quiz.banner.*` strings; re-reads the
@@ -151,15 +151,16 @@ Each task writes or changes its test first, watches it fail, then makes it pass.
   - *Depends on:* 9, 10
   - *Requirements:* R8.1–R8.10, R9.1–R9.4; abuse cases 4, 5; NFR idempotent, bounded, no lost edits
   - *Test:* T1, T8 (4, 5) — `pytest tests/test_quiz_banner.py` (red→green)
-- [ ] 12. The keyword `quiz-taken`
-  - `control.py`: the constant, its default keyword, an `OPEN_COMMANDS` family, and a
-    helper that says whether a body is this keyword and no other.
+- [x] 12. The keyword `quiz-taken`
+  - `control.py`: the constant, its default keyword, an `OPEN_COMMANDS` family kept
+    outside `COMMANDS`, and a parser that says whether a body is this keyword and opens
+    no line with any other.
   - `schemas/cli-config.schema.json` and `skills/the-loop/templates/cli-config.yaml`:
     `routing.control.keywords.quiz-taken`.
   - *Depends on:* none
   - *Requirements:* R7.9, R7.10
   - *Test:* T1, T6 — `pytest tests/test_control.py tests/test_cli_config.py` (red→green)
-- [ ] 13. The reply on the webhook: signal and handler
+- [x] 13. The reply on the webhook: signal and handler
   - **Negative tests first:** abuse cases 1, 3, 6, 8 and 9.
   - `webhook/router.py`: after the self-authored check and before the authorization
     check, a created comment or submitted review on a pull request whose body is the
@@ -173,18 +174,19 @@ Each task writes or changes its test first, watches it fail, then makes it pass.
   - *Depends on:* 10, 11, 12
   - *Requirements:* R7.1–R7.8; abuse cases 1, 3, 6, 8, 9
   - *Test:* T2, T8 — `pytest tests/test_quiz_taken_integration.py -k webhook` (red→green)
-- [ ] 14. The reply and the reviewers on the poller
+- [x] 14. The reply and the reviewers on the poller
   - **Negative tests first:** an unauthorized comment that is not the keyword is still
     dropped silently.
   - `poller/poller.py`: the comment filter tests for the keyword before it drops an
     unauthorized comment, and hands the same signal to the dispatcher.
   - `ghapi.py`: the pull request query gains requested reviewers and review authors.
-    The poller keeps a fingerprint of both per pull request in its poll section and
-    signals a refresh when it changes.
+    The poller keeps a fingerprint of both per pull request, in memory, and signals a
+    refresh when it changes. A restart refreshes each banner once, which writes nothing
+    when nothing changed.
   - *Depends on:* 13
   - *Requirements:* R7.1, R7.3, R8.6, R8.7, R8.12
   - *Test:* T2 — `pytest tests/test_quiz_taken_integration.py -k poller` (red→green)
-- [ ] 15. Reviewer changes on the webhook
+- [x] 15. Reviewer changes on the webhook
   - A `pull_request` event with the action `review_requested` or
     `review_request_removed`, and a submitted `pull_request_review`, yield a refresh
     signal before the authorization check. Whether the event is also delivered to a
@@ -192,7 +194,7 @@ Each task writes or changes its test first, watches it fail, then makes it pass.
   - *Depends on:* 13
   - *Requirements:* R8.6, R8.7, R8.12
   - *Test:* T2 — `pytest tests/test_quiz_taken_integration.py -k reviewer` (red→green)
-- [ ] 16. The gate asks for a refresh and records the attester
+- [x] 16. The gate asks for a refresh and records the attester
   - `post-quiz-attestation` at `code-quiz`: after posting, set the round in the taken
     record and refresh each open delivering pull request.
   - `quiz-attested`: on a pass, record the attesting login in the node's decision, and
@@ -201,26 +203,30 @@ Each task writes or changes its test first, watches it fail, then makes it pass.
   - *Depends on:* 4, 11
   - *Requirements:* R6.7, R8.1, R8.4, R8.6, R8.10, R9.4
   - *Test:* T2 — `pytest tests/test_quiz_integration.py -k "banner or attester or round"` (red→green)
-- [ ] 17. The briefing template carries the banner
+- [x] 17. The briefing template carries the banner
   - `templates/pr-briefing.md`: the two markers with a one-line placeholder after *The
     short version*, the fallback note, and no "Start here" line.
   - Regenerate `tests/fixtures/jira/pr-briefing.*`.
   - *Depends on:* 11
   - *Requirements:* R8.2, R8.11, R9.2
   - *Test:* T6 — the Jira rendering fixture tests (red→green)
-- [ ] 18. End-to-end scenarios
+- [x] 18. End-to-end scenarios
   - `happy-path` and `quiz-gates` under `tests/test_pdlc_e2e/scenarios/`: new node ids,
-    records and artifacts; a `micro` case; the banner after the code quiz is posted.
+    records and artifacts. A new `quiz-micro` scenario for the bypass. The banner after
+    the code quiz is posted is proven by the gate's integration tests (task 16): the
+    scenario runner has no portable record to write one from.
   - `trivial-tier`, `review-rejection` and `ask-reply`: the `quiz` row.
   - `runner.py`: the helpers that name records and nodes.
   - *Depends on:* 3, 5, 16
   - *Requirements:* R11.4
   - *Test:* T4 — `pytest tests/test_pdlc_e2e_integration.py` (red→green)
-- [ ] 19. Documents and decisions
+- [x] 19. Documents and decisions
   - Capability docs: `process-graph.md`, `spec-workflow.md`, `webhook-triggers.md`,
     each with a history row.
-  - `docs/cli/commands/` (a `quiz-taken` page, `events.md`, `graph.md`, the index),
-    `docs/cli/state.md`, `docs/config/cli/routing-options.md`,
+  - `docs/cli/commands/graph.md`, `docs/cli/state.md`,
+    `docs/config/cli/routing-options.md` (the keyword is not a CLI command, so it is
+    documented with the other keywords, not as a command page; event types are listed by
+    `the-loop events --types` from the string catalog),
     `docs/reference/commands.md`, `docs/.vitepress/config.mts`, `README.md`,
     `ui/src/demo/fixture.ts`.
   - `docs/decisions/decision-157.md` (the explainer page is removed) and
@@ -229,7 +235,7 @@ Each task writes or changes its test first, watches it fail, then makes it pass.
   - *Depends on:* 8, 13, 14, 15, 16, 17
   - *Requirements:* R11.1–R11.3, R11.5
   - *Test:* T6, T12 — `pytest tests/test_docs_parity.py tests/test_eventlog.py`, `npm --prefix ui test`, markdown lint (red→green)
-- [ ] 20. Regression run
+- [x] 20. Regression run
   - `make check`, the markdown lint over the whole tree, and
     `git diff --stat origin/main...HEAD -- docs/specs ':!docs/specs/issue-557'` showing
     no other work item's files changed.
@@ -285,7 +291,8 @@ flowchart LR
   self-review, critic and security rounds run. The work item's risk tier is 4, so the
   security review waits for a named human sign-off.
 
-Each task's commit carries its test command and the red→green transition.
+The red→green record for each new behaviour is in `evidence/unit.md`. The tasks were
+committed in groups with their tests, not one commit per task.
 
 ## Review comments
 
