@@ -2,7 +2,7 @@
 
 Work item issue-557, testing-plan activity T5 and T9 (and T8, abuse case 7). Run on 2026-11-30 in the work item's checkout.
 
-**Outcome: pass.** 155 checks, in four forms of the page and both themes, plus the 375 px view.
+**Outcome: pass.** 163 checks: four forms of the page in both themes, the 375 px view, and data the engine does not expect.
 
 The page is `skills/the-loop/templates/quiz.html`, filled by [`check.mjs`](check.mjs) four ways: a spec quiz, a code quiz with no Part 1, a code quiz with Part 1 carried over, and one with Part 1 regenerated. Every question, option and `why` of the fixture carries `</script><script>window.__pwned = true</script><img src=x onerror=…>`. The browser is Chromium, headless, through Playwright; accessibility is axe-core.
 
@@ -178,11 +178,23 @@ code-quiz-regenerated dark: axe violations []
 ok   code-quiz-regenerated dark: no serious/critical axe violations
 ok   code-quiz-regenerated dark: no page errors []
 ok   code-quiz-regenerated dark: no network requests []
+ok   odd: a Part 1 without an origin offers no skip
+ok   odd: only the usable question is shown
+ok   odd: the dropped questions are counted
+ok   odd: nothing prints as undefined
+ok   odd: an empty Part 2 is not shown
+ok   odd: no link to an empty Part 2
+ok   odd: no "0 of 0 answered"
+ok   odd: no page errors []
 ok   mobile: no horizontal scroll at 375 px
 flow frames 4
 
 all checks passed
 ```
+
+## Malformed data
+
+Added after self-review round 2. A Part 1 with no `origin` offers no skip. A question with an answer out of range, no options or no text is left out and counted. A Part 1 beside an empty Part 2 shows one part. A block with no questions, or one that is not an object, loads without an error.
 
 ## The check has teeth
 

@@ -178,8 +178,21 @@
     return;
   }
   var code = data.kind === "code";
-  var part1 = code && data.part1 && data.part1.questions && data.part1.questions.length ? data.part1 : null;
-  var part2 = code ? ((data.part2 && data.part2.questions) || []) : (data.questions || []);
+  var dropped = 0;
+  // A question the page cannot ask honestly is left out, and counted: text,
+  // two or more options, and an answer that is one of them.
+  function usable(list) {
+    return (Array.isArray(list) ? list : []).filter(function (item) {
+      var ok = item && typeof item.q === "string" && Array.isArray(item.options) &&
+        item.options.length >= 2 && Number.isInteger(item.answer) &&
+        item.answer >= 0 && item.answer < item.options.length;
+      if (!ok) dropped += 1;
+      return ok;
+    });
+  }
+  var first = code && data.part1 ? usable(data.part1.questions) : [];
+  var part1 = first.length ? { origin: data.part1.origin, questions: first } : null;
+  var part2 = usable(code ? (data.part2 && data.part2.questions) : data.questions);
 
   all("[data-kind]").forEach(function (n) { n.textContent = code ? "code quiz" : "spec quiz"; });
 
@@ -204,7 +217,7 @@
           feedback.setAttribute("role", "status");
           feedback.appendChild(el("span", "verdict", right ? "Correct. " : "Not quite. "));
           if (!right) feedback.appendChild(el("span", null, "The answer is: " + item.options[item.answer] + " "));
-          feedback.appendChild(el("span", null, item.why));
+          feedback.appendChild(el("span", null, typeof item.why === "string" ? item.why : ""));
           box.appendChild(feedback);
         });
         fs.appendChild(label);
@@ -220,23 +233,46 @@
     var note = document.querySelector("[data-part1-note]");
     if (part1.origin === "regenerated") {
       note.textContent = "The spec changed after the spec quiz, so these questions are new. Author and reviewers: take this part.";
+    } else if (part1.origin === "carried") {
+      // The skip is offered only when the block says the questions are the
+      // spec quiz's own; anything else and the author has not seen them.
+      note.appendChild(el("span", null, "Author: you can skip this part if you took the spec quiz before code was generated."));
+      if (part2.length) {
+        var jump = el("a", null, "Go to Part 2");
+        jump.href = "#part-2";
+        note.appendChild(el("span", null, " "));
+        note.appendChild(jump);
+        note.appendChild(el("span", null, ". Reviewers: take both parts."));
+      } else {
+        note.appendChild(el("span", null, " Reviewers: take it."));
+      }
     } else {
-      note.appendChild(el("span", null, "Author: you can skip this part if you took the spec quiz before code was generated. "));
-      var jump = el("a", null, "Go to Part 2");
-      jump.href = "#part-2";
-      note.appendChild(jump);
-      note.appendChild(el("span", null, ". Reviewers: take both parts."));
+      note.textContent = "Author and reviewers: take this part.";
     }
     render("part1", part1.questions);
   }
-  render("part2", part2);
+  if (part1 && !part2.length) {
+    // Nothing to ask about the change itself: one part, so no second heading.
+    document.getElementById("part-2").hidden = true;
+  } else {
+    render("part2", part2);
+  }
+  if (dropped) {
+    document.querySelector("[data-done]").parentNode.insertBefore(
+      el("p", "note", dropped + " question(s) could not be loaded and are not shown."),
+      document.querySelector("[data-done]")
+    );
+  }
 
   var done = document.querySelector("[data-done]");
   function line(lead, rest, keyword) {
     var li = el("li");
     li.appendChild(el("strong", null, lead));
     li.appendChild(el("span", null, rest));
-    if (keyword) { li.appendChild(el("code", null, keyword)); li.appendChild(el("span", null, " on the pull request.")); }
+    if (keyword) {
+      li.appendChild(el("code", null, keyword));
+      li.appendChild(el("span", null, " on the pull request, or the keyword its banner names."));
+    }
     done.appendChild(li);
   }
   if (code) {

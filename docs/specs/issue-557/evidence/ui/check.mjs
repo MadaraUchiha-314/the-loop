@@ -124,6 +124,33 @@ for (const [name, data] of Object.entries(forms)) {
   }
 }
 
+// Data the engine does not expect (self-review round 2): it must degrade, not lie.
+{
+  const odd = await browser.newPage({ viewport: { width: 820, height: 900 } });
+  const errors = [];
+  odd.on('pageerror', e => errors.push(String(e)));
+  // Part 1 with no origin: the author is not offered the skip.
+  await odd.goto(fill('odd-origin', { kind: 'code', part1: { questions: three }, part2: { questions: three } }));
+  const note = await odd.locator('[data-part1-note]').textContent();
+  check(!note.includes('skip') && await odd.locator('[data-part1-note] a').count() === 0, 'odd: a Part 1 without an origin offers no skip');
+  // An answer out of range, missing options, a missing question: left out and counted.
+  const bad = [question(1), { ...question(2), answer: 7 }, { q: 'no options', answer: 0 }, { options: ['a', 'b'], answer: 0 }];
+  await odd.goto(fill('odd-questions', { kind: 'spec', questions: bad }));
+  check(await odd.locator('.q').count() === 1, 'odd: only the usable question is shown');
+  check((await odd.locator('main').textContent()).includes('3 question(s) could not be loaded'), 'odd: the dropped questions are counted');
+  check(!(await odd.locator('main').textContent()).includes('undefined'), 'odd: nothing prints as undefined');
+  // Part 1 with an empty Part 2: one part, no "0 of 0", no jump to nowhere.
+  await odd.goto(fill('odd-empty-part2', { kind: 'code', part1: { origin: 'carried', questions: three }, part2: { questions: [] } }));
+  check(!(await odd.locator('#part-2').isVisible()), 'odd: an empty Part 2 is not shown');
+  check(await odd.locator('[data-part1-note] a').count() === 0, 'odd: no link to an empty Part 2');
+  check(!(await odd.locator('main').textContent()).includes('0 of 0'), 'odd: no "0 of 0 answered"');
+  // No questions at all, and a block that is not an object: the page still loads.
+  await odd.goto(fill('odd-none', { kind: 'spec' }));
+  await odd.goto(fill('odd-array', []));
+  check(errors.length === 0, `odd: no page errors ${JSON.stringify(errors)}`);
+  await odd.close();
+}
+
 const carried = fill('mobile', forms['code-quiz-carried']);
 const mobile = await browser.newPage({ viewport: { width: 375, height: 800 } });
 await mobile.goto(carried);

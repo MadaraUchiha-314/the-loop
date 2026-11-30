@@ -146,7 +146,7 @@ Executed on 2026-11-30, in the work item's checkout. Every activity ran and pass
 | T1 | `cd cli && uv run python -m pytest -q` | pass: 8143 passed, 2 skipped | [`evidence/unit.md`](evidence/unit.md) |
 | T2 | `cd cli && uv run python -m pytest -q tests/test_quiz_integration.py tests/test_quiz_taken_integration.py -v` | pass: 47 passed | [`evidence/integration.md`](evidence/integration.md) |
 | T4 | `cd cli && uv run python -m pytest -q tests/test_pdlc_e2e_integration.py -v` | pass: 17 passed | [`evidence/e2e.md`](evidence/e2e.md) |
-| T5 | `node docs/specs/issue-557/evidence/ui/check.mjs skills/the-loop/templates/quiz.html docs/specs/issue-557/evidence/ui`, then the captures compared with `design/code-quiz.html` | pass: 155 checks; the page matches the prototype | [`evidence/ui/check.md`](evidence/ui/check.md) |
+| T5 | `node docs/specs/issue-557/evidence/ui/check.mjs skills/the-loop/templates/quiz.html docs/specs/issue-557/evidence/ui`, then the captures compared with `design/code-quiz.html` | pass: 163 checks; the page matches the prototype | [`evidence/ui/check.md`](evidence/ui/check.md) |
 | T6 | the parity and golden-fixture files, named in the evidence | pass: 159 passed | [`evidence/unit.md`](evidence/unit.md) § T6 |
 | T8 | `cd cli && uv run python -m pytest -q -k "abuse or quiz_taken or banner"` | pass: 419 passed; every abuse case has a passing negative test | [`evidence/security-tests.md`](evidence/security-tests.md) |
 | T9 | the axe results and keyboard checks of the T5 run | pass: no violation in any form or theme; Tab reaches the Part 2 link and an option, Space answers | [`evidence/ui/check.md`](evidence/ui/check.md) |
