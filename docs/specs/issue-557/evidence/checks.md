@@ -25,6 +25,8 @@ uv run pyright cli
 0 errors, 0 warnings, 0 informations
 uv run python scripts/validate_config.py
 cd cli && uv run python -m pytest -q
-8143 passed, 2 skipped, 1 warning in 298.77s (0:04:58)
+8170 passed, 2 skipped, 5 warnings in 296.54s (0:04:56)
 exit=0
 ```
+
+This run was made after both self-review rounds and the critic round. One more commit followed it, the hardening from the security review; the whole test suite was run again after that commit and is in [`unit.md`](unit.md).

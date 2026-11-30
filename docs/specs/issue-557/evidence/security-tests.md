@@ -10,7 +10,7 @@ cd cli && uv run python -m pytest -q -k "abuse or quiz_taken or banner"
 ```
 
 ```text
-419 passed, 7726 deselected in 12.60s
+431 passed, 7745 deselected in 11.81s
 ```
 
 ## The table
@@ -30,10 +30,14 @@ Every abuse case of `requirements.md` § Security considerations, the mechanism 
 | 8 | a reply on an unrelated pull request | the delivering-pull-request check comes first | `…::test_webhook_abuse_a_reply_on_a_pull_request_that_delivers_nothing_does_nothing` |
 | 9 | the-loop's own comment, or a commenter GitHub does not confirm | the self-authored check; the comment is read back by id | `…::test_webhook_abuse_the_loops_own_comment_is_never_a_reply`, `…::test_poller_the_loops_own_comment_is_never_a_reply`, `…::test_webhook_abuse_a_sender_github_does_not_confirm_is_not_recorded` (4 cases), `…::test_webhook_abuse_a_comment_github_cannot_be_asked_about_is_not_recorded` |
 
-## Three checks beyond the listed cases
+## Checks beyond the listed cases
 
 | What | Test |
 |---|---|
 | a comment id from a webhook that is not a number never reaches a URL | `test_quiz_banner_ops.py::test_a_comment_id_that_is_not_a_number_never_reaches_a_url` |
 | the keyword may not be spelled like a control keyword | `test_quiz_taken_keyword.py::test_keyword_may_not_be_spelled_like_a_control_keyword` |
 | a link that is not a plain `https` URL, or a location that is not a repository path, is not printed in the banner | `test_quiz_banner.py::test_render_drops_a_link_that_is_not_a_plain_https_url` |
+| a quiz record may not name a page in another repository, or a path with a parent-directory segment | `test_quiz.py::test_quiz_published_agrees_with_the_gate_on_what_a_location_is` (12 cases) |
+| a `quiz-taken` comment on a new work item cannot keep it from starting | `test_quiz_taken_integration.py::test_poller_abuse_a_reply_cannot_keep_a_work_item_from_starting` |
+| a round, and so a reply, exists only on a pull request that carries the quiz comment | `test_quiz_integration.py::test_a_round_starts_only_where_the_quiz_comment_was_posted` |
+| the instruction that keeps `</script>` inert names the escape sequence | `test_quiz.py::test_the_escape_rule_is_spelled_out_wherever_the_agent_is_told_to_fill_the_block` |

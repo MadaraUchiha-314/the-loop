@@ -11,10 +11,10 @@ cd cli && uv run python -m pytest -q
 ```
 
 ```text
-8143 passed, 2 skipped, 1 warning in 298.77s (0:04:58)
+8174 passed, 2 skipped, 4 warnings in 297.78s (0:04:57)
 ```
 
-This is the run inside `make check` (see [`checks.md`](checks.md)).
+Run after the last review fix. `make check` ran the same suite one fix earlier (see [`checks.md`](checks.md)).
 
 ## T1: the units this work item added or changed
 
@@ -23,7 +23,7 @@ cd cli && uv run python -m pytest -q tests/test_quiz.py tests/test_quiz_banner.p
 ```
 
 ```text
-357 passed in 1.99s
+385 passed in 2.14s
 ```
 
 New test files: `test_quiz_banner.py` (rows, rendering, placement, fallback, refresh), `test_quiz_banner_ops.py` (the five GitHub operations), `test_quiz_taken.py` (the record), `test_quiz_taken_keyword.py` (the open keyword).
@@ -47,7 +47,7 @@ cd cli && uv run python -m pytest -q -k "legacy or renamed or pre_change" -v
 ```
 
 ```text
-===================== 45 passed, 8100 deselected in 3.96s ======================
+===================== 45 passed, 8131 deselected in 3.79s ======================
 ```
 
 ## Red, then green
