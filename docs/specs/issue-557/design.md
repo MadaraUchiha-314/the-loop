@@ -181,13 +181,10 @@ N more replied"*.
 
 ### Templates and documentation
 
-- `templates/quiz.html` replaces `templates/explainer.html`.
-- `templates/evidence/spec-quiz.md` and `code-quiz.md` replace the two explainer records.
-- `templates/pr-briefing.md` carries the banner markers after *The short version* and
-  drops the "Start here" line.
-- `reference/quiz.md` replaces `reference/explainer.md`.
-- The skill, `workflow.md`, the command list, the README, the documentation site, the
-  capability docs, the UI demo fixture and the manifest follow.
+The skill ships one quiz page template, two quiz record templates and one quiz
+reference, each in place of its explainer counterpart. The briefing template carries
+the banner's two markers after *The short version* and drops the "Start here" line. Every
+document that describes the feature to a user follows: `tasks.md` lists them.
 
 ## Architecture
 
