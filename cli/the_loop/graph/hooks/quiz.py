@@ -67,6 +67,8 @@ _LOCATION = re.compile(r"^\|\s*Location\s*\|\s*(?P<value>[^|]+?)\s*\|\s*$", re.M
 
 _ARTIFACT = re.compile(r"^\|\s*Artifact\s*\|\s*(?P<value>[^|]+?)\s*\|\s*$", re.M)
 
+_PART_ONE = re.compile(r"^\|\s*Part 1\s*\|\s*(?P<value>[^|]+?)\s*\|\s*$", re.M)
+
 _DEPTH = re.compile(r"^\|\s*Depth\s*\|\s*`?(?P<value>[a-z]+)`?\s*\|\s*$", re.M)
 
 
@@ -117,12 +119,22 @@ def _record_micro(path: Path) -> bool:
 
     Only that exact value counts: an unfilled template row (``micro · standard
     · deep``) is not a depth, and the quiz line is the safer default.
+
+    A code quiz's record also says what its Part 1 is, and a page that carries
+    the spec quiz's questions has questions whatever depth the change itself
+    was given — so ``micro`` counts only beside a Part 1 of ``none`` (or no
+    such row, as in a spec quiz's record).
     """
     try:
-        found = _DEPTH.search(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
     except OSError:
         return False
-    return bool(found) and found.group("value") == "micro"
+    found = _DEPTH.search(text)
+    part_one = _PART_ONE.search(text)
+    has_part_one = bool(part_one) and (
+        part_one.group("value").strip().strip("`").lower() != "none"
+    )
+    return bool(found) and found.group("value") == "micro" and not has_part_one
 
 
 def _record_location(path: Path) -> str:
@@ -703,8 +715,6 @@ def _git(repo: Path, *args: str) -> str:
         return ""
     return done.stdout.strip() if done.returncode == 0 else ""
 
-
-_PART_ONE = re.compile(r"^\|\s*Part 1\s*\|\s*(?P<value>[^|]+?)\s*\|\s*$", re.M)
 
 #: The record value that says Part 1 of a code quiz is the spec quiz's own
 #: questions, copied.

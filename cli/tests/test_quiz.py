@@ -1346,6 +1346,23 @@ def test_the_escape_rule_is_spelled_out_wherever_the_agent_is_told_to_fill_the_b
         assert escape in (root / relative).read_text(encoding="utf-8"), relative
 
 
+@pytest.mark.parametrize("part_one", ["carried over", "regenerated", "`carried over`"])
+def test_a_micro_depth_beside_a_part_one_is_not_a_quiz_without_questions(
+    spec_dir, github, part_one
+):
+    """R3.4 — the agent wrote Part 2's depth in the record: the page still has
+    Part 1's questions, so nothing is bypassed and the gate asks."""
+    _record(spec_dir, CODE_PAGE, "code-quiz.md", depth="micro", part_one=part_one)
+    ctx = _ctx(
+        spec_dir, node="reviewer-briefing", params={"record": "evidence/code-quiz.md"}
+    )
+    assert quiz.quiz_micro_bypass(ctx).data.get("outcome") != "micro"
+    runtime = _at_reviewer_briefing(spec_dir)
+    answer = runtime.complete("issue-7", ref=REF, node="reviewer-briefing")
+    assert answer["outcome"] == "pass" and answer["currentNode"] == "code-quiz"
+    assert len(_quiz_comments(github)) == 1 and CODE_LINE in _quiz_comments(github)[0]
+
+
 def test_check_reports_a_bypassed_gate_as_no_quiz_not_as_waiting(spec_dir, github):
     """R3.3 — after a `micro` bypass, `check` scores the gate nobody was asked at:
     satisfied, with a message that tells it from an attested pass and from a
