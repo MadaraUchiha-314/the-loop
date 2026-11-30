@@ -783,6 +783,30 @@ def test_poller_a_reply_already_there_at_first_sight_is_not_baselined_away(tmp_p
     assert {"IC_1", "IC_2"} <= set(state.seen_comments(PR))
 
 
+def test_poller_abuse_a_reply_cannot_keep_a_work_item_from_starting(tmp_path):
+    """
+    Feature: a reviewer records that they took the code quiz
+    Requirement: docs/specs/issue-557/requirements.md#R7.5
+
+    Scenario: A quiz-taken comment on a new work item does not suppress its first start
+        Given a labelled work item by an authorized author that the poller has never seen
+        And a stranger's quiz-taken comment already on it
+        When the poller runs its first cycle
+        Then the item's own presence event is dispatched exactly as without the comment
+    """
+    with_reply, _, dispatcher, _, _ = _poll_world(
+        tmp_path / "a", [("IC_1", KEYWORD, "stranger")]
+    )
+    with_reply.poll_once()
+    plain, _, baseline, _, _ = _poll_world(tmp_path / "b", [])
+    plain.poll_once()
+    presence = [e.event for e in baseline.events]
+    assert presence, "the fixture item should produce a presence event on first sight"
+    assert [
+        e.event for e in dispatcher.events if e.event != QUIZ_TAKEN_EVENT
+    ] == presence
+
+
 def test_poller_an_unauthorized_comment_that_is_not_the_keyword_is_still_dropped(
     tmp_path,
 ):

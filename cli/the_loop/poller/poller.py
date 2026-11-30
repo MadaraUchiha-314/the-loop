@@ -1444,15 +1444,14 @@ class Poller:
         # authorized user's instruction (issue-197).
         if first_sight:
             pending = self._pending_control_ids(ref, comments, provider, item.provider)
-            # A reviewer's `quiz-taken` already on the thread is the same kind
-            # of thing: a statement nobody has recorded yet, not conversation
-            # to baseline away. It goes down the comment path below, where it
-            # becomes a body-less signal like one posted after first sight.
-            pending |= {
-                c.id
-                for c in comments
-                if c.id and self._is_quiz_reply(item, c, provider)
-            }
+            # A reviewer's `quiz-taken` already on the thread is handed on now,
+            # as the same body-less signal a later one becomes, and is then
+            # baselined with everything else. It is deliberately NOT added to
+            # `pending`: that set decides whether this first sight may spawn,
+            # and a keyword anyone can type must have no say in that.
+            for comment in comments:
+                if comment.id and self._is_quiz_reply(item, comment, provider):
+                    self._hand_on_quiz_reply(item, refs, ref, comment)
             self.state.baseline_comments(
                 ref,
                 [cid for cid in live_ids if cid not in pending],
@@ -1526,16 +1525,7 @@ class Poller:
             # can reach no session whoever wrote it. Conversation comments only
             # — a review body is input for the session, not a keyword's place.
             if self._is_quiz_reply(item, comment, provider):
-                self.dispatcher.handle(
-                    quiz_taken_event(
-                        refs,
-                        WorkItemRef.parse(ref),
-                        comment.id,
-                        comment.author,
-                        SOURCE_POLL,
-                        item.kind == KIND_PULL_REQUEST,
-                    )
-                )
+                self._hand_on_quiz_reply(item, refs, ref, comment)
                 self.state.resolve_comment(ref, comment.id)
                 continue
             # Two ways to be an input, one of them narrower (issue-307): the
@@ -1699,6 +1689,21 @@ class Poller:
             and (comment.raw or {}).get("kind", "conversation") == "conversation"
             and provider.comment_origin(comment) != ORIGIN_SELF
             and open_command(comment.body, self.control)
+        )
+
+    def _hand_on_quiz_reply(
+        self, item: WorkItem, refs: Sequence[WorkItemRef], ref: str, comment: Comment
+    ) -> None:
+        """Give the dispatcher one reply as a signal: who and where, no text."""
+        self.dispatcher.handle(
+            quiz_taken_event(
+                list(refs),
+                WorkItemRef.parse(ref),
+                comment.id,
+                comment.author,
+                SOURCE_POLL,
+                item.kind == KIND_PULL_REQUEST,
+            )
         )
 
     def _pending_control_ids(
