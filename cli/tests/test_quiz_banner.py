@@ -607,6 +607,19 @@ def test_place_does_not_read_a_fenced_line_as_a_heading():
     assert placed is not None
     assert placed.index("~~~\n\n" + BANNER_START) < placed.index("## Guided tour")
     assert "```sh\n# build first\nmake\n```" in placed  # the fence is intact
+    # a fence line with text after it does not close the block
+    tricky = "## The short version\n\n```\n``` notclose\n# still code\n```\n\n## Tour\n"
+    placed = place(tricky, BLOCK)
+    assert placed is not None
+    assert (
+        placed.index("# still code")
+        < placed.index(BANNER_START)
+        < placed.index("## Tour")
+    )
+    # a longer fence is not closed by a shorter one
+    longer = "## The short version\n\n````\n```\n# code\n````\n\n## Tour\n"
+    placed = place(longer, BLOCK)
+    assert placed is not None and placed.index("# code") < placed.index(BANNER_START)
     # and a short-version heading that only appears inside a fence is not one
     fenced = "```\n## The short version\n```\n\ntext\n"
     assert place(fenced, BLOCK) == f"{BLOCK}\n\n{fenced}"

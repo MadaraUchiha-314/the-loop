@@ -91,11 +91,15 @@ def _section_end(body: str) -> Optional[int]:
         text = line.rstrip("\r\n")
         opened = _FENCE.match(text)
         if fence:
-            if (
-                opened
+            # A fence closes on a line of its own character, at least as long,
+            # with nothing after it — "``` not a close" stays inside the block.
+            closes = (
+                opened is not None
                 and opened.group(1)[0] == fence[0]
                 and len(opened.group(1)) >= len(fence)
-            ):
+                and not text[opened.end() :].strip()
+            )
+            if closes:
                 fence = ""
         elif opened:
             fence = opened.group(1)
