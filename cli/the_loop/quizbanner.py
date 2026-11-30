@@ -294,10 +294,13 @@ def only_banner_changed(before: object, after: object) -> bool:
     edit whose two bodies are equal once the banner block is taken out of each
     is the-loop's own table changing (or a person editing inside the-loop's
     block): there is nothing in it for a session. False when the bodies are
-    identical — then something else was edited — and when either has markers
-    the-loop would not itself write between.
+    identical — then something else was edited — when neither holds a banner,
+    so an ordinary edit that only moved whitespace is still an edit, and when
+    either has markers the-loop would not itself write between.
     """
     if not isinstance(before, str) or not isinstance(after, str) or before == after:
+        return False
+    if BANNER_START not in before and BANNER_START not in after:
         return False
     old, new = _without_banner(before), _without_banner(after)
     return old is not None and new is not None and old == new

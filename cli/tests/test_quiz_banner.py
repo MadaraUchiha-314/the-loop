@@ -520,6 +520,8 @@ def test_only_banner_changed_is_false_for_any_other_edit():
     first = place(plain, BLOCK)
     assert first is not None
     assert not only_banner_changed(plain, plain)  # nothing changed: not ours to claim
+    # no banner on either side: a whitespace-only edit is a person's edit
+    assert not only_banner_changed("a  b\n\nc", "a b c")
     assert not only_banner_changed(plain, plain + "\nplease also do X\n")
     assert not only_banner_changed(first, first.replace("text", "new instructions"))
     # malformed markers are never treated as the-loop's block
