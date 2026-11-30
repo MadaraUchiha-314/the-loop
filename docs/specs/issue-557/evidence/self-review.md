@@ -14,6 +14,7 @@ workItem: issue-557
 | Round | Reviewer | Outcome | Findings → disposition | Link |
 |-------|----------|---------|------------------------|------|
 | 1 | `[claude/fable-5.2]`, a fresh reviewer over the whole diff against the spec | new findings: 11, none high | See the table below | [PR comment](https://github.com/MadaraUchiha-314/the-loop/pull/558#issuecomment-7294335153) |
+| 2 | `[claude/fable-5.2]`, a second fresh reviewer over round 1's fixes and the less-covered areas | new findings: 8, two high | See *Round 2* below | [PR comment](https://github.com/MadaraUchiha-314/the-loop/pull/558#issuecomment-7294522890) |
 
 ### Round 1
 
@@ -34,3 +35,24 @@ rewritten.
 | 9 | An event description listed a reason nothing emits | low | fixed | `180ba94e` |
 | 10 | The checkbox sentences are Python literals | low | won't fix: a matching vocabulary, compared verbatim with comments already posted | — |
 | 11 | `design.md` § Templates and documentation read like a file list | low | fixed | `c4242bc5` |
+
+### Round 2
+
+A second fresh reviewer checked round 1's eight fixes and the areas round 1 covered
+lightly. Five fixes were sound, one had regressed and two were incomplete.
+
+| # | Finding | Severity | Disposition | Commit |
+|---|---|---|---|---|
+| 2.1 | Round 1's fix for finding 6 let a first-sight `quiz-taken` comment suppress the work item's first spawn | high, a regression from the fix | fixed: the reply is handed on and baselined; the spawn decision does not see it | `git log --grep "finding 2.1"` |
+| 2.2 | `quiz-published` accepted a `Location` the gate could not build commands from, so the gate would post nothing and wait | high | fixed: the node applies the gate's test and requires the committed page | `git log --grep "finding 2.2"` |
+| 2.3 | The command, the reference and a template comment had lost the escape sequence and said "write `<` as `<`" | medium | fixed, with a test that the sequence is spelled out | `git log --grep "finding 2.3"` |
+| 2.4 | A code record with `Depth` `micro` beside a Part 1 bypassed the gate | medium | fixed: `micro` counts only with no Part 1 | `git log --grep "finding 2.4"` |
+| 2.5 | With the same banner on both sides, a whitespace-only edit elsewhere was still dropped | low-medium | fixed: the banner block itself must differ | `git log --grep "finding 2.5"` |
+| 2.6 | A gate visited earlier and bypassed later reported as waiting | low | fixed: the note depends on where the pointer is | `git log --grep "finding 2.6"` |
+| 2.7 | A fence line with text after it was read as closing the code block | low | fixed | `git log --grep "finding 2.7"` |
+| 2.8 | The page engine was loose on the shape of its data | low | fixed, with eight new page checks | `git log --grep "finding 2.8"` |
+
+**The loop did not converge inside the policy.** The operator's cap is two self-review
+rounds, and the second still found new issues, one of them caused by a fix. The round-2
+fixes were checked by their own tests and by the repository's full check, not by a third
+reviewer. The human reviewer is told this in the briefing.
