@@ -57,4 +57,5 @@ was (C1), and a lost escape instruction (2.3).
 
 ### Sign-off
 
-Pending. The question is on the pull request; its link is added here when it is posted.
+Pending. Asked on the pull request on 2026-11-30:
+<https://github.com/MadaraUchiha-314/the-loop/pull/558#issuecomment-7294902270>. This line is replaced by the answer and who gave it.

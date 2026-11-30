@@ -6,6 +6,8 @@ are checked in so the user can review and give feedback.
 
 | # | Title | Source | Date |
 |---|-------|--------|------|
+| [022](learning-022.md) | A fix made during review is new code — the round after it must look at it | system-feedback | 2026-11-30 |
+| [021](learning-021.md) | An escape sequence written through a tool call may arrive decoded — check the bytes | system-feedback | 2026-11-30 |
 | [020](learning-020.md) | Run a critic with absolute `--root`/`--cwd`, and scope its prompt to fit its timeout | system-feedback | 2026-11-18 |
 | [019](learning-019.md) | A CLI config schema change goes in both copies (authored `.the-loop/` + packaged) | system-feedback | 2026-11-17 |
 | [018](learning-018.md) | Anchor a command grammar instead of teaching it markdown | user-feedback | 2026-10-23 |
