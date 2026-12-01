@@ -1,3 +1,16 @@
+## v21.0.0 (2026-12-01)
+
+### BREAKING CHANGE
+
+- /the-loop:explain is now /the-loop:quiz; the explainer,
+explainer-slides and explainer-flashcards rows are replaced by one quiz row
+(explainer is still read as quiz); evidence/spec-explainer.md and
+evidence/explainer.md are now evidence/spec-quiz.md and evidence/code-quiz.md.
+
+### Feat
+
+- **issue-557**: quiz only — standalone quizzes and a visible code quiz (#558)
+
 ## v20.19.1 (2026-11-24)
 
 ### Fix
