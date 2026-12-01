@@ -1,4 +1,13 @@
-# Pull requests — issue-525
+---
+type: evidence
+workItem: issue-525
+---
+
+# Pull requests: an event never moves a node whose exit chain is empty
+
+> One pull request delivers this work item, in the repository the ticket was created in.
+
+## Pull requests
 
 | PR | Repository | Purpose | State |
 |----|------------|---------|-------|
