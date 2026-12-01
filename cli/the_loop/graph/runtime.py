@@ -1519,6 +1519,18 @@ class Runtime:
         )
         if read_only:
             event = None
+            if not node.exit:
+                # An empty exit chain checks nothing, so it always "passes".
+                # Read on an event, that pass says nothing about the work: the
+                # review loop's `review` step left for `follow-up` on a CI
+                # event before the reviewer had posted (issue-525). Only the
+                # session's own claim moves such a node.
+                return NodeReport(
+                    node=node_id,
+                    status=WAIT,
+                    outcome="",
+                    attempts=state.record(node_id).attempts,
+                )
 
         outcome = self.evaluate(
             node_id,

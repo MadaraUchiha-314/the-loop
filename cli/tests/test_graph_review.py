@@ -880,6 +880,43 @@ class TestReviewWalk:
         runtime.advance(WORK_ITEM, ref=REF, event=_reply("lgtm, we're done"))
         assert WorkItemState.load(_spec_dir(repo), WORK_ITEM).current_node == "complete"
 
+    def test_an_unrelated_event_does_not_end_the_review_round(
+        self, runtime, repo, fake_github
+    ):
+        """
+        Feature: a review round ends only when the reviewer says so
+          Scenario: a CI event arrives before the round is posted
+            Given a review loop standing on the agent-owned review node
+            When an unrelated event (a failed CI check) reaches the session
+            Then the item stays on review and follow-up is not entered
+            And nothing is recorded against the review node
+            When the session claims the review node complete
+            Then the item moves to follow-up
+
+        Requirement: issue-525 (review → follow-up on the first unrelated event)
+        """
+        fake_github.comments = [{"user": {"login": "owner"}, "body": BRIEF_COMMENT}]
+        runtime.start(WORK_ITEM, ref=REF)
+        runtime.advance(WORK_ITEM, ref=REF)  # the brief freezes; review begins
+        before = (_spec_dir(repo) / "work-item-state.json").read_text()
+        posted = list(fake_github.posted)
+
+        report = runtime.advance_on_event(WORK_ITEM, ref=REF, event={"comments": []})
+
+        assert report.status == "wait"
+        assert report.entered == ""
+        state = WorkItemState.load(_spec_dir(repo), WORK_ITEM)
+        assert state.current_node == "review"
+        assert (_spec_dir(repo) / "work-item-state.json").read_text() == before
+        assert fake_github.posted == posted, "no 'ready for review' was posted"
+
+        claim = runtime.complete(WORK_ITEM, ref=REF, node="review", actor="session")
+
+        assert claim["moved"]
+        assert (
+            WorkItemState.load(_spec_dir(repo), WORK_ITEM).current_node == "follow-up"
+        )
+
     def test_with_no_brief_the_loop_asks_and_waits(self, runtime, repo, fake_github):
         """
         Feature: a first-class PR review workflow
