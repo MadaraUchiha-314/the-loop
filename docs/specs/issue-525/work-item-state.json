@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-525",
-  "currentNode": "implementation",
+  "currentNode": "critic-review",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -109,8 +109,32 @@
     },
     "implementation": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-01T04:16:21+00:00",
+      "exitedAt": "2026-12-01T04:37:23+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "verification": {
+      "attempts": 1,
+      "outcome": "pass",
+      "enteredAt": "2026-12-01T04:37:23+00:00",
+      "exitedAt": "2026-12-01T04:37:40+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "self-review": {
+      "attempts": 0,
+      "outcome": "skipped",
+      "enteredAt": "2026-12-01T04:37:40+00:00",
+      "exitedAt": "2026-12-01T04:37:40+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "critic-review": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-01T04:37:40+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -345,7 +369,16 @@
   },
   "forced": [],
   "parked": null,
-  "completions": {},
+  "completions": {
+    "implementation": {
+      "at": "2026-12-01T04:37:23+00:00",
+      "by": "cli"
+    },
+    "verification": {
+      "at": "2026-12-01T04:37:40+00:00",
+      "by": "cli"
+    }
+  },
   "skips": {
     "brainstorming": {
       "via": "selection",
@@ -468,7 +501,18 @@
   "effort": "medium",
   "claudeArtifact": false,
   "repos": [],
-  "pullRequests": [],
+  "pullRequests": [
+    {
+      "ref": "github:MadaraUchiha-314/the-loop#559",
+      "repository": "MadaraUchiha-314/the-loop",
+      "number": 559,
+      "url": "https://github.com/MadaraUchiha-314/the-loop/issues/559",
+      "stateDir": "pr-loops/MadaraUchiha-314__the-loop/pr-559",
+      "state": "open",
+      "linkedAt": "2026-12-01T04:38:03+00:00",
+      "linkedBy": "session"
+    }
+  ],
   "loop": "pdlc-work-item-loop",
-  "phase": "implementation"
+  "phase": "verification"
 }
