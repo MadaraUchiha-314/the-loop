@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-525",
-  "currentNode": "reviewer-briefing",
+  "currentNode": "human-approval",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -173,8 +173,24 @@
     },
     "reviewer-briefing": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-01T04:39:32+00:00",
+      "exitedAt": "2026-12-01T04:40:31+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "code-quiz": {
+      "attempts": 0,
+      "outcome": "skipped",
+      "enteredAt": "2026-12-01T04:40:31+00:00",
+      "exitedAt": "2026-12-01T04:40:31+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "human-approval": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-01T04:40:31+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -408,7 +424,11 @@
     }
   },
   "forced": [],
-  "parked": null,
+  "parked": {
+    "node": "human-approval",
+    "reason": "awaiting a human",
+    "since": "2026-12-01T04:40:31+00:00"
+  },
   "completions": {
     "implementation": {
       "at": "2026-12-01T04:37:23+00:00",
@@ -420,6 +440,10 @@
     },
     "critic-review": {
       "at": "2026-12-01T04:39:32+00:00",
+      "by": "cli"
+    },
+    "reviewer-briefing": {
+      "at": "2026-12-01T04:40:31+00:00",
       "by": "cli"
     }
   },
