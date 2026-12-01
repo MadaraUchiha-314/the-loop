@@ -277,6 +277,13 @@ routing:
       # to "" to disable.
       add-channel: "the-loop add-channel"
       remove-channel: "the-loop remove-channel"
+      # THE ONE OPEN KEYWORD (issue-557). A reviewer replies it on a pull
+      # request to say they took the work item's code quiz. It is accepted from
+      # ANY account that can comment — not only routing.authorizedUsers —
+      # because all it can do is add that person's login to the table in the
+      # pull request description. It gates nothing, reaches no session, and
+      # none of the comment's text is kept. Set to "" to disable.
+      quiz-taken: "the-loop quiz-taken"
     # WHICH GRAPH EACH COMMAND SELECTS (issue-343, decision-136). Nothing here
     # means every arming command selects its shipped loop, as above. A key is
     # one of start|contribute|do|review — re-pointed to another graph — or a NEW

@@ -168,10 +168,10 @@ class TestTestingIsPlannedAndVerifiedAsNodes:
         assert graph.next_node("design-critic-review", "pass") == "test-planning"
         assert graph.next_node("design-critic-review", "skipped") == "test-planning"
         assert graph.next_node("test-planning", "pass") == "design-approval"
-        # issue-488: the spec explainer and its quiz sit between the design gate
-        # and the task DAG; skipped, they route straight on.
-        assert graph.next_node("design-approval", "approved") == "spec-explainer"
-        assert graph.next_node("spec-explainer", "pass") == "spec-quiz"
+        # issue-488, issue-557: the spec quiz is written and taken between the
+        # design gate and the task DAG; skipped, the nodes route straight on.
+        assert graph.next_node("design-approval", "approved") == "spec-quiz-write"
+        assert graph.next_node("spec-quiz-write", "pass") == "spec-quiz"
         assert graph.next_node("spec-quiz", "pass") == "tasks-breakdown"
         assert graph.next_node("spec-quiz", "skipped") == "tasks-breakdown"
 

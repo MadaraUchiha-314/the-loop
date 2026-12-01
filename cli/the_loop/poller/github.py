@@ -804,6 +804,8 @@ class GitHubPollProvider(PollProvider):
                 "headRef": gh_item.head_ref,
                 "body": gh_item.body,
                 "linkedIssues": list(gh_item.linked_issues),
+                # issue-557: compared by the poller core, cycle to cycle.
+                "reviewers": gh_item.reviewers,
             },
         )
 

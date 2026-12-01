@@ -121,22 +121,29 @@ from a conversation at the stage it reached (issue-517).
   answer. WHEN both rows are ticked THEN the default row SHALL apply, and the
   confirmation SHALL say so. A handoff that already published a spec-chain artifact pre-ticks
   `claude-artifact` instead.
-- WHEN the `explainer` row is left ticked at `phase-selection` (the default) THEN the
-  outer loop SHALL teach and check understanding twice (issue-488): after
-  `design-approval` the session SHALL write a spec explainer and spec quiz
-  (`/the-loop:explain`), and code generation SHALL wait until an authorized user ticks
-  the-loop's checkbox on the ticket; after `security-review` it SHALL write the
-  explainer of the change — the reviewer's starting point — and the code quiz, and the
-  review request SHALL wait for a tick on the pull request. The page SHALL be a tab of
-  the spec-chain artifact when `claudeArtifact` is true, a tab of the spec-chain doc when
-  `claudeDoc` is true, its own Claude artifact
-  otherwise, and a committed self-contained HTML file on a harness with no artifact
-  tool; the files SHALL stay the gates' subject. See `skills/the-loop/reference/explainer.md`.
-- WHERE `explainer-slides` or `explainer-flashcards` was ticked with `explainer`
-  (issue-544) THEN the explainer page SHALL also carry a Slides or Flashcards tab, filled
-  from JSON data blocks and rendered as text like the quiz; in a Claude doc the
-  flashcards' answers SHALL join the Quiz answers tab, and the explainer record SHALL
-  name what was produced on its Experiments line.
+- WHEN the `quiz` row is left ticked at `phase-selection` (the default) THEN the outer
+  loop SHALL check understanding twice (issue-488, issue-557): after `design-approval`
+  the session SHALL write a spec quiz (`/the-loop:quiz`), and code generation SHALL
+  wait until an authorized user ticks the-loop's checkbox on the ticket; after
+  `security-review` it SHALL write the code quiz, and the review request SHALL wait for
+  a tick on the pull request. No explainer page is written: each question's `why`
+  SHALL explain the concept behind the answer. A quiz SHALL be one self-contained HTML
+  page from `templates/quiz.html`, committed as `docs/specs/<id>/quiz/spec-quiz.html` or
+  `code-quiz.html` after the redaction pass, and also published as its own Claude
+  artifact where the harness has an artifact tool. It SHALL NOT be a tab of the
+  spec-chain artifact or doc. The files SHALL stay the gates' subject. See
+  `skills/the-loop/reference/quiz.md`.
+- The code quiz SHALL have two parts on one page (issue-557): Part 1 the spec quiz's
+  questions, carried over while the spec is unchanged and regenerated when it changed,
+  and Part 2 the questions about the change. A carried-over Part 1 SHALL tell the
+  author they may skip it; a regenerated one SHALL NOT. Part 1 SHALL be left out when
+  there was no spec quiz. A quiz with no questions (`micro`) SHALL have no page, and its
+  gate is not asked.
+- The code quiz is for every reviewer too (issue-557): the-loop SHALL announce it in a
+  banner near the top of each delivering pull request's description, with a table of
+  who has taken it. A reviewer records theirs by replying `the-loop quiz-taken`, which
+  gates nothing. The briefing template carries the banner's two markers after *The
+  short version*.
 - WHERE the spec chain is published as a Claude artifact or doc THEN each tab SHALL be a
   reading view of its file: the file's card first, diagrams drawn with the surface's own
   drawing (archify when the harness already has it, mermaid otherwise), and the same
@@ -283,6 +290,7 @@ from a conversation at the stage it reached (issue-517).
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
+| issue-557 | Quiz only (2026-11-30): the explainer page is removed and the quizzes stay, because the quiz was the part people used. `/the-loop:quiz` and `reference/quiz.md` replace `/the-loop:explain` and `reference/explainer.md`; `templates/quiz.html` holds one JSON block rendered as text. Each quiz is its own page, committed to the branch and published as its own artifact, never a tab. The code quiz has Part 1 (the spec questions) and Part 2 (the change), and is announced in a banner at the top of the pull request for the author and every reviewer | [spec](../specs/issue-557/), [decision-157](../decisions/decision-157.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/557) |
 | issue-553 | A context-gathering phase before the spec chain (2026-11-24): the opt-in `context-gathering` node writes `current-state.md`, a description of how the affected part of the system works today with questions and answers, and the opt-in `context-approval` gate locks it on its author's approval. `/the-loop:gather-context` writes it on a developer's machine too, and the handoff carries it (stage `context-settled`). Every later phase reads it first; `implementation` checks it for staleness against `gatheredAt` and gates nothing. It is not `context.md`. See [process-graph](process-graph.md) | [spec](../specs/issue-553/), [decision-156](../decisions/decision-156.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/553) |
 | issue-551 | A daemon-driven session no longer ends its turn at a phase boundary (2026-11-20): it checkpoints, compacts or hands the next node to a subagent, and continues; a turn ends only for one of five reasons, which the Stop gate checks | [spec](../specs/issue-551/), [process-graph](process-graph.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/551) |
 | issue-543 | PR specs (2026-11-19): a pull request of a multi-PR work item carries a scoped, derived copy of the chain in its own branch, citing it item by item, with no `status`; written with `/the-loop:derive-pr-spec` from `templates/pr-spec/`, recorded with `the-loop graph pr-spec`, re-derived (or declared still valid) when the chain changes, and never published to a more visible repository without an authorized `allow-disclosure` comment. See [process-graph](process-graph.md) | [spec](../specs/issue-543/), [decision-153](../decisions/decision-153.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/543) |

@@ -915,6 +915,15 @@
                     "the-loop remove-channel",
                     ""
                   ]
+                },
+                "quiz-taken": {
+                  "type": "string",
+                  "default": "the-loop quiz-taken",
+                  "description": "What a REVIEWER replies on a pull request to say they took the work item's code quiz (issue-557). The one OPEN keyword: it is accepted from any account that can comment, not only `routing.authorizedUsers`, because it can do exactly one thing — add that person's login to the who-has-taken-it table in the pull request description. It gates nothing, starts and resumes nothing, reaches no session, and none of the comment's text is kept. It must open the comment, alone on its line, and a comment that also opens a line with another keyword is not read as this one. It may not be spelled like another keyword. Set to an empty string to disable the word: the banner then asks only the author to tick the box.",
+                  "examples": [
+                    "the-loop quiz-taken",
+                    ""
+                  ]
                 }
               }
             },

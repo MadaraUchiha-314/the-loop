@@ -114,14 +114,16 @@ def test_the_phases_and_the_settings_are_two_groups():
     # every phase row sits between the two group headings; every setting row after
     settings_at = body.index("Settings — not phases")
     graph = load_graph()
-    grouped = set(graph.skip_sets.get(selection.EXPLAINER_TOKEN, ()))
+    grouped = set(graph.skip_sets.get(selection.QUIZ_TOKEN, ()))
     for node in graph.ordered():
         if node.skippable and node.id not in grouped and not node.requires_handoff:
             row = re.search(rf"^- \[[ x]\] {re.escape(node.id)}( —|$)", body, re.M)
             assert row is not None and row.start() < settings_at, node.id
     assert body.index(f"`{selection.SURFACE_TOKEN}`") > settings_at
-    # issue-488: the explainer's four nodes are ONE setting row, ticked.
-    assert body.index(f"- [x] `{selection.EXPLAINER_TOKEN}`") > settings_at
+    # issue-488, issue-557: the four quiz nodes are ONE setting row, ticked.
+    assert body.index(f"- [x] `{selection.QUIZ_TOKEN}`") > settings_at
+    # issue-557: the row's old name and its experiment rows are gone (R1.1).
+    assert f"`{selection.LEGACY_QUIZ_TOKEN}" not in body
     for node_id in grouped:
         assert not re.search(rf"^- \[[ x]\] {re.escape(node_id)}( —|$)", body, re.M)
 
@@ -147,7 +149,7 @@ def test_each_setting_states_its_default_before_its_rows():
     body = _body()
     sections = re.split(r"^#### ", body, flags=re.MULTILINE)[1:]
     settings = [s for s in sections if not s.startswith("➕")]
-    assert len(settings) == 8  # issue-488 added the explainer row
+    assert len(settings) == 8  # issue-488 added the quiz row (issue-557 renamed it)
     for section in settings:
         default = section.index("**Default:**")
         row = _ROW.search(section)
@@ -197,7 +199,7 @@ def test_no_fact_the_comment_stated_is_lost():
 def test_the_rows_read_back_exactly_as_the_graph_lists_them():
     body = _body()
     graph = load_graph()
-    grouped = set(graph.skip_sets.get(selection.EXPLAINER_TOKEN, ()))
+    grouped = set(graph.skip_sets.get(selection.QUIZ_TOKEN, ()))
     # issue-517: a requiresHandoff node is never a row.
     ordered = [
         n for n in graph.ordered() if n.id not in grouped and not n.requires_handoff
@@ -211,8 +213,7 @@ def test_the_rows_read_back_exactly_as_the_graph_lists_them():
     assert [r.token for r in rows.others] == [
         selection.CLAUDE_ARTIFACT_TOKEN,
         selection.CLAUDE_DOC_TOKEN,
-        selection.EXPLAINER_TOKEN,
-        *selection.EXPLAINER_EXPERIMENT_TOKENS,  # issue-544: unticked experiments
+        selection.QUIZ_TOKEN,  # issue-557: one row, no experiment rows after it
         *selection.PR_SESSIONS_TOKENS,
         "harness-claude",
         "harness-codex",

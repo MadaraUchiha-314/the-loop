@@ -49,6 +49,13 @@ __all__ = ["JiraProvider", "OPERATIONS"]
 #: GitHub's operations (R3.1) plus `transition`, which closes a ticket (R3.7).
 OPERATIONS: FrozenSet[str] = GITHUB_OPERATIONS | frozenset({"transition"})
 
+#: The pull-request operations of the quiz banner (issue-557). Listed, because
+#: the provider's vocabulary is GitHub's — and refused, because nothing here is
+#: a pull request.
+_PULL_REQUEST_OPERATIONS = frozenset(
+    {"pull-people", "set-pull-body", "create-comment", "get-comment", "edit-comment"}
+)
+
 #: The status category a closing transition lands in.
 _DONE = "done"
 
@@ -94,6 +101,10 @@ class JiraProvider:
             # issue-488: Jira's comment `updateAuthor` is not wired in; a quiz
             # gate on a Jira ticket falls back to an authorized typed reply.
             raise OperationUnsupported("jira does not report who edited a comment")
+        if op in _PULL_REQUEST_OPERATIONS:
+            # issue-557: the quiz banner lives on a pull request, and a pull
+            # request is a GitHub thread even when the ticket is a Jira one.
+            raise OperationUnsupported(f"jira has no pull request to {op!r}")
         if op == "create-label":
             # R3.1: Jira creates a label the first time an issue carries it.
             return {"result": "exists", "note": "jira creates labels on use"}

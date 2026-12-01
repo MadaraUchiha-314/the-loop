@@ -880,7 +880,7 @@
       "content": [
         {
           "type": "text",
-          "text": "🎓 Explain the change and quiz the author?"
+          "text": "🎓 Quiz the author before code generation, and the author and reviewers before review?"
         }
       ]
     },
@@ -898,7 +898,7 @@
         },
         {
           "type": "text",
-          "text": " yes — already ticked. Untick it to skip all three."
+          "text": " yes — already ticked. Untick it to skip both quizzes."
         }
       ]
     },
@@ -917,7 +917,7 @@
           "content": [
             {
               "type": "text",
-              "text": "explainer",
+              "text": "quiz",
               "marks": [
                 {
                   "type": "code"
@@ -926,81 +926,7 @@
             },
             {
               "type": "text",
-              "text": " — a spec explainer and quiz before code generation, an explainer of the change for the reviewer, and a code quiz before review is requested."
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "type": "paragraph",
-      "content": [
-        {
-          "type": "text",
-          "text": "🧪 Experiments, off unless you tick them (they need "
-        },
-        {
-          "type": "text",
-          "text": "explainer",
-          "marks": [
-            {
-              "type": "code"
-            }
-          ]
-        },
-        {
-          "type": "text",
-          "text": " ticked):"
-        }
-      ]
-    },
-    {
-      "type": "taskList",
-      "attrs": {
-        "localId": "the-loop-tasks-6"
-      },
-      "content": [
-        {
-          "type": "taskItem",
-          "attrs": {
-            "localId": "the-loop-task-25",
-            "state": "TODO"
-          },
-          "content": [
-            {
-              "type": "text",
-              "text": "explainer-slides",
-              "marks": [
-                {
-                  "type": "code"
-                }
-              ]
-            },
-            {
-              "type": "text",
-              "text": " — the explainer as a slide deck, one idea per slide."
-            }
-          ]
-        },
-        {
-          "type": "taskItem",
-          "attrs": {
-            "localId": "the-loop-task-26",
-            "state": "TODO"
-          },
-          "content": [
-            {
-              "type": "text",
-              "text": "explainer-flashcards",
-              "marks": [
-                {
-                  "type": "code"
-                }
-              ]
-            },
-            {
-              "type": "text",
-              "text": " — flashcards on the spec and the change, question on the front."
+              "text": " — a spec quiz before code generation, and a code quiz for the author and every reviewer before review is requested."
             }
           ]
         }
@@ -1025,7 +951,7 @@
       "content": [
         {
           "type": "text",
-          "text": "The author reads a plain-language explainer of the approved spec and takes a short quiz before any code is generated, then the same for the finished change before review is requested — each time by ticking one box on the-loop's comment. The reviewer starts from the explainer of the change."
+          "text": "The author takes a short quiz on the approved spec before any code is generated, and a quiz on the finished change before review is requested — each time by ticking one box on the-loop's comment. The code quiz is announced at the top of the pull request for every reviewer too, with a table of who has taken it. Nobody's answers are recorded."
         }
       ]
     },
@@ -1038,7 +964,7 @@
         },
         {
           "type": "text",
-          "text": "spec-explainer",
+          "text": "spec-quiz-write",
           "marks": [
             {
               "type": "code"
@@ -1064,7 +990,7 @@
         },
         {
           "type": "text",
-          "text": "code-explainer",
+          "text": "code-quiz-write",
           "marks": [
             {
               "type": "code"
@@ -1149,13 +1075,13 @@
     {
       "type": "taskList",
       "attrs": {
-        "localId": "the-loop-tasks-7"
+        "localId": "the-loop-tasks-6"
       },
       "content": [
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-27",
+            "localId": "the-loop-task-25",
             "state": "TODO"
           },
           "content": [
@@ -1190,7 +1116,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-28",
+            "localId": "the-loop-task-26",
             "state": "DONE"
           },
           "content": [
@@ -1225,7 +1151,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-29",
+            "localId": "the-loop-task-27",
             "state": "TODO"
           },
           "content": [
@@ -1508,13 +1434,13 @@
     {
       "type": "taskList",
       "attrs": {
-        "localId": "the-loop-tasks-8"
+        "localId": "the-loop-tasks-7"
       },
       "content": [
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-30",
+            "localId": "the-loop-task-28",
             "state": "DONE"
           },
           "content": [
@@ -1532,7 +1458,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-31",
+            "localId": "the-loop-task-29",
             "state": "TODO"
           },
           "content": [
@@ -1640,13 +1566,13 @@
     {
       "type": "taskList",
       "attrs": {
-        "localId": "the-loop-tasks-9"
+        "localId": "the-loop-tasks-8"
       },
       "content": [
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-32",
+            "localId": "the-loop-task-30",
             "state": "TODO"
           },
           "content": [
@@ -1668,7 +1594,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-33",
+            "localId": "the-loop-task-31",
             "state": "DONE"
           },
           "content": [
@@ -1763,13 +1689,13 @@
     {
       "type": "taskList",
       "attrs": {
-        "localId": "the-loop-tasks-10"
+        "localId": "the-loop-tasks-9"
       },
       "content": [
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-34",
+            "localId": "the-loop-task-32",
             "state": "TODO"
           },
           "content": [
@@ -1787,7 +1713,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-35",
+            "localId": "the-loop-task-33",
             "state": "TODO"
           },
           "content": [

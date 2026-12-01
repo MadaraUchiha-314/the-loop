@@ -593,6 +593,33 @@ read per event and never cached in a running session. The conversation returns t
 central channel at the next update; the thread already open in the room stays bound, so
 replies in it still reach the work item.
 
+### `control.keywords.quiz-taken`
+
+- **Type:** `string`
+- **Default:** `the-loop quiz-taken`
+- **Related:** [the quizzes](/operating-model/reference/quiz), [decision-158](/decisions/decision-158)
+
+What a **reviewer** replies on a pull request to say they took the work item's code quiz.
+
+**This is the one open keyword.** Every other keyword here is refused for anyone outside
+`authorizedUsers`. This one is accepted from any account that can comment, because it can
+do exactly one thing: add that person's login to the who-has-taken-it table in the pull
+request description.
+
+- It gates nothing. The author's ticked box is still the only answer to the `code-quiz`
+  gate.
+- It starts, resumes and spawns nothing, and it is never delivered to a session.
+- None of the comment's text is kept: only the author's login, as GitHub reports it.
+- It is recorded only on a pull request that delivers a work item, after that work item's
+  code quiz was posted. Anywhere else nothing is recorded.
+
+It follows the parse rule of every keyword: it must open the comment, alone on its line.
+A comment that also opens a line with another keyword is not read as this one. It may not
+be spelled like another keyword; the config is refused at load if it is.
+
+Set it to an empty string to disable the word. The banner then asks only the author to
+tick the box. Recorded replies are in the event log as `graph.quiz_taken`.
+
 ### `control.commands`
 
 - **Type:** `object` — command word → `{graph, keyword?}`

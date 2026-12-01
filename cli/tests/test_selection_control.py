@@ -1058,7 +1058,7 @@ def test_the_checklist_copy_neither_threatens_nor_promises_ticking_right_here():
     rows = selection_rows(body)
     assert rows is not None
     graph = load_graph()
-    grouped = set(graph.skip_sets.get(selection.EXPLAINER_TOKEN, ()))
+    grouped = set(graph.skip_sets.get(selection.QUIZ_TOKEN, ()))
     # issue-517: a requiresHandoff node is never a row.
     ordered = [
         n for n in graph.ordered() if n.id not in grouped and not n.requires_handoff

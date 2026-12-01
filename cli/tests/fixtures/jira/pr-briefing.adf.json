@@ -113,49 +113,41 @@
       "content": [
         {
           "type": "text",
-          "text": "Start here:",
-          "marks": [
+          "text": "[the-loop:quiz-banner]"
+        }
+      ]
+    },
+    {
+      "type": "blockquote",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
             {
-              "type": "strong"
+              "type": "text",
+              "text": "🎓 The code quiz for this change is announced here, with who has taken it. the-loop"
+            },
+            {
+              "type": "hardBreak"
+            },
+            {
+              "type": "text",
+              "text": "writes this block when the "
+            },
+            {
+              "type": "text",
+              "text": "code-quiz",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " gate posts the quiz: leave both markers in place."
             }
           ]
-        },
-        {
-          "type": "text",
-          "text": " the explainer of this change — "
-        },
-        {
-          "type": "text",
-          "text": "<Location from evidence/explainer.md>",
-          "marks": [
-            {
-              "type": "code"
-            }
-          ]
-        },
-        {
-          "type": "text",
-          "text": "."
-        },
-        {
-          "type": "hardBreak"
-        },
-        {
-          "type": "text",
-          "text": "(Drop this line when the work item declared the "
-        },
-        {
-          "type": "text",
-          "text": "explainer",
-          "marks": [
-            {
-              "type": "code"
-            }
-          ]
-        },
-        {
-          "type": "text",
-          "text": " row away.)"
         }
       ]
     },

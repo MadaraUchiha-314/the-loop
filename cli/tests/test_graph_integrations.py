@@ -93,9 +93,16 @@ def test_the_operations_are_unchanged():
     """A4 (issue-442): the move added no capability — the same seven operations.
 
     issue-488 added the eighth, `comment-edits`: who ticked a quiz box.
+    issue-557 added five for the quiz banner: who a pull request involves, its
+    description, and a comment the-loop creates, reads back and edits.
     """
     assert OPERATIONS == frozenset(
         {
+            "pull-people",
+            "set-pull-body",
+            "create-comment",
+            "get-comment",
+            "edit-comment",
             "comment-edits",
             "add-comment",
             "set-labels",

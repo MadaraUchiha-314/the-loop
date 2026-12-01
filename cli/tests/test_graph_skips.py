@@ -197,6 +197,64 @@ def test_expand_skip_tokens_accepts_ids_and_sets_and_rejects_the_rest():
     assert rejected == ["implementation", "nowhere"]
 
 
+# -- issue-557: a renamed name is read as the one that replaced it ---------------
+
+
+def test_a_renamed_skip_token_resolves_to_its_new_name():
+    """R1.5 — `explainer` was the quiz skip set's name before issue-557."""
+    data = copy.deepcopy(GRAPH)
+    data["renamed"] = {"old-chain": "spec-chain", "reqs": "requirements"}
+    graph = compile_graph(data)
+    assert graph.current_name("old-chain") == "spec-chain"
+    assert graph.current_name("requirements") == "requirements"
+    accepted, rejected = graph.expand_skip_tokens(["old-chain"])
+    assert set(accepted) == {"requirements", "approval", "tasks"}
+    assert rejected == []
+    accepted, rejected = graph.expand_skip_tokens(["reqs"])
+    assert accepted == {"requirements": "requirements"}
+
+
+def test_a_renamed_entry_must_point_at_something_declared():
+    bad = copy.deepcopy(GRAPH)
+    bad["renamed"] = {"old": "nowhere"}
+    with pytest.raises(GraphConfigError, match="nowhere"):
+        compile_graph(bad)
+
+
+def test_a_renamed_entry_may_not_shadow_a_live_name():
+    bad = copy.deepcopy(GRAPH)
+    bad["renamed"] = {"requirements": "tasks"}
+    with pytest.raises(GraphConfigError, match="still declares"):
+        compile_graph(bad)
+
+
+def test_the_shipped_graph_says_quiz_and_reads_the_old_names():
+    """R2.1, R2.2 — four quiz nodes in place, and no `explainer` left in the
+    vocabulary; the pre-issue-557 names resolve to their replacements."""
+    graph = load_graph()
+    assert graph.skip_sets["quiz"] == (
+        "spec-quiz-write",
+        "spec-quiz",
+        "code-quiz-write",
+        "code-quiz",
+    )
+    names = [n.id for n in graph.ordered()] + list(graph.skip_sets)
+    names += [n.stage for n in graph.ordered()] + [n.command for n in graph.ordered()]
+    assert not [name for name in names if "explainer" in str(name)]
+    assert graph.node("spec-quiz-write").command == "quiz"
+    assert graph.node("code-quiz-write").command == "quiz"
+    assert graph.next_node("design-approval", "approved") == "spec-quiz-write"
+    assert graph.next_node("spec-quiz", "stale") == "spec-quiz-write"
+    assert graph.next_node("security-review", "pass") == "code-quiz-write"
+    assert graph.next_node("code-quiz-write", "pass") == "evidence"
+    assert graph.current_name("spec-explainer") == "spec-quiz-write"
+    assert graph.current_name("code-explainer") == "code-quiz-write"
+    accepted, rejected = graph.expand_skip_tokens(["explainer"])
+    assert set(accepted) == set(graph.skip_sets["quiz"])
+    assert set(accepted.values()) == {"quiz"}
+    assert rejected == []
+
+
 # -- M2: the shipped loops declare exactly what the spec says -------------------
 
 
@@ -1108,9 +1166,9 @@ def test_the_shipped_checklist_offers_every_phase_the_item_walks(repo, fake_gith
     runtime = Runtime(repo, graph=load_graph(), config={"authorizedUsers": ["@owner"]})
     runtime.start(WORK_ITEM, ref="github:o/r#1")
     body = fake_github.posted[0]
-    grouped = set(load_graph().skip_sets.get("explainer", ()))
-    # issue-488: one ticked setting row stands for the explainer's four nodes.
-    assert "- [x] `explainer`" in body
+    grouped = set(load_graph().skip_sets.get("quiz", ()))
+    # issue-557: one ticked setting row stands for the four quiz nodes.
+    assert "- [x] `quiz`" in body
 
     for node in load_graph().ordered():
         if node.id in grouped or node.requires_handoff:

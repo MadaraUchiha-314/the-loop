@@ -7,6 +7,8 @@ description: changes-requested at design-approval loops back to design and conve
 tier: 3
 workItem: issue-12
 steps:
+  # The reply still names the row `explainer`, as a checklist copied from a
+  # comment posted before issue-557 does: it is read as `quiz` (R1.5).
   - comment:
       author: owner
       body: |
@@ -48,7 +50,7 @@ expect:
     - design-critic-review~
     - test-planning
     - design-approval
-    - spec-explainer~
+    - spec-quiz-write~
     - spec-quiz~
     - tasks-breakdown
   labels:
@@ -61,4 +63,6 @@ expect:
     - "loop:tasks-breakdown"
   events:
     - {event: graph.advanced, node: design-approval, to: design, outcome: changes-requested}
+    - {event: graph.node_skipped, node: spec-quiz-write, via: selection, token: quiz, by: "@owner"}
+    - {event: graph.node_skipped, node: spec-quiz, via: selection, token: quiz, by: "@owner"}
     - {event: graph.advanced, node: design-approval, to: tasks-breakdown, outcome: approved}

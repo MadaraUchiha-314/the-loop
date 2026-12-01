@@ -35,9 +35,19 @@ from typing import (
     Sequence,
     Set,
     Tuple,
+    Union,
 )
 
-from .. import archive, envstate, eventlog, lifecycle, prnotice, prompts, strings
+from .. import (
+    archive,
+    envstate,
+    eventlog,
+    lifecycle,
+    prnotice,
+    prompts,
+    quizbanner,
+    strings,
+)
 from ..announce import AnnounceConfig, SessionAnnouncer
 from ..instance import (
     REFUSALS as SCOPE_REFUSALS,
@@ -49,9 +59,11 @@ from ..instance import (
 from ..authz import (
     is_authorized,
     is_authorized_on,
+    is_self_authored,
     mark_self_authored,
 )
 from ..quizmarks import UNVERIFIED
+from ..quiztaken import QuizTakenStore, valid_login
 from ..comments import post_issue_comment, resolve_client
 from ..cleanup import CleanupOutcome, cleanup_work_item
 from ..collaborators import CollaboratorStore
@@ -63,6 +75,7 @@ from ..control import (
     COLLABORATOR_COMMANDS,
     GRAPH_COMMANDS,
     PAUSE,
+    QUIZ_TAKEN,
     RESUME,
     REVIEW,
     SPAWN_COMMANDS,
@@ -75,6 +88,7 @@ from ..control import (
     ControlResult,
     ControlStore,
 )
+from ..control import open_command
 from ..control import parse_command as parse_control_command
 from ..graphlink import (
     GraphLink,
@@ -157,6 +171,8 @@ from .router import (
     JIRA_COMMENT_DELIVERY_PREFIX,
     POLL_CLOSURE_DELIVERY_PREFIX,
     QUIZ_ATTESTATION_EVENT,
+    QUIZ_TAKEN_EVENT,
+    SOURCE_WEBHOOK,
     Deduper,
     RoutedEvent,
     branch_derived_refs,
@@ -770,8 +786,14 @@ class Dispatcher:
         comment_lister: Optional[
             Callable[[WorkItemRef], Sequence["CommentLike"]]
         ] = None,
+        quiz_store: Optional[QuizTakenStore] = None,
+        quiz_integration: Optional[Callable[[], Any]] = None,
     ):
         self.registry = registry
+        # How the quiz banner reaches GitHub (issue-557). None (every daemon)
+        # builds the GitHub provider over the daemon's own token; tests and
+        # embedders inject their own.
+        self._quiz_integration_factory = quiz_integration
         # How the arming path reads an issue's comments for a handoff record
         # (issue-517, design §C5). None (every daemon) reads them through the
         # CLI's GitHub integration; tests and embedders inject their own.
@@ -828,6 +850,13 @@ class Dispatcher:
         # are executed here; read from here by the Slack channel, which asks it
         # where a work item's conversation goes and whose conversation a room is.
         self.channel_store = channel_store or CollaborationChannelStore(
+            self.config.portable_dir, legacy=self.config.legacy
+        )
+        # Who replied `the-loop quiz-taken` on each delivering pull request
+        # (issue-557) — the same portable record, and here rather than in the
+        # work item's checked-in state because the reply is accepted from any
+        # account: an unauthorized comment must never be able to cause a commit.
+        self.quiz_store = quiz_store or QuizTakenStore(
             self.config.portable_dir, legacy=self.config.legacy
         )
         # The one runner every session is hosted in (issue-156).
@@ -1196,6 +1225,15 @@ class Dispatcher:
         # one. Handled before control parsing because it carries no body.
         if routed.event == QUIZ_ATTESTATION_EVENT:
             self._ring_quiz_gate(routed)
+            return
+
+        # A reviewer said they took the code quiz (issue-557): the one event
+        # that may come from someone who is not an authorized user. Handled
+        # here, before control parsing and everything after it, so it can reach
+        # neither: it carries no body, and its handler touches one record and
+        # one pull request description — no session, no graph, no prompt.
+        if routed.event == QUIZ_TAKEN_EVENT:
+            self._record_quiz_taken(routed)
             return
 
         # Execution control (issue-106): a declared keyword from an authorized
@@ -2552,6 +2590,7 @@ class Dispatcher:
         self.control_store.clear(work_item)
         self.control_store.clear_started(work_item)
         self.collaborator_store.clear(work_item)
+        self.quiz_store.clear(work_item)  # its pull requests' tables are final
         # The room outlives the work item; the-loop's claim on it does not
         # (issue-375). Cleared with the roster, so the channel is free to back
         # the next work item the moment this one ends.
@@ -4038,6 +4077,172 @@ class Dispatcher:
             gh_event=routed.event,
             delivery_id=routed.delivery_id or None,
         )
+
+    # -- the quiz banner (issue-557) ---------------------------------------------
+
+    def _quiz_integration(self) -> Any:
+        if self._quiz_integration_factory is not None:
+            return self._quiz_integration_factory()
+        from ..graph.integrations.github import GitHubProvider
+
+        return GitHubProvider(config=self.config.control.github)
+
+    def _quiz_owner(self, pull_request: WorkItemRef) -> Optional[Session]:
+        """The live work item ``pull_request`` DELIVERS, or ``None``.
+
+        A pull request recorded against a work item (`the-loop pr create`,
+        `sessions link-pr`) — never one inferred from a branch name or a closing
+        keyword, and never a pull request that is its own work item (a review
+        loop's): that one delivers nothing.
+        """
+        record = self.registry.record_owning(pull_request)
+        if record is None or record.work_item.ref == pull_request.ref:
+            return None
+        return record
+
+    def refresh_quiz_banner(self, pull_request: Union[str, WorkItemRef]) -> None:
+        """Rebuild one pull request's quiz banner, if it has one. Never raises.
+
+        What both ingresses ring when a pull request's reviewers change. A pull
+        request that delivers no live work item, or on which no code quiz was
+        posted, is left alone — the writer reads the record before it reads
+        GitHub, so this costs nothing for every other pull request.
+        """
+        try:
+            ref = (
+                pull_request
+                if isinstance(pull_request, WorkItemRef)
+                else WorkItemRef.parse(str(pull_request))
+            )
+            owner = self._quiz_owner(ref)
+            if owner is None or not self.quiz_store.get(owner.work_item, ref.ref).round:
+                return
+            quizbanner.refresh(
+                self._quiz_integration(),
+                self.quiz_store,
+                owner.work_item.ref,
+                ref.ref,
+                keyword=self.config.control.open_keyword(QUIZ_TAKEN),
+            )
+        except Exception:  # noqa: BLE001 — a table refresh never costs an event
+            logger.warning("could not refresh the quiz banner", exc_info=True)
+
+    def _record_quiz_taken(self, routed: RoutedEvent) -> None:
+        """Record one `quiz-taken` reply and refresh that pull request's table.
+
+        Everything this method may do is listed here, because it is the one
+        place a comment from someone who is NOT an authorized user causes the
+        daemon to act: read one comment back, add one login to one record, emit
+        one event, react to the comment, rewrite one marked block. It does not
+        read the graph, call the runtime, find a harness, render a prompt or
+        deliver anything to a session.
+
+        Fail closed at every step — an unnamed author, a login that is not one,
+        a comment GitHub does not confirm, a pull request that delivers nothing
+        or has no code quiz: nothing is recorded and nothing is written.
+        """
+        reply = routed.payload.get("reply") or {}
+        try:
+            thread = WorkItemRef.parse(str(reply.get("thread") or ""))
+        except ValueError:
+            self._settle(routed, SETTLED_CONTROL_REJECTED, acknowledge=False)
+            return
+
+        def refuse(reason: str, acknowledge: bool = True) -> None:
+            eventlog.emit(
+                "graph.quiz_taken_refused",
+                level="warning",
+                pull_request=thread.ref,
+                reason=reason,
+                delivery_id=routed.delivery_id or None,
+            )
+            self._settle(routed, SETTLED_CONTROL_REJECTED, acknowledge=acknowledge)
+
+        owner = self._quiz_owner(thread) if reply.get("pullRequest") else None
+        if owner is None:
+            # Not a pull request delivering a live work item. Silent unless the
+            # thread is itself a work item this instance runs (the keyword was
+            # typed on the ticket): then the person is told it did nothing.
+            tracked = self.registry.find_by_work_item(thread) is not None
+            if tracked:
+                refuse("no-quiz")
+            else:
+                self._settle(routed, SETTLED_CONTROL_REJECTED, acknowledge=False)
+            return
+        work_item = owner.work_item.ref
+        if not self.quiz_store.get(work_item, thread.ref).round:
+            refuse("no-quiz")
+            return
+        login = valid_login(reply.get("login"))
+        if not str(reply.get("login") or "").strip():
+            refuse("unnamed-author", acknowledge=False)
+            return
+        if not login:
+            refuse("bad-login", acknowledge=False)
+            return
+        integration = None
+        if reply.get("source") == SOURCE_WEBHOOK:
+            # A webhook says who wrote the comment; GitHub is asked. The comment
+            # must exist on THIS thread, be by that login, still be the keyword
+            # and not be the-loop's own.
+            try:
+                integration = self._quiz_integration()
+                found = integration.call(
+                    "get-comment",
+                    ref=thread.ref,
+                    id=(routed.payload.get("comment") or {}).get("id"),
+                )
+            except Exception:  # noqa: BLE001 — could not ask: record nothing
+                logger.warning("could not confirm a quiz-taken reply on %s", thread.ref)
+                eventlog.emit(
+                    "graph.quiz_taken_refused",
+                    level="warning",
+                    pull_request=thread.ref,
+                    reason="not-confirmed",
+                    delivery_id=routed.delivery_id or None,
+                )
+                # Transient: release the id so a redelivery or the poller retries.
+                self._release(routed)
+                return
+            body = str(found.get("body") or "")
+            confirmed = (
+                str(found.get("author") or "").lower() == login.lower()
+                and str(found.get("number") or "") == str(thread.number)
+                and not is_self_authored(body)
+                and open_command(body, self.config.control) == QUIZ_TAKEN
+            )
+            if not confirmed:
+                refuse("not-confirmed", acknowledge=False)
+                return
+        try:
+            added = self.quiz_store.add(work_item, thread.ref, login)
+        except ValueError:
+            refuse("no-quiz")
+            return
+        if added:
+            eventlog.emit(
+                "graph.quiz_taken",
+                work_item=work_item,
+                pull_request=thread.ref,
+                node="code-quiz",
+                login=login,
+                role="reviewer",
+                delivery_id=routed.delivery_id or None,
+            )
+        # Record first, decorate second: the reaction and the table follow the
+        # durable record, and neither can undo it.
+        self._settle(routed, SETTLED_CONTROL_EXECUTED)
+        if added:
+            try:
+                quizbanner.refresh(
+                    integration or self._quiz_integration(),
+                    self.quiz_store,
+                    work_item,
+                    thread.ref,
+                    keyword=self.config.control.open_keyword(QUIZ_TAKEN),
+                )
+            except Exception:  # noqa: BLE001 — refresh() does not raise; belt and braces
+                logger.warning("could not refresh the quiz banner", exc_info=True)
 
     def _release(self, routed: RoutedEvent) -> None:
         if routed.delivery_id:

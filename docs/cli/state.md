@@ -128,7 +128,6 @@ from the artifacts alone.
 | `model` / `effort` | human decision | what it runs on, and at what effort ([issue-358](https://github.com/MadaraUchiha-314/the-loop/issues/358)) |
 | `claudeArtifact` | human decision | whether the spec chain is also published as one Claude artifact — `true` only when ticked and resolved to the `claude` harness; anything but the boolean `true` reads as `false` ([issue-471](https://github.com/MadaraUchiha-314/the-loop/issues/471)) |
 | `claudeDoc` | human decision | whether the spec chain is published as one Claude doc instead — `true` only when ticked alone and resolved to the `claude` harness; anything but the boolean `true`, or `true` beside `claudeArtifact: true`, reads as `false`; written only when `true` ([issue-536](https://github.com/MadaraUchiha-314/the-loop/issues/536)) |
-| `explainerExperiments` | human decision | the explainer experiments chosen at selection, a list of `slides` and/or `flashcards`; kept only when `explainer` is ticked, unknown values dropped on load, written only when non-empty ([issue-544](https://github.com/MadaraUchiha-314/the-loop/issues/544)) |
 | `handoff` | human decision | the handoff record the item arrived with — the parsed record plus `author`, `commentUrl` and `recordedAt`, read once at the walk's start, and `lockedSha256` (`{artifact: sha256}`, the bytes each approved-in-chat lock wrote, so a re-run recognises its own lock by content); a `requiresHandoff` node is skipped `via: no-handoff` without it ([issue-517](https://github.com/MadaraUchiha-314/the-loop/issues/517)) |
 | `handoffDemoted` | pointer | each carried artifact the `import-handoff` check refused, as `{node, artifact, reason}` ([issue-517](https://github.com/MadaraUchiha-314/the-loop/issues/517)) |
 | `claudeArtifactUrl` | pointer | the published spec-chain Claude artifact's URL ([issue-517](https://github.com/MadaraUchiha-314/the-loop/issues/517)) |
@@ -136,7 +135,7 @@ from the artifacts alone.
 | `repos` | human decision | the repositories it contributes to |
 | `pullRequests` | repository entity | each pull request delivering it |
 
-`handoff`, `handoffDemoted`, `claudeArtifactUrl`, `claudeDoc`, `claudeDocUrl` and `explainerExperiments` are written only when set, so a
+`handoff`, `handoffDemoted`, `claudeArtifactUrl`, `claudeDoc` and `claudeDocUrl` are written only when set, so a
 work item that never had a handoff or a doc saves byte-identical to a file from before they existed.
 Each is a filtered copy in the terminal record (`archive.py`): `handoff` keeps only its
 scalar fields and links, `handoffDemoted` only the node and artifact names.
@@ -258,7 +257,7 @@ classified on exactly that reasoning.
 **One file per work item, whatever delivers it.** Named for its ref
 (`github:octo/repo#15` → `github-octo-repo-15.json`), with independent sections —
 `control`, `poll`, `pullRequests`, `collaborators`, `collaborationChannels`, `channels`,
-`lifecycle` (when the operator's [lifecycle hooks](/cli/lifecycle-hooks) were asked about
+`quizTaken`, `lifecycle` (when the operator's [lifecycle hooks](/cli/lifecycle-hooks) were asked about
 the current arming, so a spawn deferred at a gate does not ask twice — cleared with
 `control`) and, once the item has ended, `ended` — and, since
 [issue-130](https://github.com/MadaraUchiha-314/the-loop/issues/130), a link to the work
@@ -465,6 +464,36 @@ keeps it, as it keeps `control`: cleanup releases *local resources*, and this is
 **If you delete it:** everyone invited onto the item goes quiet. Their comments are
 dropped at the ingress again — no error, exactly the behaviour of a work item nobody was
 invited to — and an authorized user has to grant again.
+
+### `quizTaken` — who said they took the code quiz
+
+One entry per pull request delivering the work item, keyed by the pull request's ref.
+
+| Field | Meaning |
+|---|---|
+| `round` | which posting of the code quiz the entry belongs to; a rewritten quiz is a new round |
+| `takers` | each person who replied `the-loop quiz-taken` in this round: `login` and `at` |
+| `author` | the authorized user whose tick passed the `code-quiz` gate in this round |
+| `location` | the committed quiz page, as the quiz's record gave it |
+| `artifact` | the quiz's own artifact URL, when it has one |
+| `comment` | the id of the-loop's fallback comment, when the description could not be edited |
+
+Written when the `code-quiz` gate posts the quiz, when the author's tick passes it, and
+when a reviewer replies ([issue-557](https://github.com/MadaraUchiha-314/the-loop/issues/557)).
+It is everything the quiz banner needs that GitHub cannot say, so the table in a pull
+request description can be rebuilt at any time.
+
+It is here, and not in the checked-in `work-item-state.json`, for a reason of its own:
+the reply is accepted from **any** account that can comment, and a record a session
+commits would let an account with no authority cause a commit. It holds logins and
+times and no comment text.
+
+A new round empties `takers` and `author`, because nobody has taken a quiz that was just
+rewritten. Cleared when the work item closes, and by `the-loop sessions reset`.
+
+**If you delete it:** the next refresh finds no round and leaves each banner as it is.
+Reviewers who had replied are no longer listed once the code quiz is posted again; the
+gate is unaffected, because the gate never reads this section.
 
 ### `collaborationChannels` — where this work item is worked
 

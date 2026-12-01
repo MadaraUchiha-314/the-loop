@@ -8,8 +8,12 @@ has a single pull request: its {{pr-spec.json}} records {{required: false}}.)
 
 What this PR does and why, in a few plain sentences.
 
-*Start here:* the explainer of this change — {{<Location from evidence/explainer.md>}}.
-(Drop this line when the work item declared the {{explainer}} row away.)
+\[the-loop:quiz-banner\]
+
+{quote}
+🎓 The code quiz for this change is announced here, with who has taken it. the-loop
+writes this block when the {{code-quiz}} gate posts the quiz: leave both markers in place.
+{quote}
 
 h2. Review effort
 

@@ -419,7 +419,8 @@ when `true` and never beside `claudeArtifact: true`.
    the work item was handed off with, that doc: keep it, never create a second. One tab per spec file present, in
    chain order, `current-state.md` first when it exists; add a tab when the next file
    appears. Never a second doc.
-2. **The explainer and quizzes are tabs too** — see `explainer.md` § Publishing.
+2. **A quiz is never a tab** (issue-557). Each quiz is its own page — see `quiz.md`
+   § Publishing.
 3. **Read before rewrite.** Before rewriting a tab from its file, read the tab. Anything
    that differs from what you last wrote is a human edit: fold it into the file (or say on
    the PR why not), commit, push, then rewrite the tab from the file. Never discard an
@@ -445,27 +446,43 @@ The artifact and the doc exist to be easier to read than the markdown, so each t
 2. **Diagrams drawn natively.** Draw each mermaid diagram with the surface's own drawing:
    an inline diagram in an artifact, a diagram block in a Claude doc. Where neither is
    possible, keep the mermaid source as a code block. For architecture, flow, sequence
-   and data-model diagrams in an HTML view, see `explainer.md` § Diagrams in a rich view.
+   and data-model diagrams in an HTML view, see § Diagrams in a rich view below.
 3. **Same substance.** The tab says what the file says, clause for clause. It may
    reorder emphasis, fold reference material into collapsed blocks and draw what the
    file describes, but it adds and drops nothing.
 
 Read-before-rewrite and feedback-never-approval (the rules above) are unchanged.
 
-## The explainer and the quizzes (issue-488)
+### Diagrams in a rich view
 
-**Understanding is the new bottleneck, so the outer loop teaches and checks it.** Four
-nodes, on by default, all `skippable` and all behind ONE ticked setting row at
-`phase-selection` — `explainer` — so unticking it declares the four skipped under that
-token, with the usual provenance (`the-loop graph skip <id> --node explainer` is the same
-declaration from a shell):
+A page or a doc tab can show a diagram better than a mermaid block can. Use the best
+renderer the session already has:
+
+1. **archify, when the archify skill is available in this harness.** Use it for
+   architecture, flow, sequence and data-model diagrams in an HTML view. It writes a
+   self-contained interactive diagram from a typed description.
+2. **The surface's own drawing**: an inline diagram on an artifact, a diagram block in
+   a Claude doc.
+3. **Otherwise mermaid**, as the spec files already carry it. Fall back to mermaid
+   without a warning; a missing renderer is not a finding.
+
+the-loop never adds archify to a harness or fetches it. It is a recommendation for a
+session that already has it, and the mermaid in the spec files stays the source.
+
+## The quizzes (issue-488, quiz-only since issue-557)
+
+**Understanding is the new bottleneck, so the outer loop checks it.** Four nodes, on by
+default, all `skippable` and all behind ONE ticked setting row at `phase-selection` —
+`quiz` — so unticking it declares the four skipped under that token, with the usual
+provenance (`the-loop graph skip <id> --node quiz` is the same declaration from a
+shell). There is no explainer page: a question's `why` is the teaching.
 
 | Node | Actor | Sits | What happens |
 |---|---|---|---|
-| `spec-explainer` | agent | after `design-approval` | `/the-loop:explain` writes a spec-level explainer and quiz, publishes it, and records its `Location` in `evidence/spec-explainer.md` |
-| `spec-quiz` | human | before `tasks-breakdown` | the-loop posts one checkbox on the ticket; an **authorized** tick passes. A spec that changed since the quiz was posted routes back to `spec-explainer` (`stale`) |
-| `code-explainer` | agent | after `security-review` | the explainer of the change — Background, Intuition, Code by execution flow, Risks & limits — and the code quiz; `evidence/explainer.md` |
-| `code-quiz` | human | before `human-approval` | one checkbox on every delivering PR (the ticket when none); an authorized tick on any of them passes |
+| `spec-quiz-write` | agent | after `design-approval` | `/the-loop:quiz` writes the spec quiz, commits it as `quiz/spec-quiz.html`, publishes it as its own artifact when it can, and records both in `evidence/spec-quiz.md` |
+| `spec-quiz` | human | before `tasks-breakdown` | the-loop posts one checkbox on the ticket; an **authorized** tick passes. A spec that changed since the quiz was posted routes back to `spec-quiz-write` (`stale`) |
+| `code-quiz-write` | agent | after `security-review` | the code quiz on one page — Part 1 the spec quiz's questions, Part 2 the change — as `quiz/code-quiz.html`; `evidence/code-quiz.md` |
+| `code-quiz` | human | before `human-approval` | one checkbox on every delivering PR (the ticket when none); an authorized tick on any of them passes. the-loop also puts the quiz banner in each PR's description |
 
 None carries `phase:` — the label reads `test-planning` / `needs-review` while a quiz
 waits, rather than a label every consuming repository would have to create.
@@ -480,9 +497,25 @@ unknown editor, a failed query or a forged look-alike comment keeps it waiting
 Jira cannot say who edited. The quiz is self-attested: the-loop records *who said they
 took it*, never a score.
 
-**A work item frozen before these nodes existed** never walks them: a skippable node
-absent from its frozen selection is skipped as `not-offered` — nobody chose it, nobody
-declined it. The page, its depth ladder and its quiz rules: `reference/explainer.md`.
+**A quiz with no questions has no gate.** When a quiz's record says `micro`, the node
+before its gate — `spec-quiz-write`, or `reviewer-briefing` for the code quiz — leaves
+on the outcome `micro`, and the graph routes around the gate: no comment, no banner, no
+tick. `the-loop check` reports it as its own state, neither a pass nor a declared skip.
+
+**Reviewers take the code quiz too, and it gates nothing for them.** The banner at the
+top of each delivering pull request says so and holds a table of who has taken it. The
+author's row follows the checkbox. A reviewer replies `the-loop quiz-taken`: the one
+control keyword accepted from someone who is **not** an authorized user, because it can
+do exactly one thing — add that person's login to the table. It reaches no gate and no
+session, and none of the comment's text is kept (decision-158).
+
+**A work item that started before a rename keeps walking.** State that names
+`spec-explainer`, `code-explainer` or the `explainer` skip token is read as the names
+that replaced them (the graph file's `renamed` table), and a gate that finds only the old
+record name reads it. A work item frozen before the quiz nodes existed at all never
+walks them: a skippable node absent from its frozen selection is skipped as
+`not-offered` — nobody chose it, nobody declined it. The quiz rules, the depth ladder
+and publishing: `reference/quiz.md`.
 
 ## Several repositories, one work item (issue-183)
 

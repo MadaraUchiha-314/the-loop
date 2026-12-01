@@ -29,6 +29,7 @@ assertions skip when ``docs/`` is absent (a source distribution), matching
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import List, Tuple
@@ -263,7 +264,6 @@ def _state_keys() -> set:
             claude_artifact_url="https://claude.ai/artifact/x",
             claude_doc=True,  # issue-536: also written only when set
             claude_doc_url="https://claude.ai/artifact/d",
-            explainer_experiments=["slides"],  # written only when one is chosen
         ).as_dict()
     )
 
@@ -359,3 +359,138 @@ def test_the_attribute_table_is_documented() -> None:
             f"{attribute.key!r} ({attribute.file}) is declared in ATTRIBUTES but "
             "docs/cli/state.md does not mention it"
         )
+
+
+# -- names a graph has since renamed (issue-557) --------------------------------
+#
+# The repository's file outlives the graph that wrote it: a work item in flight
+# across an upgrade still names `spec-explainer`, and the runtime refuses a node
+# id it does not know. `WorkItemState.load` translates on read, from the graph's
+# own `renamed` table; the file is rewritten only by the item's next save.
+
+_OLD_QUIZ_NODES = ("spec-explainer", "spec-quiz", "code-explainer", "code-quiz")
+_NEW_QUIZ_NODES = ("spec-quiz-write", "spec-quiz", "code-quiz-write", "code-quiz")
+
+
+def _pre_change_state(**extra) -> dict:
+    """A `work-item-state.json` as the release before issue-557 wrote it: parked
+    at `spec-explainer`, history and frozen selection under the old ids, and an
+    explainer experiment chosen."""
+    entered = {"attempts": 1, "outcome": "", "enteredAt": "2026-11-01T00:00:00Z"}
+    done = {**entered, "outcome": "approved", "exitedAt": "2026-11-01T00:01:00Z"}
+    frozen = ["phase-selection", "design-approval", *_OLD_QUIZ_NODES, "complete"]
+    return {
+        "version": 1,
+        "workItem": "issue-7",
+        "currentNode": "spec-explainer",
+        "nodes": {"design-approval": done, "spec-explainer": entered},
+        "decisions": {
+            "phase-selection": {
+                "by": "@owner",
+                "graph": {"nodes": [{"id": n, "skipped": False} for n in frozen]},
+            }
+        },
+        "parked": {"node": "spec-explainer", "reason": "blocked", "since": "t"},
+        "completions": {"spec-explainer": {"at": "t", "by": "cli"}},
+        "optIns": {"code-explainer": {"via": "selection", "by": "@owner"}},
+        "skips": {},
+        "loop": "",
+        "explainerExperiments": ["slides"],
+        **extra,
+    }
+
+
+def _write_state(tmp_path: Path, data: dict) -> Path:
+    path = tmp_path / "work-item-state.json"
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+def _frozen_ids(state) -> list:
+    return [n["id"] for n in state.decisions["phase-selection"]["graph"]["nodes"]]
+
+
+def test_a_pre_change_state_loads_under_the_renamed_ids(tmp_path: Path) -> None:
+    """R10.2, R10.3 — current node, history, parked node, completions and the
+    frozen selection all read as the nodes that replaced them; no experiment."""
+    from the_loop.graph.state import WorkItemState
+
+    _write_state(tmp_path, _pre_change_state())
+    state = WorkItemState.load(tmp_path, "issue-7")
+    assert state.current_node == "spec-quiz-write"
+    assert set(state.nodes) == {"design-approval", "spec-quiz-write"}
+    assert state.nodes["spec-quiz-write"].attempts == 1
+    assert state.nodes["design-approval"].outcome == "approved"
+    assert state.parked is not None and state.parked["node"] == "spec-quiz-write"
+    assert set(state.completions) == {"spec-quiz-write"}
+    assert set(state.opt_ins) == {"code-quiz-write"}
+    assert _frozen_ids(state) == [
+        "phase-selection",
+        "design-approval",
+        *_NEW_QUIZ_NODES,
+        "complete",
+    ]
+    assert state.decisions["phase-selection"]["by"] == "@owner"
+    assert not hasattr(state, "explainer_experiments")
+    assert "xplainer" not in json.dumps(state.as_dict())
+
+
+def test_legacy_explainer_skips_resolve_to_the_quiz_nodes_and_token(
+    tmp_path: Path,
+) -> None:
+    """R10.1 — four skips declared under the token `explainer`, by old node id."""
+    from the_loop.graph.state import WorkItemState
+
+    declared = {"via": "selection", "token": "explainer", "by": "@owner", "at": "t"}
+    skips = {node: dict(declared) for node in _OLD_QUIZ_NODES}
+    skips["brainstorming"] = {"via": "selection", "token": "brainstorming"}
+    _write_state(tmp_path, _pre_change_state(currentNode="design", skips=skips))
+    state = WorkItemState.load(tmp_path, "issue-7")
+    assert set(state.skips) == {*_NEW_QUIZ_NODES, "brainstorming"}
+    for node in _NEW_QUIZ_NODES:
+        assert state.skips[node] == {**declared, "token": "quiz"}, node
+    assert state.skips["brainstorming"]["token"] == "brainstorming"  # untouched
+
+
+def test_saving_a_pre_change_state_writes_the_renamed_ids_only(tmp_path: Path) -> None:
+    """R1.7, R10.6 — reading rewrites nothing; the item's next save does, with
+    the new ids and no `explainerExperiments`."""
+    from the_loop.graph.state import WorkItemState
+
+    declared = {"via": "selection", "token": "explainer", "by": "@owner"}
+    data = _pre_change_state(skips={n: dict(declared) for n in _OLD_QUIZ_NODES})
+    path = _write_state(tmp_path, data)
+    before = path.read_bytes()
+    state = WorkItemState.load(tmp_path, "issue-7")
+    assert path.read_bytes() == before  # a finished item's file is never touched
+    state.save(tmp_path)
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert "explainerExperiments" not in saved
+    assert "xplainer" not in path.read_text(encoding="utf-8")
+    assert saved["currentNode"] == "spec-quiz-write"
+    assert set(saved["skips"]) == set(_NEW_QUIZ_NODES)
+    assert {s["token"] for s in saved["skips"].values()} == {"quiz"}
+    assert {s["by"] for s in saved["skips"].values()} == {"@owner"}
+    again = WorkItemState.load(tmp_path, "issue-7")
+    assert again.as_dict() == state.as_dict()  # the translation is idempotent
+
+
+def test_a_renamed_id_never_overwrites_the_current_one(tmp_path: Path) -> None:
+    """A file that somehow holds both spellings keeps the current one's record."""
+    from the_loop.graph.state import WorkItemState
+
+    data = _pre_change_state()
+    data["nodes"]["spec-quiz-write"] = {"attempts": 3, "outcome": "pass"}
+    _write_state(tmp_path, data)
+    state = WorkItemState.load(tmp_path, "issue-7")
+    assert state.nodes["spec-quiz-write"].attempts == 3
+
+
+def test_a_loop_without_renamed_ids_is_read_as_written(tmp_path: Path) -> None:
+    """The table is the walked loop's own: a state of another loop — or of a loop
+    name that is no shipped graph — is not translated."""
+    from the_loop.graph.state import WorkItemState
+
+    for loop in ("pdlc-pr-loop", "../../etc/passwd", "no-such-loop"):
+        _write_state(tmp_path, _pre_change_state(loop=loop))
+        assert WorkItemState.load(tmp_path, "issue-7").current_node == "spec-explainer"

@@ -709,13 +709,6 @@ ATTRIBUTES: Tuple[Attribute, ...] = (
     ),
     Attribute(
         REPOSITORY_FILE,
-        "explainerExperiments",
-        "human-decision",
-        "the explainer experiments chosen at selection (slides, flashcards) — "
-        "written only when one was chosen",
-    ),
-    Attribute(
-        REPOSITORY_FILE,
         "handoff",
         "human-decision",
         "the handoff record the item arrived with, its author and comment "
@@ -785,6 +778,14 @@ ATTRIBUTES: Tuple[Attribute, ...] = (
         "collaborators",
         "operator-ledger",
         "who an authorized user invited onto this work item",
+    ),
+    Attribute(
+        OPERATOR_FILE,
+        "quizTaken",
+        "operator-ledger",
+        "who replied `the-loop quiz-taken` on each pull request delivering this "
+        "work item, per quiz round (issue-557) — kept here because the reply is "
+        "accepted from any account, and must never cause a commit",
     ),
     Attribute(
         OPERATOR_FILE,

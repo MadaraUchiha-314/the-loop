@@ -323,44 +323,73 @@ There are exactly **two** runtime concepts and **one** contract between them.
     never beside `claudeArtifact: true`, and the outer loop's graph-context block SHALL
     then carry one fixed line telling the session to publish the spec chain as one
     Claude doc. It SHALL NOT route the pointer, declare a skip or answer a gate.
-  - The same reply SHALL resolve one more non-phase row, `explainer` (issue-488),
-    rendered **ticked** wherever the graph defines the `explainer` skip set (only
-    `pdlc-work-item-loop`). A row present and unticked SHALL declare `spec-explainer`,
-    `spec-quiz`, `code-explainer` and `code-quiz` skipped, each with `token: explainer`
-    and the replier's name; absent or unreadable SHALL mean on. The four nodes SHALL NOT
-    appear as phase rows.
-  - Under it, the same reply SHALL resolve two unticked experiment rows,
-    `explainer-slides` and `explainer-flashcards` (issue-544). A ticked row of a known
-    format SHALL freeze into `explainerExperiments` (a list of `slides` and/or
-    `flashcards`, written only when non-empty, unknown values dropped on load) only
-    when `explainer` is on; with `explainer` off a ticked experiment SHALL be dropped and
-    the confirmation SHALL say why. Every `explainer-*` token SHALL be read as a setting,
-    never a phase, on the checklist and in Slack. The graph-context block of
-    `spec-explainer` and `code-explainer`, and no other node, SHALL then carry one fixed
-    line naming the experiments; the archive's `selections` and `the-loop graph`'s
-    `choices:` SHALL list them.
+  - The same reply SHALL resolve one more non-phase row, `quiz` (issue-488, renamed
+    from `explainer` by issue-557), rendered **ticked** wherever the graph defines the
+    `quiz` skip set (only `pdlc-work-item-loop`). A row present and unticked SHALL
+    declare `spec-quiz-write`, `spec-quiz`, `code-quiz-write` and `code-quiz` skipped,
+    each with `token: quiz` and the replier's name; absent or unreadable SHALL mean on.
+    The four nodes SHALL NOT appear as phase rows. A reply that names the row
+    `explainer` SHALL be read as `quiz`, the current name deciding when both appear. The
+    `explainer-slides` and `explainer-flashcards` rows of issue-544 are gone: a reply
+    that carries one SHALL be read as a setting and ignored, and no selection SHALL
+    freeze `explainerExperiments`.
+- The quiz nodes (issue-488, issue-557): `spec-quiz-write` and `code-quiz-write` SHALL
+  each leave a record (`evidence/spec-quiz.md`, `evidence/code-quiz.md`) and SHALL block
+  until it names a committed `Location` and the quiz page is in the spec folder
+  (`quiz-published`), unless the record's `Depth` is `micro`. `spec-quiz-write`'s exit
+  (`quiz-postdates-spec`) SHALL block while the spec has an uncommitted change or a
+  commit the record's commit does not descend from. `code-quiz-write`'s exit SHALL block
+  when its record says Part 1 was `carried over` and the spec is newer than the spec
+  quiz's record.
+- A quiz with no questions (issue-557): WHEN a quiz's record says `micro` THEN the node
+  before its gate — `spec-quiz-write`, or `reviewer-briefing` for the code quiz — SHALL
+  leave on the outcome `micro` (`quiz-micro-bypass`), which routes to `tasks-breakdown`
+  or `human-approval`. No quiz comment SHALL be posted, and `the-loop check` SHALL show
+  the gate as satisfied with the note *no quiz (micro)*. An absent record SHALL change
+  nothing. A gate that is entered anyway, because the node before it was declared
+  skipped, SHALL post a box that says there is no quiz and SHALL wait for it.
 - The quiz gates (issue-488, decision-143): WHEN `spec-quiz` or `code-quiz` is entered
-  THEN `post-quiz-attestation` SHALL post one marked comment linking the agent node's
-  recorded `Location` — on the ticket, or on every open delivering pull request (the
-  ticket when there is none) — carrying the node, its round and, for the spec quiz, a
-  digest of the spec files; a record with no `Location` SHALL block. On GitHub the
-  comment holds one checkbox; on Jira, which cannot say who edited a comment, it asks
-  for the line as a reply instead. At `micro` depth (the record's `Depth`) the line
-  attests reading only, and only the line for the record's depth counts. The exit hook
-  `quiz-attested` SHALL count a quiz comment only when an authorized login wrote it
-  (the-loop posts as the operator) or, on Jira, the service account did; it SHALL pass
-  only when the latest edit of that comment, as GitHub's GraphQL edit history reports
-  it, was made by an authorized user — and every earlier edit too, since the history
-  never says what an edit changed — or an authorized comment carries the ticked line
-  itself. An unknown editor, a failed query or a forged comment SHALL keep it waiting,
-  with a refused tick emitted as `graph.quiz_refused`; a changed spec SHALL route
-  `spec-quiz` back to `spec-explainer` on `stale`; a comment that never landed SHALL be
-  posted again by the exit hook. `spec-explainer`'s exit (`explainer-postdates-spec`)
-  SHALL block while the spec has an uncommitted change or a commit the record's commit
-  does not descend from (R5.6: changed after the page was published). The poller and an `issue_comment.edited` webhook SHALL
-  ring a waiting gate with a `quiz_attestation` doorbell that renders no prompt and
-  never spawns, deduplicated per tick (an untick and re-tick rings again; an unchanged
-  tick does not).
+  THEN `post-quiz-attestation` SHALL post one marked comment — on the ticket, or on
+  every open delivering pull request (the ticket when there is none) — carrying the
+  node, its round and, for the spec quiz, a digest of the spec files. The comment SHALL
+  give the quiz's artifact URL when the record has one and two commands that open the
+  committed page in a local browser, and SHALL NOT mention an explainer; a record that
+  names no way to open the quiz SHALL block. On GitHub the comment holds one checkbox;
+  on Jira, which cannot say who edited a comment, it asks for the line as a reply
+  instead. The exit hook `quiz-attested` SHALL count a quiz comment only when an
+  authorized login wrote it (the-loop posts as the operator) or, on Jira, the service
+  account did; it SHALL pass only when the latest edit of that comment, as GitHub's
+  GraphQL edit history reports it, was made by an authorized user — and every earlier
+  edit too, since the history never says what an edit changed — or an authorized
+  comment carries the ticked line itself. An unknown editor, a failed query or a forged
+  comment SHALL keep it waiting, with a refused tick emitted as `graph.quiz_refused`; a
+  changed spec SHALL route `spec-quiz` back to `spec-quiz-write` on `stale`; a comment
+  that never landed SHALL be posted again by the exit hook. The poller and an
+  `issue_comment.edited` webhook SHALL ring a waiting gate with a `quiz_attestation`
+  doorbell that renders no prompt and never spawns, deduplicated per tick (an untick
+  and re-tick rings again; an unchanged tick does not).
+- The quiz banner (issue-557, decision-158): WHEN `code-quiz` posts its comment on a
+  delivering pull request THEN the-loop SHALL put a banner in that pull request's
+  description, between `<!-- the-loop:quiz-banner -->` and
+  `<!-- /the-loop:quiz-banner -->`: the instruction to take the code quiz, the ways to
+  open it, and a table of who has taken it. The rows SHALL be the author (whoever's
+  tick passed the gate, else the pull request's author), every person whose review is
+  requested or who has reviewed, and everyone else who replied, one row per person, at
+  most 20 of the last kind. The table SHALL be rebuilt from recorded state and the pull
+  request's reviewers on every trigger and written only when it differs. Exactly one
+  marker pair SHALL be replaced in place; with no marker the banner SHALL be inserted
+  after *The short version*, or at the top; a lone marker, more than one pair, or a
+  refused write SHALL leave the description alone and keep the table in one comment
+  the-loop created and edits by its stored id. A new quiz round SHALL empty the table.
+  No failure here SHALL change a gate's result.
+- Renamed names (issue-557): the graph file MAY declare `renamed`, old name to new, for
+  node ids and skip sets. State SHALL be translated when it is read — the current node,
+  the node history, the frozen selection and the skip records — so a work item parked
+  at `spec-explainer` continues at `spec-quiz-write`. A skip token and a completion
+  claim under an old name SHALL be read as the new one. A human quiz gate SHALL read
+  the pre-rename record (`evidence/spec-explainer.md`, `evidence/explainer.md`) when it
+  is the only one, and a tick on a quiz comment that carries the pre-rename sentence
+  SHALL still count. Finished work items' files SHALL NOT be rewritten.
 - WHEN a work item's frozen selection does not list a skippable node of the live graph
   THEN the runtime SHALL skip it as `not-offered` (issue-488): nobody chose it and nobody
   declined it, so an in-flight item never waits at a gate it was never offered.
@@ -1412,6 +1441,7 @@ flowchart TD
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
+| issue-557 | Quiz only (2026-11-30): the explainer page is gone and the quizzes stay. The `explainer` row is `quiz`, `spec-explainer` and `code-explainer` are `spec-quiz-write` and `code-quiz-write`, and the graph file's new `renamed` table translates the old names wherever state is read, so an item in flight keeps walking. The experiment rows and `explainerExperiments` are removed. Each quiz is its own page, committed under `quiz/` every time (`quiz-published`). A quiz with no questions routes around its gate on `micro`. The code quiz carries the spec questions as Part 1, and `code-quiz` puts a banner with a who-has-taken-it table in each delivering pull request's description, rebuilt from recorded state on every trigger | [spec](../specs/issue-557/), [decision-157](../decisions/decision-157.md), [decision-158](../decisions/decision-158.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/557) |
 | issue-553 | An opt-in context pair before the spec chain (2026-11-24): `context-gathering` (agent, phase `context-gathering`, produces `current-state.md`) and the human `context-approval` gate sit between `import-handoff` and `brainstorming`, both off unless ticked at `phase-selection`. `import-handoff` now leads to `context-gathering`. Every later prompt's process-state block names the file when it exists. The handoff gains the stage `context-settled`, which enters at `context-approval` with that row ticked; a carried `current-state.md` that fails its check selects `context-gathering` | [spec](../specs/issue-553/), [decision-156](../decisions/decision-156.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/553) A gate that a handoff enters now classifies its subject even though the authoring node was skipped: before, such a gate (also `brainstorm-approval` for a *brainstorm settled* handoff, since issue-517) could not be approved and the work item escalated. |
 | issue-551 | The Stop gate holds past an approved human gate, and a comment stopped grading the node (2026-11-20): the Stop hook asks `the-loop sessions stop-check` and the service decides from the graph, the open ask, the declared wait and the harness's background work; a human-owned node before the pointer counts as passed; an allowed stop is recorded as `session.turn_ended` with its reason, and a spent attempt cap as `gate-gave-up`. An inbound event reads an agent-owned node read-only unless a hook of its exit chain declared `reads_event`, so blocks and escalations come only from a claim. A claim's envelope carries `assignment` and `next` | [spec](../specs/issue-551/), [decision-155](../decisions/decision-155.md), [interactive-sessions](interactive-sessions.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/551) |
 | issue-543 | PR-scoped specs (2026-11-19): the inner loop starts at `pr-spec`, its first and only skippable node, and `pr-spec-current` gates three places — leaving `pr-spec`, leaving `reviewer-briefing`, leaving the outer `implementation`. `the-loop graph pr-spec` (and `POST /api/v1/graph/pr-spec`) checks a delivery PR's PR spec online and writes `pr-spec.json` beside its inner state; the hook re-derives applicability and recomputes the chain digest offline, so a forged record or a changed chain blocks. Events `graph.pr_spec_recorded` and `graph.pr_spec_refused` | [spec](../specs/issue-543/), [decision-153](../decisions/decision-153.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/543) |

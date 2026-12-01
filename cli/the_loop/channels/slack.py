@@ -694,19 +694,20 @@ _TOKEN_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,74}$")
 
 #: The checklist's rows that are NOT phases: the hook's ``SURFACE_TOKEN`` and
 #: ``CLAUDE_ARTIFACT_TOKEN`` (issue-471), ``CLAUDE_DOC_TOKEN`` (issue-536),
-#: ``EXPLAINER_TOKEN`` (issue-488), and the prefixes of its
+#: ``QUIZ_TOKEN`` with its pre-issue-557 name (issue-488), and the prefixes of its
 #: ``PR_SESSIONS_TOKENS`` / ``HARNESS_PREFIX`` / ``MODEL_PREFIX`` / ``EFFORT_PREFIX``
 #: rows. Pinned to the hook's by a test, like the marker.
 SURFACE_TOKEN = "outer-loop-on-pull-request"
 CLAUDE_ARTIFACT_TOKEN = "claude-artifact"
 CLAUDE_DOC_TOKEN = "claude-doc"
-EXPLAINER_TOKEN = "explainer"
+QUIZ_TOKEN = "quiz"
+LEGACY_QUIZ_TOKEN = "explainer"
 _NON_PHASE_PREFIXES = (
     "pr-sessions-",
     "harness-",
     "model-",
     "effort-",
-    f"{EXPLAINER_TOKEN}-",
+    f"{LEGACY_QUIZ_TOKEN}-",
 )
 
 
@@ -716,7 +717,8 @@ def _is_setting_token(token: str) -> bool:
         SURFACE_TOKEN,
         CLAUDE_ARTIFACT_TOKEN,
         CLAUDE_DOC_TOKEN,
-        EXPLAINER_TOKEN,
+        QUIZ_TOKEN,
+        LEGACY_QUIZ_TOKEN,
     ) or token.startswith(_NON_PHASE_PREFIXES)
 
 

@@ -53,6 +53,7 @@ from .workitem import (
     ENDED,
     POLL,
     PULL_REQUESTS,
+    QUIZ_TAKEN,
     WorkItemStore,
 )
 
@@ -196,6 +197,7 @@ def reset_work_item(
         ENDED,
         CHANNELS,
         PULL_REQUESTS,
+        QUIZ_TAKEN,
     ):
         try:
             if store.section(ref, section) is None:

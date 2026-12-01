@@ -93,6 +93,8 @@ class FakeGitHubClient(GitHubClient):
         default_factory=dict
     )  # (owner, repo, branch) -> open pulls
     next_pull_number: int = 12
+    # issue-557: comments the quiz banner created, by REST id
+    banner_comments: Dict[str, Dict[str, str]] = field(default_factory=dict)
 
     # writes and the log
     posted: List[Tuple[str, str, int, str, str]] = field(default_factory=list)
@@ -315,6 +317,65 @@ class FakeGitHubClient(GitHubClient):
         if key in self.missing or key not in self.pulls:
             raise not_found()
         return dict(self.pulls[key])
+
+    # -- the quiz banner (issue-557) -------------------------------------------
+    # A pull request is `pulls[(owner, repo, n)]`, the same table `get_pull`
+    # reads: `user`, `body`, `state`, `requested_reviewers`. Reviews come from
+    # `reviews`; comments made here live in `banner_comments`, by REST id.
+
+    def pull_people(self, owner, repo, number, host="") -> Dict[str, Any]:
+        self._enter("pull_people", owner=owner, repo=repo, number=number, host=host)
+        key = (owner, repo, int(number))
+        if key in self.missing or key not in self.pulls:
+            raise not_found()
+        pull = self.pulls[key]
+        return {
+            "author": str((pull.get("user") or {}).get("login") or ""),
+            "body": str(pull.get("body") or ""),
+            "state": str(pull.get("state") or "open"),
+            "requested": [
+                str(row.get("login") or "")
+                for row in pull.get("requested_reviewers") or []
+            ],
+            "reviewed": list(
+                dict.fromkeys(c.author for c in self.reviews.get(key, []) if c.author)
+            ),
+        }
+
+    def update_pull_body(self, owner, repo, number, body, host="") -> None:
+        self._enter(
+            "update_pull_body", owner=owner, repo=repo, number=number, host=host
+        )
+        key = (owner, repo, int(number))
+        if key in self.missing or key not in self.pulls:
+            raise not_found()
+        self.pulls[key]["body"] = str(body)
+
+    def create_comment(self, owner, repo, number, body, host="") -> Dict[str, str]:
+        self._enter("create_comment", owner=owner, repo=repo, number=number, host=host)
+        comment_id = str(9000 + len(self.banner_comments) + 1)
+        self.banner_comments[comment_id] = {
+            "author": self.viewer,
+            "body": str(body),
+            "number": str(number),
+        }
+        return {
+            "id": comment_id,
+            "url": f"https://github.com/{owner}/{repo}/pull/{number}#issuecomment-{comment_id}",
+        }
+
+    def get_comment(self, owner, repo, comment_id, host="") -> Dict[str, str]:
+        self._enter("get_comment", owner=owner, repo=repo, id=comment_id, host=host)
+        found = self.banner_comments.get(str(comment_id))
+        if found is None:
+            raise not_found(f"comment {comment_id} not found")
+        return dict(found)
+
+    def edit_comment(self, owner, repo, comment_id, body, host="") -> None:
+        self._enter("edit_comment", owner=owner, repo=repo, id=comment_id, host=host)
+        if str(comment_id) not in self.banner_comments:
+            raise not_found(f"comment {comment_id} not found")
+        self.banner_comments[str(comment_id)]["body"] = str(body)
 
     def commit_checks(self, owner, repo, sha, host=""):
         self._enter("commit_checks", owner=owner, repo=repo, sha=sha, host=host)

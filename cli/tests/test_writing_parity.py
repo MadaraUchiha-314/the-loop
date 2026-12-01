@@ -263,7 +263,7 @@ DESIGN_SECTIONS = [
 ]
 
 REVIEWING = SKILLS / "the-loop" / "reference" / "reviewing.md"
-EXPLAINER_REFERENCE = SKILLS / "the-loop" / "reference" / "explainer.md"
+QUIZ_REFERENCE = SKILLS / "the-loop" / "reference" / "quiz.md"
 WORKFLOW = SKILLS / "the-loop" / "reference" / "workflow.md"
 
 
@@ -341,9 +341,30 @@ def test_p9_the_review_reference_carries_the_standing_checks() -> None:
 
 
 def test_p10_archify_is_recommended_and_never_installed() -> None:
-    """Requirement: docs/specs/issue-544/requirements.md R7; abuse case 4."""
-    text = EXPLAINER_REFERENCE.read_text(encoding="utf-8")
+    """Requirement: docs/specs/issue-544/requirements.md R7; abuse case 4.
+
+    issue-557 removed the explainer reference this guidance lived in; it now sits
+    with the rich views in the workflow reference.
+    """
+    text = WORKFLOW.read_text(encoding="utf-8")
     assert "archify" in text
     section = text[text.index("archify") - 400 : text.index("archify") + 800]
     assert "mermaid" in section
     assert not re.search(r"\binstall", section, re.IGNORECASE)
+
+
+def test_the_quiz_reference_replaces_the_explainer_reference() -> None:
+    """Requirement: docs/specs/issue-557/requirements.md R2.8."""
+    assert not (QUIZ_REFERENCE.parent / "explainer.md").exists()
+    text = QUIZ_REFERENCE.read_text(encoding="utf-8")
+    headings = _h2(text)
+    for topic in ("depth ladder", "quiz rules", "two parts", "Publishing"):
+        assert any(topic in heading for heading in headings), topic
+    for depth in ("`micro`", "`standard`", "`deep`"):
+        assert depth in text, depth
+    assert "evidence/spec-quiz.md" in text and "evidence/code-quiz.md" in text
+    # nothing about explainer sections, experiments or tabs as current behaviour
+    for gone in ("explainer-slides", "explainer-flashcards", "explainer.html"):
+        assert gone not in text, gone
+    for heading in headings:
+        assert "xplainer" not in heading, heading

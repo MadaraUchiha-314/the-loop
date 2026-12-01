@@ -22,8 +22,21 @@ has a single pull request: its `pr-spec.json` records `required: false`.)
 
 What this PR does and why, in a few plain sentences.
 
-**Start here:** the explainer of this change — `<Location from evidence/explainer.md>`.
-(Drop this line when the work item declared the `explainer` row away.)
+<!-- the-loop:quiz-banner -->
+> 🎓 The code quiz for this change is announced here, with who has taken it. the-loop
+> writes this block when the `code-quiz` gate posts the quiz: leave both markers in place.
+<!-- /the-loop:quiz-banner -->
+
+<!-- The block above is the-loop's (issue-557). Keep its two marker lines exactly where
+     they are, after the short version and before the guided tour, and write nothing
+     between them: the-loop replaces what is there with the quiz's links and the table of
+     who has taken it. Drop the whole block, markers included, when the work item
+     declared the `quiz` row away or the code quiz is `micro` (no questions).
+
+     If the-loop could not edit this description, it keeps the table in one comment of
+     its own. Then open the reviewer briefing with: "🎓 Take the code quiz before you
+     review — see the-loop's quiz comment on this pull request for the links and who has
+     taken it." -->
 
 ## Review effort
 

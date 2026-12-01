@@ -44,6 +44,14 @@ OPERATIONS: FrozenSet[str] = frozenset(
         "get-thread",
         # issue-488: who ticked a quiz box. Takes a comment node id, not a ref.
         "comment-edits",
+        # issue-557: the quiz banner. Who a pull request involves and what its
+        # description says; writing that description; and a comment the-loop
+        # creates, reads back and later edits by the id it was given.
+        "pull-people",
+        "set-pull-body",
+        "create-comment",
+        "get-comment",
+        "edit-comment",
     }
 )
 
@@ -109,7 +117,11 @@ class GitHubProvider:
         try:
             return fn()
         except GitHubApiError as exc:
-            raise IntegrationError(f"github: {exc}") from None
+            error = IntegrationError(f"github: {exc}")
+            # The HTTP status travels with the error, so a caller can tell
+            # "that does not exist" (404) from "GitHub could not answer".
+            error.status = getattr(exc, "status", None)  # type: ignore[attr-defined]
+            raise error from None
 
     def call(self, op: str, **params: Any) -> Dict[str, Any]:
         if op not in self.operations:
@@ -171,6 +183,32 @@ class GitHubProvider:
                     lambda: gh.labels_of(owner, repo, number, host=host)
                 )
             }
+        if op == "pull-people":
+            return self._run(lambda: gh.pull_people(owner, repo, number, host=host))
+        if op == "set-pull-body":
+            self._run(
+                lambda: gh.update_pull_body(
+                    owner, repo, number, str(params["body"]), host=host
+                )
+            )
+            return {"result": "ok"}
+        if op == "create-comment":
+            return self._run(
+                lambda: gh.create_comment(
+                    owner, repo, number, str(params["body"]), host=host
+                )
+            )
+        if op == "get-comment":
+            return self._run(
+                lambda: gh.get_comment(owner, repo, params["id"], host=host)
+            )
+        if op == "edit-comment":
+            self._run(
+                lambda: gh.edit_comment(
+                    owner, repo, params["id"], str(params["body"]), host=host
+                )
+            )
+            return {"result": "ok"}
         if op == "get-thread":
             data = self._run(lambda: gh.get_issue(owner, repo, number, host=host))
             kind = "pull-request" if "pull_request" in data else "issue"

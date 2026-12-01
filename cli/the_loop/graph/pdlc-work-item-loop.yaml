@@ -103,15 +103,24 @@ skipSets:
     - evidence
     - capability-docs
     - reviewer-briefing
-  # The explainer and the two quizzes (issue-488). Not phase rows on the
-  # checklist: ONE ticked-by-default `explainer` setting row declares all four
+  # The two quizzes (issue-488, quiz-only since issue-557). Not phase rows on
+  # the checklist: ONE ticked-by-default `quiz` setting row declares all four
   # away at `phase-selection`, under this token, and `the-loop graph skip <id>
-  # --node explainer` does the same from a shell.
-  explainer:
-    - spec-explainer
+  # --node quiz` does the same from a shell.
+  quiz:
+    - spec-quiz-write
     - spec-quiz
-    - code-explainer
+    - code-quiz-write
     - code-quiz
+
+# Names this graph used before issue-557, each mapped to what replaced it. A
+# work item frozen or parked under an old name is read as if it had used the
+# new one (`Graph.current_name`), so a rename never strands an item in flight.
+# The right-hand side is a node id or a skip-set name.
+renamed:
+  spec-explainer: spec-quiz-write
+  code-explainer: code-quiz-write
+  explainer: quiz
 
 nodes:
   # The work item's own first phase (issue-177, owner's call on PR #178): before
@@ -390,48 +399,55 @@ nodes:
       - {hook: record-feedback, with: {into: testing-plan.md}}
       - {hook: lock-artifacts, with: {artifacts: [design.md, testing-plan.md]}}
 
-  # The spec explainer and the spec quiz (issue-488) — two nodes because a
+  # The spec quiz (issue-488, quiz-only since issue-557) — two nodes because a
   # session never works at a HUMAN node (`render_assignment` tells it not to
-  # start the work a gate guards). The agent writes a spec-level explainer and
-  # quiz and leaves a record naming where it was published; the human node then
+  # start the work a gate guards). The agent writes a spec-level quiz and
+  # leaves a record naming where it was published; the human node then
   # posts the-loop's checkbox comment and waits for an AUTHORIZED user to tick
   # it — attributed through GitHub's edit history, never the comment's author.
   # No `phase:` on either: the label keeps reading `test-planning`, as
   # `critic-review` keeps `needs-review`, rather than a new label every
   # consuming repository would have to create.
-  - id: spec-explainer
+  - id: spec-quiz-write
     actor: agent
-    skippable: true         # the `explainer` row (issue-488)
-    command: explain
-    stage: explainer
+    skippable: true         # the `quiz` row (issue-557)
+    command: quiz
+    stage: quiz
     entry: [deliver-assignment]
     exit:
-      - {hook: validate-artifacts, with: {validates: evidence/spec-explainer.md, sections: ["Spec explainer"]}}
-      # R5.6: a spec changed after the page was published means a new page.
-      - hook: explainer-postdates-spec
+      - {hook: validate-artifacts, with: {validates: evidence/spec-quiz.md, sections: ["Spec quiz"]}}
+      # R5.7: a quiz with questions is committed to the branch, and the record says where.
+      - {hook: quiz-published, with: {record: evidence/spec-quiz.md, page: quiz/spec-quiz.html}}
+      # R5.9: a spec changed after the quiz was published means a new quiz.
+      - hook: quiz-postdates-spec
         with:
-          record: evidence/spec-explainer.md
+          record: evidence/spec-quiz.md
           spec: ["requirements.md|bugfix.md", design.md, testing-plan.md]
+      # R3.3: a quiz with no questions (`micro`) routes around its gate. Last,
+      # so every check above has passed before the outcome is declared.
+      - {hook: quiz-micro-bypass, with: {record: evidence/spec-quiz.md}}
 
   - id: spec-quiz
     actor: human
     session: inherit
-    skippable: true         # the `explainer` row (issue-488)
+    skippable: true         # the `quiz` row (issue-557)
     entry:
       - hook: post-quiz-attestation
         with:
           node: spec-quiz
-          record: evidence/spec-explainer.md
+          # The pre-issue-557 name second: a gate entered before the rename
+          # reads the record its work item wrote.
+          record: "evidence/spec-quiz.md|evidence/spec-explainer.md"
           on: ticket
           digest: ["requirements.md|bugfix.md", design.md, testing-plan.md]
-      - {hook: notify, with: {event: decision-pending, artifact: evidence/spec-explainer.md}}
+      - {hook: notify, with: {event: decision-pending, artifact: evidence/spec-quiz.md}}
     # `stale` (the spec changed since the quiz was posted) routes back to
-    # `spec-explainer`, so the page the author attests to is the spec as it is.
+    # `spec-quiz-write`, so the quiz the author attests to is the spec as it is.
     exit:
       - hook: quiz-attested
         with:
           digest: ["requirements.md|bugfix.md", design.md, testing-plan.md]
-          record: evidence/spec-explainer.md   # re-posts a comment that never landed
+          record: "evidence/spec-quiz.md|evidence/spec-explainer.md"   # re-posts a comment that never landed
 
   # No approval node follows this one, on purpose — and therefore no lock
   # (issue-281): `tasks.md` is derived mechanically from the two artifacts the
@@ -560,18 +576,26 @@ nodes:
     exit:
       - {hook: validate-artifacts, with: {validates: evidence/security-review.md, sections: ["Security review (gate)"]}}
 
-  # The explainer of the CHANGE (issue-488): the reviewer's starting point,
-  # written once the review chain has settled the diff, with the code quiz the
-  # author takes at `code-quiz` below. Named `code-explainer` rather than
-  # `explainer` because a skip-set token wins over a node id of the same name.
-  - id: code-explainer
+  # The code quiz is written here (issue-488, quiz-only since issue-557), once
+  # the review chain has settled the diff: Part 1 carries the spec quiz's
+  # questions, Part 2 asks about the change. The author takes it at `code-quiz`
+  # below, and every reviewer is asked to.
+  - id: code-quiz-write
     actor: agent
-    skippable: true         # the `explainer` row (issue-488)
-    command: explain
-    stage: explainer
+    skippable: true         # the `quiz` row (issue-557)
+    command: quiz
+    stage: quiz
     entry: [deliver-assignment]
     exit:
-      - {hook: validate-artifacts, with: {validates: evidence/explainer.md, sections: ["Explainer"]}}
+      - {hook: validate-artifacts, with: {validates: evidence/code-quiz.md, sections: ["Code quiz"]}}
+      - {hook: quiz-published, with: {record: evidence/code-quiz.md, page: quiz/code-quiz.html}}
+      # R4.2: Part 1 may be the spec quiz's questions only while the spec they
+      # were written from has not changed.
+      - hook: quiz-postdates-spec
+        with:
+          carried: evidence/code-quiz.md
+          record: "evidence/spec-quiz.md|evidence/spec-explainer.md"
+          spec: ["requirements.md|bugfix.md", design.md, testing-plan.md]
 
   - id: evidence
     actor: agent
@@ -604,6 +628,9 @@ nodes:
     entry: [deliver-assignment]
     exit:
       - {hook: validate-artifacts, with: {validates: evidence/pull-requests.md, sections: ["Pull requests"]}}
+      # R3.3: a code quiz with no questions routes around `code-quiz`, the gate
+      # that follows this node. No record (the quiz was declared skipped) is a no-op.
+      - {hook: quiz-micro-bypass, with: {record: evidence/code-quiz.md}}
 
   # The author attests to the code quiz before review is requested (issue-488):
   # the checkbox comment goes on every delivering pull request (the ticket when
@@ -612,12 +639,12 @@ nodes:
   - id: code-quiz
     actor: human
     session: inherit
-    skippable: true         # the `explainer` row (issue-488)
+    skippable: true         # the `quiz` row (issue-557)
     entry:
-      - {hook: post-quiz-attestation, with: {node: code-quiz, record: evidence/explainer.md, on: pull-requests}}
-      - {hook: notify, with: {event: decision-pending, artifact: evidence/explainer.md}}
+      - {hook: post-quiz-attestation, with: {node: code-quiz, record: "evidence/code-quiz.md|evidence/explainer.md", on: pull-requests}}
+      - {hook: notify, with: {event: decision-pending, artifact: evidence/code-quiz.md}}
     exit:
-      - {hook: quiz-attested, with: {record: evidence/explainer.md}}
+      - {hook: quiz-attested, with: {record: "evidence/code-quiz.md|evidence/explainer.md"}}
 
   - id: human-approval
     actor: human
@@ -707,16 +734,16 @@ edges:
   # that did not select it, which is the default.
   - {from: design-critic-review, to: test-planning, on: skipped}
   - {from: test-planning, to: design-approval, on: skipped}
-  - {from: design-approval, to: spec-explainer, on: skipped}
-  - {from: spec-explainer, to: spec-quiz, on: skipped}
+  - {from: design-approval, to: spec-quiz-write, on: skipped}
+  - {from: spec-quiz-write, to: spec-quiz, on: skipped}
   - {from: spec-quiz, to: tasks-breakdown, on: skipped}
   - {from: tasks-breakdown, to: implementation, on: skipped}
   - {from: implementation, to: verification, on: skipped}
   - {from: verification, to: self-review, on: skipped}
   - {from: self-review, to: critic-review, on: skipped}
   - {from: critic-review, to: security-review, on: skipped}
-  - {from: security-review, to: code-explainer, on: skipped}
-  - {from: code-explainer, to: evidence, on: skipped}
+  - {from: security-review, to: code-quiz-write, on: skipped}
+  - {from: code-quiz-write, to: evidence, on: skipped}
   - {from: evidence, to: capability-docs, on: skipped}
   - {from: capability-docs, to: reviewer-briefing, on: skipped}
   - {from: reviewer-briefing, to: code-quiz, on: skipped}
@@ -728,11 +755,14 @@ edges:
   - {from: design, to: design-critic-review, on: pass}
   - {from: design-critic-review, to: test-planning, on: pass}
   - {from: test-planning, to: design-approval, on: pass}
-  - {from: design-approval, to: spec-explainer, on: approved}
-  - {from: design-approval, to: spec-explainer, on: approved-with-comments}
-  - {from: spec-explainer, to: spec-quiz, on: pass}
+  - {from: design-approval, to: spec-quiz-write, on: approved}
+  - {from: design-approval, to: spec-quiz-write, on: approved-with-comments}
+  - {from: spec-quiz-write, to: spec-quiz, on: pass}
   - {from: spec-quiz, to: tasks-breakdown, on: pass}
-  - {from: spec-quiz, to: spec-explainer, on: stale}
+  - {from: spec-quiz, to: spec-quiz-write, on: stale}
+  # A quiz with no questions has no gate to wait at (issue-557, R3.3).
+  - {from: spec-quiz-write, to: tasks-breakdown, on: micro}
+  - {from: reviewer-briefing, to: human-approval, on: micro}
   # Back to `design`, not to `test-planning`: the plan is derived from the design,
   # so a change to the design re-derives the plan on the way back through.
   - {from: design-approval, to: design, on: changes-requested}
@@ -741,8 +771,8 @@ edges:
   - {from: verification, to: self-review, on: pass}
   - {from: self-review, to: critic-review, on: pass}
   - {from: critic-review, to: security-review, on: pass}
-  - {from: security-review, to: code-explainer, on: pass}
-  - {from: code-explainer, to: evidence, on: pass}
+  - {from: security-review, to: code-quiz-write, on: pass}
+  - {from: code-quiz-write, to: evidence, on: pass}
   - {from: evidence, to: capability-docs, on: pass}
   - {from: capability-docs, to: reviewer-briefing, on: pass}
   - {from: reviewer-briefing, to: code-quiz, on: pass}

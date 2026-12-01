@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- An e2e fixture: the committed quiz page the `quiz-published` hook looks for
+     (issue-557). Only its presence is asserted; the real page is built from
+     skills/the-loop/templates/quiz.html. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>e2e spec quiz</title>
+</head>
+<body>
+<main><h1>e2e spec quiz</h1></main>
+<script type="application/json" id="quiz">
+{"kind": "spec", "questions": [{"q": "What does the fixture feature do?", "options": ["It greets", "It parses", "It sleeps"], "answer": 0, "why": "The spec asks for a greeting; parsing is what the flag handling does on the way."}]}
+</script>
+</body>
+</html>
