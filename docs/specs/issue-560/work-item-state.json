@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-560",
-  "currentNode": "requirements-definition",
+  "currentNode": "design",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -37,8 +37,24 @@
     },
     "requirements-definition": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-04T13:30:05+00:00",
+      "exitedAt": "2026-12-04T13:34:22+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "requirements-approval": {
+      "attempts": 0,
+      "outcome": "skipped",
+      "enteredAt": "2026-12-04T13:34:22+00:00",
+      "exitedAt": "2026-12-04T13:34:22+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "design": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-04T13:34:22+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -274,7 +290,12 @@
   },
   "forced": [],
   "parked": null,
-  "completions": {},
+  "completions": {
+    "requirements-definition": {
+      "at": "2026-12-04T13:34:22+00:00",
+      "by": "cli"
+    }
+  },
   "skips": {
     "brainstorming": {
       "via": "selection",
@@ -341,8 +362,19 @@
   "effort": "medium",
   "claudeArtifact": false,
   "repos": [],
-  "pullRequests": [],
+  "pullRequests": [
+    {
+      "ref": "github:MadaraUchiha-314/the-loop#561",
+      "repository": "MadaraUchiha-314/the-loop",
+      "number": 561,
+      "url": "https://github.com/MadaraUchiha-314/the-loop/issues/561",
+      "stateDir": "pr-loops/MadaraUchiha-314__the-loop/pr-561",
+      "state": "open",
+      "linkedAt": "2026-12-04T13:32:34+00:00",
+      "linkedBy": "session"
+    }
+  ],
   "loop": "pdlc-work-item-loop",
-  "phase": "requirements-definition",
+  "phase": "design",
   "claudeDoc": true
 }
