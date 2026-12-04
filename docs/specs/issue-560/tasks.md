@@ -24,7 +24,7 @@ the spawn seam and the router giving the same answer.
 
 ## Task list
 
-- [ ] 1. Record the bug as a failing integration test
+- [x] 1. Record the bug as a failing integration test
   - New file `cli/tests/test_collaborator_scope_integration.py`. Work item in repository
     A with a live session; pull request in repository B with an `issue-<n>` head branch
     and no closing reference, linked with the explicit link; a collaborator granted on
