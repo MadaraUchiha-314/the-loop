@@ -491,8 +491,11 @@ the-loop add-collaborator @dana
 the-loop add-collaborator @dana @ann — they know the retry path
 ```
 
-From then on that login's comments on this work item — and on the pull requests whose
-events already route to its session — are delivered to the session as **agent input**.
+From then on that login's comments on this work item — and on the pull requests it
+delivers, in any repository — are delivered to the session as **agent input**. A pull
+request counts when the-loop linked it (`the-loop pr create --work-item`,
+`the-loop sessions link-pr`). One that only names the work item in its branch or body
+does not carry the grant (issue-560).
 
 That is the whole grant. A work-item collaborator cannot issue a control command (these
 two included, so a grant is never transitive), cannot spawn or arm a session, and cannot

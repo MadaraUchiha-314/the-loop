@@ -380,9 +380,32 @@ that item — the self-hosted equivalent of claude.ai/code PR watching.
     that. The command path's **named-and-allowlisted-actor** re-check is what enforces
     the first of those, and it is asserted directly rather than inherited.
   - A grant is scoped to **one work item**: it covers that item and the pull requests
-    whose events already route to its session, and reaches no other work item — because
-    membership is asked only about the refs the event itself named. The same person on
-    another work item needs another grant.
+    that work item **delivers**, in any repository, and reaches no other work item
+    (issue-560, [decision-159](../decisions/decision-159.md)). The same person on
+    another work item needs another grant. One check answers this for the router, the
+    poller and the spawn seam:
+    - WHEN the event is not on a pull request THEN membership SHALL be asked about the
+      refs the event itself named, as before.
+    - WHEN the event is on a pull request THEN membership SHALL be asked about the pull
+      request's own roster and the roster of the work item **proven** to deliver it,
+      and about no other ref. The session registry names the candidate work item; the
+      proof is a `pullRequests` row with `linkedBy: session` in that work item's
+      checked-in `work-item-state.json` — the row `the-loop sessions link-pr` and
+      `the-loop pr create --work-item` write.
+    - WHEN a pull request only *names* a work item — by its branch, its body or a
+      closing reference — THEN a grant on that work item SHALL NOT reach it. Those are
+      things anyone who can open a pull request can author, and a routed CI event
+      records a session binding from them, so a session binding alone proves nothing.
+      An authorized person extends the grant to a hand-opened pull request with
+      `the-loop sessions link-pr`.
+    - WHEN the proof cannot be made — no login, no live work item, an unreadable
+      registry or state, a foreign checkout, a disabled graph — THEN the answer SHALL
+      be "not a collaborator".
+  - WHEN the poller refuses a comment for its author THEN it SHALL emit one
+    `poll.comment_dropped` (`work_item`, `comment_id`, `actor`, `reason`, `provider`),
+    never the comment's body, and none for the-loop's own comments (issue-560). Until
+    then such a comment was marked seen with no trace, so "not seen yet" and "seen and
+    refused" looked the same.
   - Logins are matched case-insensitively and stored without the `@`, the way GitHub
     treats them. (`authorizedUsers` still matches exactly; this changes nothing there.)
   - **A roster entry may carry a Slack member id** beside, or instead of, the login
@@ -1234,6 +1257,7 @@ provider, the webhook doorbell, the allow-list by provider)
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
+| issue-560 | A collaborator grant reaches every pull request its work item delivers, and only those (2026-12-04): a comment by a collaborator on a pull request in **another repository** was dropped, because each call site asked the roster only about the refs the pull request's own metadata named. One grant-scope check now serves the router, the poller and the spawn seam: for a pull request it asks the pull request's own roster and that of the work item whose checked-in state lists it with `linkedBy: session`. A pull request that only names a work item by branch or body no longer carries the grant. The poller emits `poll.comment_dropped` for each comment it refuses for its author. | [spec](../specs/issue-560/bugfix.md) · [design](../specs/issue-560/design.md) · [decision-159](../decisions/decision-159.md) |
 | issue-557 | The first **open** keyword, `the-loop quiz-taken` (2026-11-30): a reviewer replies it on a pull request to say they took the work item's code quiz, and it is accepted from any account that can comment. Both ingresses recognise it after the self-authored check and **before** the authorization check — the router for a new conversation comment, the poller before it drops an unauthorized comment — and hand the dispatcher a `quiz_taken` signal that carries the thread, the comment's id and the author's login, and no body. The dispatcher confirms a webhook's author against GitHub, records the login in the work item's portable `quizTaken` section, acknowledges the comment and rebuilds that pull request's quiz banner. It calls no graph and reaches no session. The keyword is not one of `COMMANDS`, so it cannot reach the authorized executor, the Slack command surface or a command binding; a comment that also opens a line with another keyword is not an open command. A review requested, withdrawn, submitted or dismissed rings the same banner refresh on the webhook, and the poller compares each pull request's reviewers cycle to cycle. Configurable at `routing.control.keywords.quiz-taken`; an empty string disables it | [spec](../specs/issue-557/), [decision-158](../decisions/decision-158.md), [process-graph](process-graph.md), [routing](../config/cli/routing-options.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/557) |
 | issue-524 | A reviewer is never told to heal a check (2026-10-27): the CI gate used to attach the "make the smallest fix … then push" section to whichever session a CI event matched, a `the-loop review` session included — one told by its own prompt to change no code — and each red check spent an attempt nobody would use. The gate now leaves every session walking the review loop out of a CI event (`dispatch.dropped` reason `ci-review-loop`) and judges the event against the authoring sessions alone; with none left, the event is settled and the budget untouched. A `pause` or `resume` control record now keeps the command that armed the item (`armedBy`) and its loop, so a paused or resumed reviewer is still known as one (critic round 1). | [issue-524](https://github.com/MadaraUchiha-314/the-loop/issues/524) |
 | issue-498 | A control keyword counts only where a comment opens with it (2026-10-23): `parse_command` anchors each keyword to the start of the body, and a further one to the start of a line, so a keyword mentioned in prose, backticks, a quote or a code block is conversation. A comment opening lines with two different commands executes neither, emits `control.ambiguous` and is routed as conversation; the settled outcome `control-ambiguous` is retired | [spec](../specs/issue-498/), [learning-018](../learnings/learning-018.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/498) |

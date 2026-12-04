@@ -17,8 +17,15 @@ agent waiting on a question never hears the reply
 ([issue-307](https://github.com/MadaraUchiha-314/the-loop/issues/307)).
 
 This grants that person **work-item collaborator** status on one work item. From then on
-their comments on it — and on the pull requests whose events already route to its
-session — are delivered to that session as agent input.
+their comments on it — and on the pull requests that work item delivers, in any
+repository — are delivered to its session as agent input.
+
+A pull request counts as delivered by the work item when the-loop linked it: one opened
+with `the-loop pr create --work-item`, or recorded with
+[`the-loop sessions link-pr`](sessions#link-pr). A pull request that only names the work
+item in its branch or body does not count
+([issue-560](https://github.com/MadaraUchiha-314/the-loop/issues/560)). Link it to extend
+the grant to it.
 
 **That is the entire grant.** A work-item collaborator cannot:
 

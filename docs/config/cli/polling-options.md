@@ -83,6 +83,14 @@ purpose** — the work item is not started, its session is paused — or a comme
 answer, and nothing is replayed when the item is started or resumed (issue-270). The
 session reads the thread itself; the spawn prompt tells it to.
 
+**A comment refused for its author leaves an event** (issue-560). A comment by someone
+who is neither an authorized user nor a collaborator whose grant covers the item is marked
+seen and never forwarded. The poller emits one `poll.comment_dropped` for it, with the
+work item, the comment id, the author, the reason and the provider, and never the
+comment's text. `the-loop events --type poll.comment_dropped` therefore answers "was this
+comment seen and refused, or not seen yet?". A later grant does not bring a refused
+comment back: ask the person to post it again.
+
 **An abandoned comment is reported on the work item** (issue-240). Giving up used to be
 visible only here, in the event log, and as a 😕 reaction — so somebody who told an agent
 to do something had no way to learn it was never told. The poller now posts one comment

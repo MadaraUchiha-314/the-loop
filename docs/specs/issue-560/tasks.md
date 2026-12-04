@@ -33,7 +33,7 @@ the spawn seam and the router giving the same answer.
   - _Depends on:_ none
   - _Requirements:_ 1.1, 1.5
   - _Test:_ T2 — `Scenario: a collaborator's comment on a cross-repository pull request is forwarded` (red)
-- [ ] 2. Build the grant-scope check
+- [x] 2. Build the grant-scope check
   - In `cli/the_loop/collaborators.py`: one check that takes the actor, the event's refs
     and, when the event is on a pull request, that pull request's ref. For an issue
     event it answers as the roster store does today. For a pull request it asks the
@@ -43,32 +43,32 @@ the spawn seam and the router giving the same answer.
   - _Depends on:_ 1
   - _Requirements:_ 1.1, 2.1, 2.2, 2.3, 2.4, 3.4
   - _Test:_ T1, T10 — the truth-table cases in `cli/tests/test_collaborators.py`, including the negative cases for S1, S2 and S5 (red→green)
-- [ ] 3. Read the delivering pull requests from the work-item state
+- [x] 3. Read the delivering pull requests from the work-item state
   - A read-only query on the graph link: does this work item's checked-in state list
     this pull request with `linkedBy: session`, and not as the work item itself? It
     applies the same checkout-ownership guard as the writers and takes no lock.
   - _Depends on:_ 2
   - _Requirements:_ 2.2, 2.4
   - _Test:_ T1, T10 — `linkedBy: event`, self row, missing file, foreign checkout and disabled graph each answer "no" (red→green)
-- [ ] 4. Wire the check into the poller
+- [x] 4. Wire the check into the poller
   - The per-comment decision passes the item's ref when the item is a pull request.
   - _Depends on:_ 2, 3
   - _Requirements:_ 1.1, 1.2, 1.4, 2.1
   - _Test:_ T2 — task 1's scenario goes green; the review, inline-review, revoked and claim-only scenarios (red→green)
-- [ ] 5. Wire the check into the webhook router and the dispatcher's spawn seam
+- [x] 5. Wire the check into the webhook router and the dispatcher's spawn seam
   - Both receive the same check object the poller uses, built once where the dispatcher
     is built.
   - _Depends on:_ 2, 3
   - _Requirements:_ 1.3, 3.1, 3.2, 3.3
   - _Test:_ T2, T8 — the webhook scenario; S3 (`collaborator-no-spawn` on a bound pull request with no session); S4 (a collaborator's `the-loop start` is rejected and not forwarded) (red→green)
-- [ ] 6. Emit `poll.comment_dropped` for a comment refused for its author
+- [x] 6. Emit `poll.comment_dropped` for a comment refused for its author
   - Register the type in the event catalogue and its description in
     `cli/the_loop/strings/en.json`. Emit it in the poller's refusal branch for GitHub and
     for other providers, and not for the-loop's own comments.
   - _Depends on:_ 4
   - _Requirements:_ 4.1, 4.2, 4.3, 4.4
   - _Test:_ T1, T8 — the catalogue case; `Scenario: a refused comment leaves exactly one event` with S6 and S7 (red→green)
-- [ ] 7. Update the docs and record the decision
+- [x] 7. Update the docs and record the decision
   - `docs/capabilities/webhook-triggers.md`: the grant's scope and the new event, with
     a history row. `docs/config/cli/polling-options.md`: the event. A decision record
     under `docs/decisions/` for "a claim is not a binding". The skill reference where it
