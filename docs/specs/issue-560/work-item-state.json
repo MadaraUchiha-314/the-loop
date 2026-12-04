@@ -56,7 +56,7 @@
       "outcome": "",
       "enteredAt": "2026-12-04T13:34:22+00:00",
       "exitedAt": "",
-      "lastBlock": "",
+      "lastBlock": "`enforces-boundaries-from` did not pass:\n- boundary named upstream is unanswered here: trust boundary",
       "forced": false
     }
   },
@@ -293,6 +293,10 @@
   "completions": {
     "requirements-definition": {
       "at": "2026-12-04T13:34:22+00:00",
+      "by": "cli"
+    },
+    "design": {
+      "at": "2026-12-04T13:37:41+00:00",
       "by": "cli"
     }
   },

@@ -194,8 +194,9 @@ N/A. The change has no user-facing surface beyond an event-log line.
 
 ## Security design
 
-The boundary is the step from a comment to a session's input. Each mechanism below is a
-check in code, with the test that proves it.
+The trust boundary named in `bugfix.md` is the step from a comment to a session's input.
+The binding records are part of it, because they now decide whose roster is asked. Each
+mechanism below is a check in code, with the test that proves it.
 
 - **AuthN/AuthZ.** Identity is the login the provider reports on the comment or event,
   as today. Authorization is asked in one place, in a fixed order: the allow-list, the
