@@ -64,7 +64,17 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple, Union
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterable,
+    List,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+)
 
 from .sessions import WorkItemRef
 from .state import LegacyLayout
@@ -75,6 +85,7 @@ logger = logging.getLogger("the-loop.collaborators")
 __all__ = [
     "CollaboratorRecord",
     "CollaboratorStore",
+    "GrantScope",
     "LOGIN_RE",
     "SLACK_TOKEN_PREFIX",
     "Subjects",
@@ -483,10 +494,9 @@ class CollaboratorStore:
     ) -> bool:
         """Whether ``actor`` is granted on **any** of ``work_items``.
 
-        The caller passes the refs the event itself named, and nothing else — which is
-        what confines a grant to the work item and the pull requests already routed to its
-        session (R3.7), and what stops it reaching any other work item (abuse case A4).
         This method does not widen the set it is given; it only answers about it.
+        Which refs a grant may be asked about is :class:`GrantScope`'s decision:
+        the ingress paths ask that, never this method directly.
         """
         canonical = normalize_login(actor)
         if not canonical:
@@ -511,3 +521,139 @@ class CollaboratorStore:
             {"users": [record.to_dict() for record in records]} if records else None
         )
         self.store.write_section(item, COLLABORATORS, payload)
+
+
+class GrantScope:
+    """Which rosters a grant is asked about — one answer for every ingress.
+
+    A grant covers its work item and the pull requests that work item **delivers**.
+    Until this class existed each call site handed :meth:`CollaboratorStore.permits`
+    the refs the event's own metadata named. That was wrong twice over. A pull request
+    in another repository never names its work item — the ``issue-<n>`` branch
+    convention resolves in the pull request's own repository — so a grant did not
+    reach it. And a pull request anyone opened with the right branch name *did* name
+    the work item, so a grant reached a pull request nobody on the work item had
+    linked.
+
+    So for a pull request the event's other refs are not asked at all. Two rosters
+    are: the pull request's own (it may be a work item in its own right — a review),
+    and that of the work item proven to deliver it. The proof takes two records:
+
+    * the session registry names the candidate — the live work item whose session
+      hears this pull request's events. It is an index and nothing more: a routed CI
+      event writes a binding there for any pull request whose branch claims a work
+      item, so the registry alone proves nothing;
+    * ``delivers`` confirms it against the work item's checked-in state, where a
+      pull request is listed only by ``the-loop sessions link-pr``.
+
+    Every failure answers "no": no login, an unparsable ref, no live work item, a
+    lookup that raises. The check reads and never writes.
+    """
+
+    def __init__(
+        self,
+        store: CollaboratorStore,
+        registry: Any = None,
+        delivers: Optional[Callable[[Any, WorkItemRef], bool]] = None,
+    ):
+        self.store = store
+        self.registry = registry
+        self.delivers = delivers
+
+    def _candidate(self, pull_request: Union[str, WorkItemRef]) -> Optional[Any]:
+        """The live record the registry says serves ``pull_request``, unproven."""
+        if self.registry is None or self.delivers is None:
+            return None
+        try:
+            pr = _as_ref(pull_request)
+            record = self.registry.record_owning(pr)
+        except Exception:  # noqa: BLE001 — a check that cannot be made grants nothing
+            logger.debug("no registry answer for %s", pull_request, exc_info=True)
+            return None
+        if record is None or record.work_item.ref == pr.ref:
+            return None
+        return record
+
+    def _proven(self, record: Any, pull_request: Union[str, WorkItemRef]) -> bool:
+        """Whether ``record``'s work item is confirmed to deliver ``pull_request``."""
+        if self.delivers is None:
+            return False
+        try:
+            return self.delivers(record, _as_ref(pull_request)) is True
+        except Exception:  # noqa: BLE001 — a check that cannot be made grants nothing
+            logger.debug(
+                "could not prove that %s delivers %s; a grant does not reach it",
+                record.work_item.ref,
+                pull_request,
+                exc_info=True,
+            )
+            return False
+
+    def delivering_work_item(
+        self, pull_request: Union[str, WorkItemRef]
+    ) -> Optional[WorkItemRef]:
+        """The work item proven to deliver ``pull_request``, or ``None``."""
+        record = self._candidate(pull_request)
+        if record is None or not self._proven(record, pull_request):
+            return None
+        return record.work_item
+
+    def covered(
+        self,
+        actor: Optional[str],
+        work_items: Iterable[Union[str, WorkItemRef]],
+        pull_request: Optional[Union[str, WorkItemRef]] = None,
+    ) -> List[WorkItemRef]:
+        """The refs ``actor``'s grant covers for this event; empty when none does.
+
+        ``pull_request`` is the pull request the event is on, or ``None`` for an
+        event on anything else — which is then asked about the refs it named,
+        as before, and keeps those whose roster holds the actor.
+
+        An ingress that admits a collaborator narrows the event to these refs.
+        An event is delivered to every session one of its refs resolves to, and
+        a pull request's description can name any work item: without the
+        narrowing, a grant on one work item would reach whichever others the
+        pull request mentions.
+
+        The rosters are read before the proof is made. The proof runs git and
+        reads the checkout, so a stranger's comment must not be able to buy one:
+        only an actor already on the candidate work item's roster costs it.
+        """
+        if not normalize_login(actor):
+            return []
+        if pull_request is None:
+            named: List[WorkItemRef] = []
+            for item in work_items:
+                try:
+                    ref = _as_ref(item)
+                except ValueError:  # an unparsable ref grants nothing
+                    continue
+                if self.store.permits(actor, [ref]):
+                    named.append(ref)
+            return named
+        try:
+            pr = _as_ref(pull_request)
+        except ValueError:
+            return []
+        covered: List[WorkItemRef] = []
+        record = self._candidate(pr)
+        if (
+            record is not None
+            and self.store.permits(actor, [record.work_item])
+            and self._proven(record, pr)
+        ):
+            # The work item first: it is the subject, the pull request its delivery.
+            covered.append(record.work_item)
+        if covered or self.store.permits(actor, [pr]):
+            covered.append(pr)
+        return covered
+
+    def permits(
+        self,
+        actor: Optional[str],
+        work_items: Iterable[Union[str, WorkItemRef]],
+        pull_request: Optional[Union[str, WorkItemRef]] = None,
+    ) -> bool:
+        """Whether ``actor`` is a collaborator for an event that named ``work_items``."""
+        return bool(self.covered(actor, work_items, pull_request))

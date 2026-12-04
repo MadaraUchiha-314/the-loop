@@ -195,7 +195,7 @@ class Instance:
             deduper=self.dispatcher.deduper,
             auto_execute_labels=config.auto_execute_labels,
             authorized_users=["octocat"],
-            collaborators=self.dispatcher.collaborator_store,
+            collaborators=self.dispatcher.grant_scope,
             repositories=None,
         )
         self.cli_config: Dict[str, Any] = {

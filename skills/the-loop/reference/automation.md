@@ -100,8 +100,10 @@ CLI's whole configuration is YAML (decision-038) — and is stdlib otherwise.
   place at all: their comment was dropped before anything read it. An authorized user
   now types `the-loop add-collaborator @login` (or runs
   `the-loop add-collaborator @login --work-item <ref>`) and that login's comments **on
-  that one work item** — and on the pull requests routed to its session — reach the
-  session as agent input. Nothing else: a collaborator cannot issue a control command
+  that one work item** — and on the pull requests it delivers, in any repository —
+  reach the session as agent input. A pull request counts when the-loop linked it
+  (`the-loop pr create --work-item`, `the-loop sessions link-pr`); one that only names
+  the work item in its branch or body does not (issue-560, decision-159). Nothing else: a collaborator cannot issue a control command
   (these two included, so a grant is never transitive), cannot spawn or arm a session,
   and cannot satisfy a human gate, all of which keep reading `authorizedUsers`. A grant
   covers one work item, is cleared when it closes, and is revoked with

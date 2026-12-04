@@ -84,7 +84,7 @@ from .base import (
 )
 
 if TYPE_CHECKING:  # the roster is the dispatcher's, read here (issue-307)
-    from ..collaborators import CollaboratorStore
+    from ..collaborators import CollaboratorStore, GrantScope
 
 logger = logging.getLogger("the-loop.poll")
 
@@ -857,6 +857,23 @@ class Poller:
             return self._collaborator_store
         return self.dispatcher.collaborator_store
 
+    @property
+    def grant_scope(self) -> "GrantScope":
+        """Which rosters a comment's author is asked about.
+
+        The dispatcher's, so the poller, the router and the spawn seam give one
+        answer. Without it — a test double, or a poller handed a roster of its
+        own — the scope is the poller's roster alone and can prove no delivery,
+        so a grant covers the work item and no pull request.
+        """
+        if self._collaborator_store is None:
+            scope = getattr(self.dispatcher, "grant_scope", None)
+            if scope is not None:
+                return scope
+        from ..collaborators import GrantScope
+
+        return GrantScope(self.collaborator_store)
+
     # -- one cycle --------------------------------------------------------------
 
     def poll_once(self, stop_event: Optional[threading.Event] = None) -> PollSummary:
@@ -1514,6 +1531,7 @@ class Poller:
 
         seen = self.state.seen_comments(ref)
         candidates = []
+        narrowed: Dict[str, List[WorkItemRef]] = {}
         for comment in comments:
             if not comment.id or comment.id in seen:
                 continue
@@ -1528,16 +1546,29 @@ class Poller:
                 self._hand_on_quiz_reply(item, refs, ref, comment)
                 self.state.resolve_comment(ref, comment.id)
                 continue
-            # Two ways to be an input, one of them narrower (issue-307): the
-            # global allow-list, or a collaborator grant on THIS item's refs. The
-            # grant buys delivery and nothing else — `spawn_authorized` above and
-            # `_pending_control_ids` below keep asking `is_authorized` alone, so a
-            # collaborator can neither arm the item nor command the daemon.
+            # Two ways to be an input, one of them narrower: the
+            # global allow-list, or a collaborator grant that covers THIS
+            # item — its own roster, and for a pull request the roster of
+            # the work item proven to deliver it. The grant buys delivery
+            # and nothing else — `spawn_authorized` above and
+            # `_pending_control_ids` below keep asking `is_authorized`
+            # alone, so a collaborator can neither arm the item nor command
+            # the daemon.
             origin = provider.comment_origin(comment)
             if item.provider == "github":
-                allowed = is_authorized(
-                    comment.author, self.authorized_users
-                ) or self.collaborator_store.permits(comment.author, refs)
+                allowed = is_authorized(comment.author, self.authorized_users)
+                if not allowed:
+                    # A collaborator's comment is handed on with only the refs
+                    # their grant covers: an event reaches every session one of
+                    # its refs resolves to.
+                    covered = self.grant_scope.covered(
+                        comment.author,
+                        refs,
+                        pull_request=ref if item.kind == KIND_PULL_REQUEST else None,
+                    )
+                    if covered:
+                        allowed = True
+                        narrowed[comment.id] = covered
             else:
                 # Another tracker's comment is judged on that tracker's ids
                 # (issue-475, R7) — and a collaborator roster holds GitHub logins,
@@ -1549,6 +1580,20 @@ class Poller:
             if not allowed or origin == ORIGIN_SELF:
                 if origin == ORIGIN_SELF:
                     self._publish("agent", ref, comment)
+                else:
+                    # Refused for its author, and said so. The id goes into
+                    # `seenComments` on the next line, so this is the one
+                    # moment an operator can learn the comment was seen and
+                    # refused rather than not seen yet. Ids and the login only:
+                    # the body is a stranger's text and stays out of the log.
+                    eventlog.emit(
+                        "poll.comment_dropped",
+                        work_item=ref,
+                        comment_id=comment.id,
+                        actor=comment.author or "",
+                        reason="unauthorized",
+                        provider=item.provider,
+                    )
                 self.state.resolve_comment(ref, comment.id)
                 continue
             if self.state.comment_attempts(ref, comment.id) == 0:
@@ -1577,7 +1622,9 @@ class Poller:
         # the guards that apply to a comment — its own author is allowlisted, and
         # it is not one of the-loop's own replies (issue-197).
         for comment in candidates:
-            self._process_comment(provider, item, comment, refs, summary)
+            self._process_comment(
+                provider, item, comment, narrowed.get(comment.id, refs), summary
+            )
 
         self.state.finalize(ref, live_ids, _utcnow(), title=item.title)
 

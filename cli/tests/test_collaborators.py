@@ -14,6 +14,8 @@ Three things are asserted here, and the second and third are the security ones:
 Spec: docs/specs/issue-307/testing-plan.md T1, T2, T8, T9.
 """
 
+from typing import Any
+
 import pytest
 
 from the_loop.collaborators import (
@@ -25,6 +27,7 @@ from the_loop.collaborators import (
     parse_subjects,
 )
 from the_loop.control import ControlStore
+from the_loop.sessions import WorkItemRef
 from the_loop.workitem import COLLABORATORS, CONTROL, WorkItemStore
 
 REF = "github:octo/repo#15"
@@ -410,3 +413,240 @@ def test_a_collaborators_comment_does_not_reach_a_human_gate(tmp_path):
     ]
     read = _authorized_comments(_feedback_ctx(tmp_path, comments, ["octocat"]))
     assert [c["author"] for c in read] == ["octocat"]
+
+
+# -- the grant scope: which rosters a grant is asked about (issue-560) ----------
+
+W = "github:acme/hub#764"
+PR = "github:acme/service#281"
+
+
+class _Registry:
+    """The one question the scope asks a session registry."""
+
+    def __init__(self, owners=None, raises=None):
+        self.owners = dict(owners or {})
+        self.raises = raises
+
+    def record_owning(self, ref):
+        if self.raises is not None:
+            raise self.raises
+        owner = self.owners.get(WorkItemRef.parse(str(ref.ref)).ref)
+        if owner is None:
+            return None
+        from the_loop.sessions import Session
+
+        return Session(WorkItemRef.parse(owner), "claude", "s", ".")
+
+
+def _scope(store, owners=None, delivers: Any = True, raises=None):
+    from the_loop.collaborators import GrantScope
+
+    proof: Any = delivers if callable(delivers) else (lambda record, pr: delivers)
+    return GrantScope(store, _Registry(owners, raises), proof)
+
+
+def test_a_grant_reaches_a_pull_request_its_work_item_is_proven_to_deliver(store):
+    """R1.1: the registry names the work item, the state confirms it."""
+    store.add(W, "dana", actor="octocat")
+    scope = _scope(store, {PR: W})
+    assert scope.permits("dana", [PR], pull_request=PR)
+    assert scope.permits("DANA", ["github:acme/service#764", PR], pull_request=PR)
+    assert not scope.permits("mallory", [PR], pull_request=PR)
+
+
+def test_a_registry_binding_alone_proves_nothing(store):
+    """R2.1, R2.2 (S1, S5): routing can write that binding for anyone's branch."""
+    store.add(W, "dana", actor="octocat")
+    scope = _scope(store, {PR: W}, delivers=False)
+    assert not scope.permits("dana", [PR], pull_request=PR)
+    assert scope.delivering_work_item(PR) is None
+
+
+def test_a_ref_the_pull_request_only_names_is_not_asked(store):
+    """R2.1: the branch or body naming W is a claim, not a binding."""
+    store.add(W, "dana", actor="octocat")
+    scope = _scope(store, owners={})  # nothing on this machine serves the PR
+    assert not scope.permits("dana", [W, PR], pull_request=PR)
+
+
+def test_a_grant_on_one_work_item_does_not_reach_anothers_pull_request(store):
+    """R2.3 (S2): only the proven work item's roster is asked."""
+    store.add(W, "dana", actor="octocat")
+    other = "github:acme/hub#900"
+    scope = _scope(store, {PR: other})
+    assert not scope.permits("dana", [W, PR], pull_request=PR)
+
+
+def test_a_pull_request_that_is_its_own_work_item_keeps_its_own_roster(store):
+    """A review is armed on the pull request itself: the roster is its own."""
+    store.add(PR, "dana", actor="octocat")
+    scope = _scope(store, {PR: PR}, delivers=False)
+    assert scope.permits("dana", [PR], pull_request=PR)
+    assert scope.delivering_work_item(PR) is None  # it does not deliver itself
+
+
+def test_an_event_that_is_not_on_a_pull_request_is_judged_as_before(store):
+    """R3.4: an issue event asks the refs it named, and no lookup is made."""
+    store.add(W, "dana", actor="octocat")
+    scope = _scope(store, raises=AssertionError("the registry must not be asked"))
+    assert scope.permits("dana", [W])
+    assert not scope.permits("dana", ["github:acme/hub#765"])
+
+
+@pytest.mark.parametrize("actor", [None, "", "   ", "not a login"])
+def test_a_nameless_actor_is_never_in_scope(store, actor):
+    store.add(W, "dana", actor="octocat")
+    assert not _scope(store, {PR: W}).permits(actor, [PR], pull_request=PR)
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        dict(raises=OSError("registry unreadable")),
+        dict(raises=ValueError("registry corrupt")),
+        dict(delivers=lambda record, pr: (_ for _ in ()).throw(OSError("no state"))),
+        dict(delivers=lambda record, pr: None),  # "cannot tell" is not a yes
+        dict(delivers=lambda record, pr: "yes"),  # nor is anything but True
+    ],
+)
+def test_a_proof_that_cannot_be_made_grants_nothing(store, broken):
+    """R2.4: every lookup failure answers "not a collaborator"."""
+    store.add(W, "dana", actor="octocat")
+    scope = _scope(store, {PR: W}, **broken)
+    assert not scope.permits("dana", [PR], pull_request=PR)
+
+
+def test_a_stranger_never_costs_a_proof(store):
+    """The proof runs git and reads a checkout: only a roster member pays for it."""
+    store.add(W, "dana", actor="octocat")
+
+    def proof(record, pr):
+        raise AssertionError("the state must not be read for someone off the roster")
+
+    scope = _scope(store, {PR: W}, delivers=proof)
+    assert not scope.permits("mallory", [PR], pull_request=PR)
+
+
+def test_an_unparsable_pull_request_ref_grants_nothing(store):
+    store.add(W, "dana", actor="octocat")
+    assert not _scope(store, {PR: W}).permits("dana", [W], pull_request="nonsense")
+
+
+def test_a_scope_with_no_registry_or_proof_covers_the_work_item_only(store):
+    """What a bare roster is wrapped in: no pull request is ever proven."""
+    from the_loop.collaborators import GrantScope
+
+    store.add(W, "dana", actor="octocat")
+    scope = GrantScope(store)
+    assert scope.permits("dana", [W])
+    assert not scope.permits("dana", [W, PR], pull_request=PR)
+
+
+def test_a_revoked_grant_stops_reaching_the_pull_request(store):
+    """R1.4: membership is read per question, never cached."""
+    store.add(W, "dana", actor="octocat")
+    scope = _scope(store, {PR: W})
+    assert scope.permits("dana", [PR], pull_request=PR)
+    store.remove(W, "dana")
+    assert not scope.permits("dana", [PR], pull_request=PR)
+
+
+# -- the proof itself: the work item's checked-in state (issue-560) --------------
+
+
+def _graph_checkout(tmp_path, rows):
+    """A checkout of acme/hub whose issue-764 state lists ``rows``."""
+    import json
+
+    from test_collaborator_scope_integration import _checkout
+    from the_loop.graphlink import GraphLink, GraphLinkConfig
+
+    root = _checkout(tmp_path / "hub")
+    (root / "docs" / "specs" / "issue-764" / "work-item-state.json").write_text(
+        json.dumps({"workItem": "issue-764", "pullRequests": rows})
+    )
+    from the_loop.control import ControlConfig
+
+    link = GraphLink(GraphLinkConfig(), ControlConfig(require_start_command=False))
+    return link, root
+
+
+def _delivers(link, root, pr=PR, work_item=W):
+    return link.delivers(WorkItemRef.parse(work_item), WorkItemRef.parse(pr), str(root))
+
+
+def test_a_row_the_explicit_link_wrote_is_the_proof(tmp_path):
+    """T10: a row written before this change needs no re-linking."""
+    link, root = _graph_checkout(tmp_path, [{"ref": PR, "linkedBy": "session"}])
+    assert _delivers(link, root) is True
+    assert _delivers(link, root, pr="github:acme/service#282") is False
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [{"ref": PR, "linkedBy": "event"}],  # inferred from routing, pre issue-370
+        [{"ref": PR}],  # no provenance reads as "event"
+        [{"ref": PR, "linkedBy": "anything-else"}],
+        [],
+    ],
+)
+def test_a_row_routing_inferred_is_not_the_proof(tmp_path, rows):
+    """R2.2, T10: only `linkedBy: session` counts."""
+    link, root = _graph_checkout(tmp_path, rows)
+    assert _delivers(link, root) is False
+
+
+def test_the_work_items_own_row_is_not_a_delivery(tmp_path):
+    link, root = _graph_checkout(
+        tmp_path, [{"ref": W, "linkedBy": "session", "self": True}]
+    )
+    assert _delivers(link, root, pr=W) is False
+
+
+def test_a_state_that_cannot_be_read_proves_nothing(tmp_path):
+    """R2.4: corrupt file, missing file, foreign checkout, disabled graph."""
+    from the_loop.graphlink import GraphLink, GraphLinkConfig
+
+    link, root = _graph_checkout(tmp_path, [{"ref": PR, "linkedBy": "session"}])
+    state = root / "docs" / "specs" / "issue-764" / "work-item-state.json"
+
+    # a checkout of another repository: its issue-764 is a different project's
+    assert _delivers(link, root, work_item="github:other/repo#764") is False
+    # not a checkout at all
+    assert _delivers(link, tmp_path / "nowhere") is False
+    # the graph switched off
+    off = GraphLink(GraphLinkConfig(enabled=False))
+    assert _delivers(off, root) is False
+
+    state.write_text("{not json")
+    assert _delivers(link, root) is False
+    state.unlink()
+    assert _delivers(link, root) is False
+
+
+def test_the_refusal_event_is_in_the_catalogue():
+    """R4.1: `the-loop events` can describe what the poller now emits."""
+    from the_loop import eventlog
+
+    text = eventlog.EVENT_TYPES["poll.comment_dropped"]
+    assert "comment_id" in text and "actor" in text and "reason" in text
+
+
+def test_the_refs_a_grant_covers_are_the_ones_an_event_is_narrowed_to(store):
+    """R2.3: an admitted event keeps only the refs the actor's grant covers."""
+    other = "github:acme/hub#900"
+    store.add(W, "dana", actor="octocat")
+    scope = _scope(store, {PR: W})
+
+    covered = scope.covered("dana", [other, "github:acme/service#764", PR], PR)
+    assert [ref.ref for ref in covered] == [W, PR]  # the work item first
+    # an event that is not on a pull request keeps the refs whose roster holds dana
+    assert [ref.ref for ref in scope.covered("dana", [other, W])] == [W]
+    assert scope.covered("mallory", [W, PR], PR) == []
+    assert scope.covered(None, [W]) == []
+
+    # on the pull request's own roster only: the pull request, and nothing it names
+    store.add(PR, "erin", actor="octocat")
+    assert [ref.ref for ref in scope.covered("erin", [W, other, PR], PR)] == [PR]
