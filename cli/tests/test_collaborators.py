@@ -14,6 +14,8 @@ Three things are asserted here, and the second and third are the security ones:
 Spec: docs/specs/issue-307/testing-plan.md T1, T2, T8, T9.
 """
 
+from typing import Any
+
 import pytest
 
 from the_loop.collaborators import (
@@ -437,10 +439,10 @@ class _Registry:
         return Session(WorkItemRef.parse(owner), "claude", "s", ".")
 
 
-def _scope(store, owners=None, delivers=True, raises=None):
+def _scope(store, owners=None, delivers: Any = True, raises=None):
     from the_loop.collaborators import GrantScope
 
-    proof = delivers if callable(delivers) else (lambda record, pr: delivers)
+    proof: Any = delivers if callable(delivers) else (lambda record, pr: delivers)
     return GrantScope(store, _Registry(owners, raises), proof)
 
 
