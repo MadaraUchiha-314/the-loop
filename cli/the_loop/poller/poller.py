@@ -859,13 +859,12 @@ class Poller:
 
     @property
     def grant_scope(self) -> "GrantScope":
-        """Which rosters a comment's author is asked about (issue-560).
+        """Which rosters a comment's author is asked about.
 
         The dispatcher's, so the poller, the router and the spawn seam give one
-        answer. A dispatcher that has none — a test double, or a poller handed a
-        roster of its own — gets a scope over the poller's roster and this
-        machine's registry with no state proof, so a grant covers the work item
-        and no pull request.
+        answer. Without it — a test double, or a poller handed a roster of its
+        own — the scope is the poller's roster alone and can prove no delivery,
+        so a grant covers the work item and no pull request.
         """
         if self._collaborator_store is None:
             scope = getattr(self.dispatcher, "grant_scope", None)
@@ -1546,13 +1545,14 @@ class Poller:
                 self._hand_on_quiz_reply(item, refs, ref, comment)
                 self.state.resolve_comment(ref, comment.id)
                 continue
-            # Two ways to be an input, one of them narrower (issue-307): the
-            # global allow-list, or a collaborator grant that covers THIS item —
-            # its own roster, and for a pull request the roster of the work item
-            # proven to deliver it (issue-560). The
-            # grant buys delivery and nothing else — `spawn_authorized` above and
-            # `_pending_control_ids` below keep asking `is_authorized` alone, so a
-            # collaborator can neither arm the item nor command the daemon.
+            # Two ways to be an input, one of them narrower: the
+            # global allow-list, or a collaborator grant that covers THIS
+            # item — its own roster, and for a pull request the roster of
+            # the work item proven to deliver it. The grant buys delivery
+            # and nothing else — `spawn_authorized` above and
+            # `_pending_control_ids` below keep asking `is_authorized`
+            # alone, so a collaborator can neither arm the item nor command
+            # the daemon.
             origin = provider.comment_origin(comment)
             if item.provider == "github":
                 allowed = is_authorized(
@@ -1574,10 +1574,10 @@ class Poller:
                 if origin == ORIGIN_SELF:
                     self._publish("agent", ref, comment)
                 else:
-                    # Refused for its author, and said so (issue-560): the id
-                    # goes into `seenComments` on the next line, so this is the
-                    # one moment an operator can learn the comment was seen and
-                    # refused rather than not seen yet. Ids and the login only —
+                    # Refused for its author, and said so. The id goes into
+                    # `seenComments` on the next line, so this is the one
+                    # moment an operator can learn the comment was seen and
+                    # refused rather than not seen yet. Ids and the login only:
                     # the body is a stranger's text and stays out of the log.
                     eventlog.emit(
                         "poll.comment_dropped",

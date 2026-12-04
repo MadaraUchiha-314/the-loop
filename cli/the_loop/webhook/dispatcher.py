@@ -844,7 +844,7 @@ class Dispatcher:
         self.collaborator_store = collaborator_store or CollaboratorStore(
             self.config.portable_dir, legacy=self.config.legacy
         )
-        # Which rosters a grant is asked about (issue-560) — one check for the
+        # Which rosters a grant is asked about — one check for the
         # router, the poller and the spawn seam below, so the three cannot
         # disagree about who is "a collaborator here". The graph coupling is
         # read through `self` at call time: a config reload replaces it.
@@ -1105,18 +1105,18 @@ class Dispatcher:
         """
         if not self._is_armed(routed):
             return "spawn-policy"
-        # A grant is permission to be *input*, never to start anything (issue-307),
-        # so the seam that turns an event into a session asks whether input is all
-        # this actor has. Both halves of the test matter: outside `authorizedUsers`,
-        # and a collaborator by the same check the ingress asked (issue-560) —
-        # which is exactly the state a collaborator's comment arrives in, and no
-        # state any other event can be in, since a comment reaches dispatch only
-        # through one of those two lists. The SAME check, because an ingress that
-        # admitted a collaborator this seam did not recognise would have this
-        # seam treat them as authorized. Actor-less events (CI status, and the poller's own presence, whose
-        # payload carries no sender) are untouched, which is what keeps
-        # decision-074 working: an unauthorized author's item still starts on an
-        # authorized user's recorded `start`.
+        # A grant is permission to be *input*, never to start anything, so the
+        # seam that turns an event into a session asks whether input is all
+        # this actor has. Both halves of the test matter:
+        # outside `authorizedUsers`, and a collaborator by the same check the
+        # ingress asked — which is exactly the state a collaborator's comment
+        # arrives in, and no state any other event can be in, since a comment
+        # reaches dispatch only through one of those two lists. The SAME check,
+        # because an ingress that admitted a collaborator this seam did not
+        # recognise would have this seam treat them as authorized. Actor-less
+        # events (CI status, and the poller's own presence, whose payload
+        # carries no sender) are untouched, so an unauthorized author's item
+        # still starts on an authorized user's recorded `start`.
         actor = event_actor(routed.event, routed.payload)
         if (
             actor

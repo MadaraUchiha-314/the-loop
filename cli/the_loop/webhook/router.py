@@ -827,7 +827,7 @@ _COMMENT_EVENTS = {
 def _grant_scope(
     collaborators: Optional[Union["CollaboratorStore", "GrantScope"]],
 ) -> Optional["GrantScope"]:
-    """``collaborators`` as the one check the router asks (issue-560)."""
+    """``collaborators`` as the one check the router asks."""
     from ..collaborators import GrantScope
 
     if collaborators is None or isinstance(collaborators, GrantScope):
@@ -893,7 +893,7 @@ class Router:
         # state lives. ``None`` means "no rosters" — a router built without one
         # behaves exactly as it did before work-item collaborators existed. A bare
         # roster store is wrapped in a grant scope that can prove no delivery
-        # (issue-560): a grant then covers the work item and nothing else.
+        # at all: a grant then covers the work item and nothing else.
         self.collaborators = _grant_scope(collaborators)
         # Share the dispatcher's deduper so the router's early duplicate check
         # sees the ids the dispatcher marks as processed.
@@ -1111,14 +1111,15 @@ class Router:
             event_provider(RoutedEvent(event, action, "", work_items, payload))
             == "jira"
         )
-        # A work-item collaborator is the narrower answer to the same question
-        # (issue-307): an authorized user granted this login the right to be *input*
-        # on these work items. Which rosters that asks is the grant scope's one
-        # answer (issue-560): the event's own refs for an issue; for a pull
-        # request, its own roster and that of the work item proven to deliver it. What the grant
-        # does not buy is checked further in: the control seam and the spawn seam
-        # both re-check `authorizedUsers` for a named actor. Consulted only once the
-        # allow-list has said no, so the ordinary path reads no rosters at all.
+        # A work-item collaborator is the narrower answer to the same question:
+        # an authorized user granted this login the right to be *input* on
+        # these work items. Which rosters that asks is the grant
+        # scope's one answer: the event's own refs for an issue; for a pull
+        # request, its own roster and that of the work item proven to deliver
+        # it. What the grant does not buy is checked further in: the control
+        # seam and the spawn seam both re-check `authorizedUsers` for a named
+        # actor. Consulted only once the allow-list has said no, so the ordinary
+        # path reads no rosters at all.
         if on_jira:
             # The Jira allow-list (issue-475, R7): the exact Jira id, a missing
             # actor unauthorized; or a relay the ingress verified came from the

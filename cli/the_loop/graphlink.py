@@ -971,10 +971,10 @@ class GraphLink:
     def delivers(self, work_item: WorkItemRef, pr: WorkItemRef, cwd: str) -> bool:
         """Whether ``work_item``'s checked-in state lists ``pr`` as a delivery.
 
-        The proof a collaborator grant is extended on (issue-560). Only a row
+        The proof a collaborator grant is extended on. Only a row
         ``the-loop sessions link-pr`` wrote counts: ``linkedBy: session``, and not
         the work item itself. A ``linkedBy: event`` row is what routing inferred
-        from a branch name or a closing keyword before issue-370, and anyone who
+        from a branch name or a closing keyword in older state files, and anyone who
         can open a pull request can author those.
 
         Read-only, behind the same gates as :meth:`context` — the checkout must

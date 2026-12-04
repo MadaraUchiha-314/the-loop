@@ -495,8 +495,8 @@ class CollaboratorStore:
         """Whether ``actor`` is granted on **any** of ``work_items``.
 
         This method does not widen the set it is given; it only answers about it.
-        Which refs a grant may be asked about is :class:`GrantScope`'s decision
-        (issue-560): the ingress paths ask that, never this method directly.
+        Which refs a grant may be asked about is :class:`GrantScope`'s decision:
+        the ingress paths ask that, never this method directly.
         """
         canonical = normalize_login(actor)
         if not canonical:
@@ -524,7 +524,7 @@ class CollaboratorStore:
 
 
 class GrantScope:
-    """Which rosters a grant is asked about — one answer for every ingress (issue-560).
+    """Which rosters a grant is asked about — one answer for every ingress.
 
     A grant covers its work item and the pull requests that work item **delivers**.
     Until this class existed each call site handed :meth:`CollaboratorStore.permits`
