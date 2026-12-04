@@ -90,20 +90,39 @@ No capture holds a secret. The fixtures use invented logins and repository names
 
 ## Verification activities
 
-- [ ] T2-red — run the regression scenario against the unfixed code and record the failure
-- [ ] T1 — `cd cli && uv run python -m pytest -q tests/test_collaborators.py`
-- [ ] T2 — `cd cli && uv run python -m pytest -q tests/test_collaborator_scope_integration.py`
-- [ ] T8 — run the abuse-case selection and map each case S1 to S7 to its test
-- [ ] T10 — run the `linkedBy` cases of T1
-- [ ] T12 — `make check`
+- [x] T2-red — run the regression scenario against the unfixed code and record the failure
+- [x] T1 — `cd cli && uv run python -m pytest -q tests/test_collaborators.py`
+- [x] T2 — `cd cli && uv run python -m pytest -q tests/test_collaborator_scope_integration.py`
+- [x] T8 — run the abuse-case selection and map each case S1 to S7 to its test
+- [x] T10 — run the `linkedBy` cases of T1
+- [x] T12 — `make check`
 
 ## Verification results
 
-_Not yet executed._
+Executed on 2026-12-04 at commit `bf546e2`. Every command ran with `THE_LOOP_INSTANCE`,
+`THE_LOOP_WORK_ITEM` and `THE_LOOP_CLI_CONFIG` unset; [`evidence/checks.md`](evidence/checks.md)
+says why.
 
 | Activity | Command / procedure | Outcome | Evidence |
 |----------|--------------------|---------|----------|
-| | | | |
+| T2-red | `cd cli && uv run python -m pytest -q tests/test_collaborator_scope_integration.py` on commit `035b48f` plus the test | failed as expected: the comment was not handed on | [`evidence/red-green.md`](evidence/red-green.md) |
+| T1 | `cd cli && uv run python -m pytest -q tests/test_collaborators.py` | 86 passed | [`evidence/unit.md`](evidence/unit.md) |
+| T2 | `cd cli && uv run python -m pytest -v tests/test_collaborator_scope_integration.py` | 13 passed (11 scenarios) | [`evidence/integration.md`](evidence/integration.md) |
+| T8 | the abuse-case selection of both files; each case S1 to S7 mapped to its test | 22 passed | [`evidence/security-tests.md`](evidence/security-tests.md) |
+| T10 | the `linkedBy` cases of `tests/test_collaborators.py` | passed | [`evidence/unit.md`](evidence/unit.md) |
+| T12 | `make check` | exit 0; 8215 passed, 2 skipped; lint, format, types and config validation clean | [`evidence/checks.md`](evidence/checks.md) |
+
+**Changed from the plan:**
+
+- One scenario was added after the critic round: `a collaborator's comment reaches only
+  the work item that granted it`. It had its own red run.
+- The unit tests of T1 were written after the code they cover. Two mutation runs stand
+  in for their red run ([`evidence/unit.md`](evidence/unit.md)).
+- T12 expected existing tests that asserted the claim-only behaviour. There were none,
+  so none was changed.
+
+**Not executed:** nothing. T4 (end-to-end with two live repositories) stays `n/a`, as
+planned.
 
 ## Review comments
 
