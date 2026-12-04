@@ -1,3 +1,9 @@
+## v21.0.1 (2026-12-04)
+
+### Fix
+
+- **issue-560**: a collaborator grant reaches every pull request bound to its work item (#561)
+
 ## v21.0.0 (2026-12-01)
 
 ### BREAKING CHANGE
