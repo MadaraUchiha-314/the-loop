@@ -241,6 +241,7 @@ _EVENT_NAMES: Tuple[str, ...] = (
     "poll.scope_recovered",
     "poll.unauthorized",
     "poll.comment_forwarded",
+    "poll.comment_dropped",
     "poll.spawn_failed",
     "poll.rearmed",
     "poll.attempts_released",

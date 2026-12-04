@@ -229,7 +229,7 @@ def _build_ingress(routing_config: dict, gh_webhook_config: dict):
         authorized_users=authorized,
         # One roster, read by both halves: the router to let a granted login's
         # comment through, the dispatcher to write it (issue-307).
-        collaborators=dispatcher.collaborator_store,
+        collaborators=dispatcher.grant_scope,
         # The bus (issue-309): accepted and agent comments go to the subscribed
         # channels. Reads the config per call, so a reload is honoured.
         publisher=comment_publisher(lambda: cli_config.load_cli_config(_config_path())),

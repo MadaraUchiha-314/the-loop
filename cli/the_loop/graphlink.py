@@ -968,6 +968,32 @@ class GraphLink:
             "context", work_item, cwd, lambda rt, item: self._context_from(rt, item)
         )
 
+    def delivers(self, work_item: WorkItemRef, pr: WorkItemRef, cwd: str) -> bool:
+        """Whether ``work_item``'s checked-in state lists ``pr`` as a delivery.
+
+        The proof a collaborator grant is extended on (issue-560). Only a row
+        ``the-loop sessions link-pr`` wrote counts: ``linkedBy: session``, and not
+        the work item itself. A ``linkedBy: event`` row is what routing inferred
+        from a branch name or a closing keyword before issue-370, and anyone who
+        can open a pull request can author those.
+
+        Read-only, behind the same gates as :meth:`context` — the checkout must
+        be the work item's own — and ``False`` whenever it cannot tell: a
+        disabled graph, a foreign checkout, a state file that is missing or does
+        not parse.
+        """
+
+        def call(rt, item):
+            from .graph.state import WorkItemState
+
+            state = WorkItemState.load(rt.state_dir(rt.work_item(item)), item)
+            entry = state.pull_request(pr.ref)
+            return (
+                entry is not None and entry.linked_by == "session" and not entry.is_self
+            )
+
+        return self._guarded("context", work_item, cwd, call) is True
+
     def terminal_record(
         self, work_item: WorkItemRef, cwd: str
     ) -> Optional[Dict[str, Any]]:

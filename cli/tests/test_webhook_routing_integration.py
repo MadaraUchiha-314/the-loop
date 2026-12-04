@@ -108,7 +108,7 @@ class ServerFactory:
             authorized_users=["octocat"],  # the acting user in these fixtures
             # The rosters the daemon wires in (issue-307): one store, written by
             # the dispatcher and read by the router.
-            collaborators=dispatcher.collaborator_store,
+            collaborators=dispatcher.grant_scope,
             # The repository bound (issue-348). `None` — the default — is "the
             # operator declared nothing", which is what every scenario written
             # before that change assumes.

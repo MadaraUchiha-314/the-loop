@@ -22,6 +22,7 @@ from typing import (
     Sequence,
     Set,
     Tuple,
+    Union,
 )
 
 from .. import eventlog
@@ -31,7 +32,7 @@ from ..sessions import DEFAULT_GITHUB_HOST, WorkItemRef, host_from_url
 from ..sessions.refs import UnknownJiraProject, jira_site, origin_ref
 
 if TYPE_CHECKING:  # the roster is injected, never built here (issue-307)
-    from ..collaborators import CollaboratorStore
+    from ..collaborators import CollaboratorStore, GrantScope
     from ..control import ControlConfig
     from ..identity import Principal
 
@@ -823,6 +824,17 @@ _COMMENT_EVENTS = {
 }
 
 
+def _grant_scope(
+    collaborators: Optional[Union["CollaboratorStore", "GrantScope"]],
+) -> Optional["GrantScope"]:
+    """``collaborators`` as the one check the router asks (issue-560)."""
+    from ..collaborators import GrantScope
+
+    if collaborators is None or isinstance(collaborators, GrantScope):
+        return collaborators
+    return GrantScope(collaborators)
+
+
 class Router:
     """Filter (R3.5) + dedup check (R3.4) + work-item extraction (R3.1)."""
 
@@ -833,7 +845,7 @@ class Router:
         deduper: Optional[Deduper] = None,
         auto_execute_labels: Sequence[str] = (),
         authorized_users: Sequence[str] = (),
-        collaborators: Optional["CollaboratorStore"] = None,
+        collaborators: Optional[Union["CollaboratorStore", "GrantScope"]] = None,
         publisher: Optional[Callable[[str, str, str, str, str], None]] = None,
         repositories: Optional[Set[str]] = None,
         principals: Sequence["Principal"] = (),
@@ -879,8 +891,10 @@ class Router:
         # The second, narrower allow-list (issue-307): per work item, and injected
         # rather than constructed, so the router keeps knowing nothing about where
         # state lives. ``None`` means "no rosters" — a router built without one
-        # behaves exactly as it did before work-item collaborators existed.
-        self.collaborators = collaborators
+        # behaves exactly as it did before work-item collaborators existed. A bare
+        # roster store is wrapped in a grant scope that can prove no delivery
+        # (issue-560): a grant then covers the work item and nothing else.
+        self.collaborators = _grant_scope(collaborators)
         # Share the dispatcher's deduper so the router's early duplicate check
         # sees the ids the dispatcher marks as processed.
         self.deduper = deduper if deduper is not None else Deduper(maxsize=dedup_size)
@@ -1099,8 +1113,9 @@ class Router:
         )
         # A work-item collaborator is the narrower answer to the same question
         # (issue-307): an authorized user granted this login the right to be *input*
-        # on these work items. Only the refs THIS event named are consulted, which is
-        # what keeps a grant on one work item from reaching another. What the grant
+        # on these work items. Which rosters that asks is the grant scope's one
+        # answer (issue-560): the event's own refs for an issue; for a pull
+        # request, its own roster and that of the work item proven to deliver it. What the grant
         # does not buy is checked further in: the control seam and the spawn seam
         # both re-check `authorizedUsers` for a named actor. Consulted only once the
         # allow-list has said no, so the ordinary path reads no rosters at all.
@@ -1122,7 +1137,9 @@ class Router:
             and not on_jira  # a roster holds GitHub logins, never Jira ids
             and bool(actor)
             and self.collaborators is not None
-            and self.collaborators.permits(actor, work_items)
+            and self.collaborators.permits(
+                actor, work_items, pull_request=pr_work_item(event, payload)
+            )
         )
         if not authorized and not collaborator:
             logger.warning(

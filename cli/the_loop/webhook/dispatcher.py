@@ -66,7 +66,7 @@ from ..quizmarks import UNVERIFIED
 from ..quiztaken import QuizTakenStore, valid_login
 from ..comments import post_issue_comment, resolve_client
 from ..cleanup import CleanupOutcome, cleanup_work_item
-from ..collaborators import CollaboratorStore
+from ..collaborators import CollaboratorStore, GrantScope
 from ..control import (
     ADD_CHANNEL,
     ADD_COLLABORATOR,
@@ -844,6 +844,17 @@ class Dispatcher:
         self.collaborator_store = collaborator_store or CollaboratorStore(
             self.config.portable_dir, legacy=self.config.legacy
         )
+        # Which rosters a grant is asked about (issue-560) — one check for the
+        # router, the poller and the spawn seam below, so the three cannot
+        # disagree about who is "a collaborator here". The graph coupling is
+        # read through `self` at call time: a config reload replaces it.
+        self.grant_scope = GrantScope(
+            self.collaborator_store,
+            self.registry,
+            lambda record, pr: self.graphlink.delivers(
+                record.work_item, pr, record.cwd
+            ),
+        )
         # And the work item's collaboration channels, in the same record for the
         # same reason (issue-375): "this work item is worked in #tmp-issue-375" is
         # a fact about the work. Owned here because the two commands that write it
@@ -1097,10 +1108,12 @@ class Dispatcher:
         # A grant is permission to be *input*, never to start anything (issue-307),
         # so the seam that turns an event into a session asks whether input is all
         # this actor has. Both halves of the test matter: outside `authorizedUsers`,
-        # and granted on one of the refs this event named — which is exactly the
-        # state a collaborator's comment arrives in, and no state any other event
-        # can be in, since a comment reaches dispatch only through one of those two
-        # lists. Actor-less events (CI status, and the poller's own presence, whose
+        # and a collaborator by the same check the ingress asked (issue-560) —
+        # which is exactly the state a collaborator's comment arrives in, and no
+        # state any other event can be in, since a comment reaches dispatch only
+        # through one of those two lists. The SAME check, because an ingress that
+        # admitted a collaborator this seam did not recognise would have this
+        # seam treat them as authorized. Actor-less events (CI status, and the poller's own presence, whose
         # payload carries no sender) are untouched, which is what keeps
         # decision-074 working: an unauthorized author's item still starts on an
         # authorized user's recorded `start`.
@@ -1108,7 +1121,11 @@ class Dispatcher:
         if (
             actor
             and not self._actor_authorized(routed, actor)
-            and self.collaborator_store.permits(actor, routed.work_items)
+            and self.grant_scope.permits(
+                actor,
+                routed.work_items,
+                pull_request=pr_work_item(routed.event, routed.payload),
+            )
         ):
             return "collaborator-no-spawn"
         if target is None:
