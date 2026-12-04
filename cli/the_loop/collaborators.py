@@ -598,28 +598,62 @@ class GrantScope:
             return None
         return record.work_item
 
+    def covered(
+        self,
+        actor: Optional[str],
+        work_items: Iterable[Union[str, WorkItemRef]],
+        pull_request: Optional[Union[str, WorkItemRef]] = None,
+    ) -> List[WorkItemRef]:
+        """The refs ``actor``'s grant covers for this event; empty when none does.
+
+        ``pull_request`` is the pull request the event is on, or ``None`` for an
+        event on anything else — which is then asked about the refs it named,
+        as before, and keeps those whose roster holds the actor.
+
+        An ingress that admits a collaborator narrows the event to these refs.
+        An event is delivered to every session one of its refs resolves to, and
+        a pull request's description can name any work item: without the
+        narrowing, a grant on one work item would reach whichever others the
+        pull request mentions.
+
+        The rosters are read before the proof is made. The proof runs git and
+        reads the checkout, so a stranger's comment must not be able to buy one:
+        only an actor already on the candidate work item's roster costs it.
+        """
+        if not normalize_login(actor):
+            return []
+        if pull_request is None:
+            named: List[WorkItemRef] = []
+            for item in work_items:
+                try:
+                    ref = _as_ref(item)
+                except ValueError:  # an unparsable ref grants nothing
+                    continue
+                if self.store.permits(actor, [ref]):
+                    named.append(ref)
+            return named
+        try:
+            pr = _as_ref(pull_request)
+        except ValueError:
+            return []
+        covered: List[WorkItemRef] = []
+        record = self._candidate(pr)
+        if (
+            record is not None
+            and self.store.permits(actor, [record.work_item])
+            and self._proven(record, pr)
+        ):
+            # The work item first: it is the subject, the pull request its delivery.
+            covered.append(record.work_item)
+        if covered or self.store.permits(actor, [pr]):
+            covered.append(pr)
+        return covered
+
     def permits(
         self,
         actor: Optional[str],
         work_items: Iterable[Union[str, WorkItemRef]],
         pull_request: Optional[Union[str, WorkItemRef]] = None,
     ) -> bool:
-        """Whether ``actor`` is a collaborator for an event that named ``work_items``.
-
-        ``pull_request`` is the pull request the event is on, or ``None`` for an
-        event on anything else — which is then judged exactly as before.
-
-        The rosters are read before the proof is made. The proof runs git and
-        reads the checkout, so a stranger's comment must not be able to buy one:
-        only an actor already on the candidate work item's roster costs it.
-        """
-        if pull_request is None:
-            return self.store.permits(actor, work_items)
-        if not normalize_login(actor):
-            return False
-        if self.store.permits(actor, [pull_request]):
-            return True
-        record = self._candidate(pull_request)
-        if record is None or not self.store.permits(actor, [record.work_item]):
-            return False
-        return self._proven(record, pull_request)
+        """Whether ``actor`` is a collaborator for an event that named ``work_items``."""
+        return bool(self.covered(actor, work_items, pull_request))

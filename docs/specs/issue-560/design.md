@@ -148,15 +148,22 @@ poller's resolved owner to the roster check. That owner comes from the registry 
 and from the poll ledger, and the poll ledger is filed under whatever the registry said.
 Both inherit the registry's second writer, so that would break criterion 2.2.
 
-**Order and cost.** The allow-list is asked first, then the rosters of the event's own
-refs, as today. The new lookup runs only for a pull request, and only when both said no.
-It reads one small local file. An authorized user's event never reaches it.
+**Cost.** An authorized user's event never reaches the new lookup, and neither does an
+event that is not on a pull request. The proof reads a local checkout, which is the
+costly part, so a stranger's comment cannot trigger it: it is made only for an actor who
+is already on the candidate work item's roster.
 
 **The claim-only narrowing (Requirement 2).** For a pull request, the rosters of
 event-named refs that are not the pull request itself stop counting unless the state
 proof holds for them. In practice the check asks: the pull request's own roster, and the
 roster of the proven delivering work item. A ref that only the branch, the body or a
 closing reference supplied is not asked. For an issue event nothing changes.
+
+**A collaborator's event is narrowed to what the grant covers (criterion 2.3).** An
+accepted event is delivered to every session that one of its refs resolves to, and a
+pull request's description can name any work item. So when an ingress accepts an event
+because of a grant, it keeps only the refs the grant covers: the proven work item and
+the pull request. An authorized user's event keeps all its refs, as today.
 
 **The refusal event.** The poller's refusal branch has two reasons to set a comment
 aside: it is the-loop's own, or its author is not allowed. Only the second emits
@@ -169,7 +176,7 @@ Components per requirement:
 |---|---|
 | 1.1–1.4 | grant-scope check, called by the poller and the router |
 | 1.5 | poller integration test, cross-repository scenario |
-| 2.1–2.4 | grant-scope check: state proof, fail-closed reads |
+| 2.1–2.4 | grant-scope check: state proof, fail-closed reads; the poller and the router narrow a collaborator's event |
 | 3.1, 3.3 | dispatcher spawn seam calls the same check |
 | 3.2 | unchanged control path, which re-checks the allow-list; proven by test |
 | 3.4 | allow-list asked first, issue events untouched; proven by regression tests |
@@ -222,7 +229,7 @@ mechanism below is a check in code, with the test that proves it.
 | # | Abuse case | Mechanism | Negative test |
 |---|---|---|---|
 | S1 | A stranger's pull request names W by branch or body | The state proof: no `linkedBy: session` row, so W's roster is not asked. This holds even after CI has created a registry binding | A claim-only pull request with a registry binding and no state row: the collaborator's comment is refused |
-| S2 | A collaborator on W comments on V or on V's pull request | Only the proven delivering work item's roster is asked | Grant on W, comment on a pull request bound to V: refused |
+| S2 | A collaborator on W comments on V or on V's pull request, or on W's pull request whose description also names V | Only the proven delivering work item's roster is asked, and an event accepted on a grant is narrowed to the refs that grant covers | Grant on W, comment on a pull request bound to V: refused. Comment on W's pull request that names V: the event names W and the pull request only |
 | S3 | A collaborator's comment starts a session for W | The spawn seam asks the same check, so it sees a collaborator and refuses the spawn | Bound pull request, W has no session: no spawn, outcome `collaborator-no-spawn` |
 | S4 | A collaborator types a control command on a bound pull request | The control path re-checks the allow-list for a named actor, unchanged | `the-loop start` from a collaborator on a bound pull request: `control.rejected`, not forwarded |
 | S5 | An unauthorized act creates a binding the check relies on | The only trusted record is written by the explicit link, never by routing | Route a CI event for a claim-only pull request, then comment as a collaborator: refused |
@@ -248,6 +255,8 @@ Integration scenarios, by Gherkin title:
 - `Scenario: a revoked collaborator is refused on a bound pull request` (1.4)
 - `Scenario: a pull request that only claims a work item does not carry its grant`
   (2.1, 2.2, S1, S5)
+- `Scenario: a collaborator's comment reaches only the work item that granted it`
+  (2.3, S2)
 - `Scenario: a collaborator's comment on a bound pull request never starts a session`
   (3.1, S3)
 - `Scenario: a refused comment leaves exactly one event` (4.1–4.3, S7)

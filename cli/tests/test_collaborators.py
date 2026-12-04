@@ -630,3 +630,21 @@ def test_the_refusal_event_is_in_the_catalogue():
 
     text = eventlog.EVENT_TYPES["poll.comment_dropped"]
     assert "comment_id" in text and "actor" in text and "reason" in text
+
+
+def test_the_refs_a_grant_covers_are_the_ones_an_event_is_narrowed_to(store):
+    """R2.3: an admitted event keeps only the refs the actor's grant covers."""
+    other = "github:acme/hub#900"
+    store.add(W, "dana", actor="octocat")
+    scope = _scope(store, {PR: W})
+
+    covered = scope.covered("dana", [other, "github:acme/service#764", PR], PR)
+    assert [ref.ref for ref in covered] == [W, PR]  # the work item first
+    # an event that is not on a pull request keeps the refs whose roster holds dana
+    assert [ref.ref for ref in scope.covered("dana", [other, W])] == [W]
+    assert scope.covered("mallory", [W, PR], PR) == []
+    assert scope.covered(None, [W]) == []
+
+    # on the pull request's own roster only: the pull request, and nothing it names
+    store.add(PR, "erin", actor="octocat")
+    assert [ref.ref for ref in scope.covered("erin", [W, other, PR], PR)] == [PR]

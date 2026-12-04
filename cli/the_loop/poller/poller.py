@@ -1531,6 +1531,7 @@ class Poller:
 
         seen = self.state.seen_comments(ref)
         candidates = []
+        narrowed: Dict[str, List[WorkItemRef]] = {}
         for comment in comments:
             if not comment.id or comment.id in seen:
                 continue
@@ -1555,13 +1556,19 @@ class Poller:
             # the daemon.
             origin = provider.comment_origin(comment)
             if item.provider == "github":
-                allowed = is_authorized(
-                    comment.author, self.authorized_users
-                ) or self.grant_scope.permits(
-                    comment.author,
-                    refs,
-                    pull_request=ref if item.kind == KIND_PULL_REQUEST else None,
-                )
+                allowed = is_authorized(comment.author, self.authorized_users)
+                if not allowed:
+                    # A collaborator's comment is handed on with only the refs
+                    # their grant covers: an event reaches every session one of
+                    # its refs resolves to.
+                    covered = self.grant_scope.covered(
+                        comment.author,
+                        refs,
+                        pull_request=ref if item.kind == KIND_PULL_REQUEST else None,
+                    )
+                    if covered:
+                        allowed = True
+                        narrowed[comment.id] = covered
             else:
                 # Another tracker's comment is judged on that tracker's ids
                 # (issue-475, R7) — and a collaborator roster holds GitHub logins,
@@ -1615,7 +1622,9 @@ class Poller:
         # the guards that apply to a comment — its own author is allowlisted, and
         # it is not one of the-loop's own replies (issue-197).
         for comment in candidates:
-            self._process_comment(provider, item, comment, refs, summary)
+            self._process_comment(
+                provider, item, comment, narrowed.get(comment.id, refs), summary
+            )
 
         self.state.finalize(ref, live_ids, _utcnow(), title=item.title)
 

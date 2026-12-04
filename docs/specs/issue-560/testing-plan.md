@@ -58,7 +58,7 @@ red run is recorded before the green one.
 | T2 | 1.3 | `Scenario: a collaborator's webhook comment on a bound cross-repository pull request is routed` |
 | T2 | 1.4 | `Scenario: a revoked collaborator is refused on a bound pull request` |
 | T2, T8 | 2.1, 2.2, S1, S5 | `Scenario: a pull request that only claims a work item does not carry its grant`, with a registry binding already written by a routed CI event |
-| T8 | 2.3, S2 | a grant on W is refused on a pull request bound to V |
+| T2, T8 | 2.3, S2 | `Scenario: a grant does not reach another work item's pull request`; `Scenario: a collaborator's comment reaches only the work item that granted it` |
 | T2, T8 | 3.1, 3.3, S3 | `Scenario: a collaborator's comment on a bound pull request never starts a session` |
 | T8 | 3.2, S4 | a collaborator's `the-loop start` on a bound pull request is rejected and not forwarded |
 | T2, T8 | 4.1–4.4, S6, S7 | `Scenario: a refused comment leaves exactly one event`: fixed field set, no body, one event over two poll cycles, none for the-loop's own comment, also on a Jira item |

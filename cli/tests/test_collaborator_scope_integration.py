@@ -562,3 +562,54 @@ def test_a_refusal_on_another_tracker_is_reported_too(tmp_path, monkeypatch):
     assert [(d["comment_id"], d["actor"], d["provider"]) for d in dropped] == [
         ("J_1", "someone", "jira")
     ]
+
+
+def test_a_collaborators_comment_reaches_only_the_work_item_that_granted_it(tmp_path):
+    """
+    Feature: a collaborator grant reaches the pull requests its work item delivers
+      Scenario: a collaborator's comment reaches only the work item that granted it
+        Given dana is a collaborator on acme/hub#764, which delivers acme/service#281
+        And the pull request's description also says "Fixes acme/hub#900"
+        And acme/hub#900 is another running work item dana has no grant on
+        When dana comments on acme/service#281
+        Then the event names #764 and the pull request, and not #900
+        And an authorized user's comment there still names all three
+
+    Requirement: docs/specs/issue-560/bugfix.md R2.3 (abuse case S2)
+    """
+    registry, dispatcher, handed_on = _running_work_item(tmp_path)
+    other = "github:acme/hub#900"
+    cwd = _checkout(tmp_path / "hub-900", "issue-900")
+    registry.register(Session(WorkItemRef.parse(other), "claude", "sess-2", str(cwd)))
+    _link(dispatcher, registry, PR_ELSEWHERE)
+    dispatcher.collaborator_store.add(W, "dana", actor="octocat")
+    router = _router(dispatcher)
+
+    payload = _webhook(PR_ELSEWHERE, "dana", "hello")
+    payload["issue"]["body"] = "Fixes acme/hub#900"
+    routed = router.route("issue_comment", payload, "d-1")
+    assert routed is not None
+    assert [item.ref for item in routed.work_items] == [W, PR_ELSEWHERE]
+
+    boss = _webhook(PR_ELSEWHERE, "octocat", "hello")
+    boss["issue"]["body"] = "Fixes acme/hub#900"
+    routed = router.route("issue_comment", boss, "d-2")
+    assert routed is not None
+    assert other in [item.ref for item in routed.work_items]
+
+    provider = FakeProvider(
+        items=[_pull_request(PR_ELSEWHERE)],
+        comments={
+            281: [
+                _comment("IC_dana", "hello", author="dana"),
+                _comment("IC_boss", "hello", author="octocat"),
+            ]
+        },
+        linked={PR_ELSEWHERE: [other]},
+    )
+    poller, _ = _poll(tmp_path, registry, dispatcher, provider, [PR_ELSEWHERE])
+    poller.poll_once()
+
+    by_id = {e.delivery_id: [i.ref for i in e.work_items] for e in handed_on}
+    assert by_id["comment-IC_dana"] == [W, PR_ELSEWHERE]
+    assert other in by_id["comment-IC_boss"]

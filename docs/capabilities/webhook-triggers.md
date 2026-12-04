@@ -398,6 +398,10 @@ that item — the self-hosted equivalent of claude.ai/code PR watching.
       records a session binding from them, so a session binding alone proves nothing.
       An authorized person extends the grant to a hand-opened pull request with
       `the-loop sessions link-pr`.
+    - WHEN an ingress accepts an event because of a grant THEN it SHALL keep only the
+      refs that grant covers — the proven work item and the pull request — because an
+      event is delivered to every session one of its refs resolves to, and a pull
+      request's description can name any work item.
     - WHEN the proof cannot be made — no login, no live work item, an unreadable
       registry or state, a foreign checkout, a disabled graph — THEN the answer SHALL
       be "not a collaborator".

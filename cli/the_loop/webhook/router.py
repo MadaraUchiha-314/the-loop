@@ -1133,15 +1133,21 @@ class Router:
             authorized = is_lifecycle_close or is_authorized(
                 actor, self.authorized_users
             )
-        collaborator = (
-            not authorized
+        covered = (
+            self.collaborators.covered(
+                actor, work_items, pull_request=pr_work_item(event, payload)
+            )
+            if not authorized
             and not on_jira  # a roster holds GitHub logins, never Jira ids
             and bool(actor)
             and self.collaborators is not None
-            and self.collaborators.permits(
-                actor, work_items, pull_request=pr_work_item(event, payload)
-            )
+            else []
         )
+        collaborator = bool(covered)
+        if collaborator:
+            # The event goes to every session one of its refs resolves to, so a
+            # collaborator's event keeps only the refs their grant covers.
+            work_items = covered
         if not authorized and not collaborator:
             logger.warning(
                 "ignoring %s for %s from unauthorized actor %r "

@@ -56,10 +56,14 @@ with the right branch name is therefore bound in the registry as soon as CI runs
    writer, the explicit link.
 4. **The session registry is an index, not proof.** It names the candidate work item in
    one read. The state must confirm it.
-5. **Every failure answers "not a collaborator":** no login, no live work item, an
+5. **An event accepted on a grant is narrowed to the refs the grant covers.** An event
+   is delivered to every session one of its refs resolves to, so without this a grant
+   on one work item would reach any other the pull request's description names. (Found
+   by the critic round.)
+6. **Every failure answers "not a collaborator":** no login, no live work item, an
    unreadable registry or state, a foreign checkout, a disabled graph.
-6. **An event that is not on a pull request is judged as before.**
-7. **A refusal by the poller is an event.** `poll.comment_dropped` carries the work
+7. **An event that is not on a pull request is judged as before.**
+8. **A refusal by the poller is an event.** `poll.comment_dropped` carries the work
    item, the comment id, the author, the reason and the provider, and never the body.
 
 ## Alternatives considered
