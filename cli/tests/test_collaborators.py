@@ -515,6 +515,17 @@ def test_a_proof_that_cannot_be_made_grants_nothing(store, broken):
     assert not scope.permits("dana", [PR], pull_request=PR)
 
 
+def test_a_stranger_never_costs_a_proof(store):
+    """The proof runs git and reads a checkout: only a roster member pays for it."""
+    store.add(W, "dana", actor="octocat")
+
+    def proof(record, pr):
+        raise AssertionError("the state must not be read for someone off the roster")
+
+    scope = _scope(store, {PR: W}, delivers=proof)
+    assert not scope.permits("mallory", [PR], pull_request=PR)
+
+
 def test_an_unparsable_pull_request_ref_grants_nothing(store):
     store.add(W, "dana", actor="octocat")
     assert not _scope(store, {PR: W}).permits("dana", [W], pull_request="nonsense")

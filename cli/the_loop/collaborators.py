@@ -560,26 +560,43 @@ class GrantScope:
         self.registry = registry
         self.delivers = delivers
 
-    def delivering_work_item(
-        self, pull_request: Union[str, WorkItemRef]
-    ) -> Optional[WorkItemRef]:
-        """The work item proven to deliver ``pull_request``, or ``None``."""
+    def _candidate(self, pull_request: Union[str, WorkItemRef]) -> Optional[Any]:
+        """The live record the registry says serves ``pull_request``, unproven."""
         if self.registry is None or self.delivers is None:
             return None
         try:
             pr = _as_ref(pull_request)
             record = self.registry.record_owning(pr)
-            if record is None or record.work_item.ref == pr.ref:
-                return None
-            return record.work_item if self.delivers(record, pr) is True else None
+        except Exception:  # noqa: BLE001 — a check that cannot be made grants nothing
+            logger.debug("no registry answer for %s", pull_request, exc_info=True)
+            return None
+        if record is None or record.work_item.ref == pr.ref:
+            return None
+        return record
+
+    def _proven(self, record: Any, pull_request: Union[str, WorkItemRef]) -> bool:
+        """Whether ``record``'s work item is confirmed to deliver ``pull_request``."""
+        if self.delivers is None:
+            return False
+        try:
+            return self.delivers(record, _as_ref(pull_request)) is True
         except Exception:  # noqa: BLE001 — a check that cannot be made grants nothing
             logger.debug(
-                "could not prove which work item delivers %s; a grant does not "
-                "reach it",
+                "could not prove that %s delivers %s; a grant does not reach it",
+                record.work_item.ref,
                 pull_request,
                 exc_info=True,
             )
+            return False
+
+    def delivering_work_item(
+        self, pull_request: Union[str, WorkItemRef]
+    ) -> Optional[WorkItemRef]:
+        """The work item proven to deliver ``pull_request``, or ``None``."""
+        record = self._candidate(pull_request)
+        if record is None or not self._proven(record, pull_request):
             return None
+        return record.work_item
 
     def permits(
         self,
@@ -591,13 +608,18 @@ class GrantScope:
 
         ``pull_request`` is the pull request the event is on, or ``None`` for an
         event on anything else — which is then judged exactly as before.
+
+        The rosters are read before the proof is made. The proof runs git and
+        reads the checkout, so a stranger's comment must not be able to buy one:
+        only an actor already on the candidate work item's roster costs it.
         """
         if pull_request is None:
             return self.store.permits(actor, work_items)
         if not normalize_login(actor):
             return False
-        asked: List[Union[str, WorkItemRef]] = [pull_request]
-        owner = self.delivering_work_item(pull_request)
-        if owner is not None:
-            asked.append(owner)
-        return self.store.permits(actor, asked)
+        if self.store.permits(actor, [pull_request]):
+            return True
+        record = self._candidate(pull_request)
+        if record is None or not self.store.permits(actor, [record.work_item]):
+            return False
+        return self._proven(record, pull_request)

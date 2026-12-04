@@ -344,9 +344,16 @@ def test_a_pull_request_that_only_claims_a_work_item_does_not_carry_its_grant(
 
 
 def test_a_grant_does_not_reach_another_work_items_pull_request(tmp_path):
-    """Abuse case S2: a grant on #764 is refused on a pull request #900 delivers.
+    """
+    Feature: a collaborator grant reaches the pull requests its work item delivers
+      Scenario: a grant does not reach another work item's pull request
+        Given dana is a collaborator on acme/hub#764
+        And acme/service#281 is linked to another work item, acme/hub#900
+        And the pull request's own text names #764 as well
+        When dana comments on acme/service#281
+        Then the comment is not forwarded, on either ingress
 
-    Requirement: docs/specs/issue-560/bugfix.md R2.3
+    Requirement: docs/specs/issue-560/bugfix.md R2.3 (abuse case S2)
     """
     registry, dispatcher, handed_on = _running_work_item(tmp_path)
     other = "github:acme/hub#900"
@@ -430,9 +437,15 @@ def test_a_collaborators_comment_on_a_bound_pull_request_never_starts_a_session(
 def test_a_collaborators_control_keyword_on_a_bound_pull_request_is_refused(
     tmp_path, monkeypatch
 ):
-    """Abuse case S4: `the-loop start` from a collaborator is rejected, not forwarded.
+    """
+    Feature: a collaborator grant reaches the pull requests its work item delivers
+      Scenario: a collaborator's control keyword on a bound pull request is refused
+        Given dana is a collaborator on acme/hub#764, which delivers acme/service#281
+        When dana comments the stop keyword on the pull request
+        Then the command is rejected and names dana
+        And nothing is delivered to a session and the work item stays started
 
-    Requirement: docs/specs/issue-560/bugfix.md R3.2
+    Requirement: docs/specs/issue-560/bugfix.md R3.2 (abuse case S4)
     """
     from test_routing import make_control_dispatcher, wait_until
 
@@ -518,7 +531,12 @@ def test_a_refused_comment_leaves_exactly_one_event(tmp_path, monkeypatch):
 
 
 def test_a_refusal_on_another_tracker_is_reported_too(tmp_path, monkeypatch):
-    """R4.4: the event is the poller's, not GitHub's.
+    """
+    Feature: a refusal by the poller is visible
+      Scenario: a refusal on another tracker is reported too
+        Given a Jira ticket the poller reads, and a comment by nobody it knows
+        When a poll cycle runs
+        Then one poll.comment_dropped names the comment, its author and the tracker
 
     Requirement: docs/specs/issue-560/bugfix.md R4.4
     """
