@@ -107,19 +107,42 @@ No capture holds a secret.
 
 ## Verification activities
 
-- [ ] T2-red — run the four regression scenarios against the unfixed code and record the failures
-- [ ] T1 — `cd cli && uv run python -m pytest -q tests/test_channels_room_owner.py`
-- [ ] T2 — `cd cli && uv run python -m pytest -v tests/test_channels_pr_room_integration.py`
-- [ ] T8 — run the abuse-case selection and map each case S1 to S5 to its test
-- [ ] T12 — `make check`
+- [x] T2-red — run the four regression scenarios against the unfixed code and record the failures
+- [x] T1 — `cd cli && uv run python -m pytest -q tests/test_channels_room_owner.py`
+- [x] T2 — `cd cli && uv run python -m pytest -v tests/test_channels_pr_room_integration.py`
+- [x] T8 — run the abuse-case selection and map each case S1 to S5 to its test
+- [x] T12 — `make check`
 
 ## Verification results
 
-_Not yet executed._
+Executed on 2026-12-04 at commit `ca5d2928`. Every command ran with `THE_LOOP_INSTANCE`,
+`THE_LOOP_WORK_ITEM` and `THE_LOOP_CLI_CONFIG` unset.
 
 | Activity | Command / procedure | Outcome | Evidence |
 |----------|--------------------|---------|----------|
-| | | | |
+| T2-red | `cd cli && uv run python -m pytest -q tests/test_channels_pr_room_integration.py` on the base commit `f6cca12c` plus the test file | failed as expected: 4 failed, 2 passed. Each comment was posted in the central channel | [`evidence/red-green.md`](evidence/red-green.md) |
+| T1 (with T7) | `cd cli && uv run python -m pytest -q tests/test_channels_room_owner.py` | 17 passed | [`evidence/unit.md`](evidence/unit.md) |
+| T2 (with T10) | `cd cli && uv run python -m pytest -v tests/test_channels_pr_room_integration.py` | 24 passed | [`evidence/integration.md`](evidence/integration.md) |
+| T8 | the abuse-case selection of both files; each case S1 to S5 mapped to its test | 8 passed | [`evidence/security-tests.md`](evidence/security-tests.md) |
+| T12 | `make check` | exit 0; 8256 passed, 2 skipped; lint, format, types and config validation clean | [`evidence/checks.md`](evidence/checks.md) |
+
+**Changed from the plan:**
+
+- Three cases were added to T2: a pointer that fails to post (6.3), a remembered message
+  whose pull request is no longer bound (fail closed), and a state file from before the
+  fix (T10).
+- Four unit cases of T1 (the reply map and `unbind`) were written after the code they
+  cover. Two mutation runs stand in for their red run
+  ([`evidence/unit.md`](evidence/unit.md)).
+- The reply scenarios stub the delivery seam and ask the real session registry which
+  session serves the pull request's ref. They do not type into a tmux pane
+  ([`evidence/integration.md`](evidence/integration.md)).
+- The design gained one sentence after the plan was written: a button press and a
+  shortcut on a labelled message are attributed by the same map. The shared helper is
+  unit-tested; the press and shortcut paths have no scenario of their own.
+
+**Not executed:** nothing. T4 (end-to-end with a live Slack workspace) stays `n/a`, as
+planned.
 
 ## Review comments
 
