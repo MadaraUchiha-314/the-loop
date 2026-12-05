@@ -5430,7 +5430,7 @@ class Dispatcher:
                 self._notify_owner(endpoint_owner, work_item, "respawn-failed")
             return False
         # The recorded checkout may be gone — `sessions cleanup` deletes it and
-        # a later event still finds the record (issue-564). Make it again the way
+        # a later event still finds the record. Make it again the way
         # a first spawn does, or stop here: started in a missing directory, the
         # harness lands in $HOME and stalls at its folder-trust prompt.
         cwd = self._respawn_checkout(session, routed, owner or work_item)
@@ -5587,7 +5587,7 @@ class Dispatcher:
     def _respawn_checkout(
         self, session: Session, routed: RoutedEvent, owner: WorkItemRef
     ) -> Optional[str]:
-        """The directory a respawn of ``session`` runs in, or None (issue-564).
+        """The directory a respawn of ``session`` runs in, or None.
 
         An existing recorded checkout is returned untouched. A missing one is
         prepared again by the workspace, exactly as a first spawn prepares it:
@@ -6006,8 +6006,8 @@ class Dispatcher:
         harness = adapter.name or adapter.binary
         if not os.path.isdir(cwd):
             # Nothing is trusted for a path that does not exist, and the audit
-            # trail must not say it was (issue-564, R3): that report is what hid
-            # a respawn into a deleted checkout.
+            # trail must not say it was: a `workspace.trusted` for a deleted
+            # checkout is what made a stalled respawn look healthy.
             result = TrustResult(
                 ok=False, error=f"the directory {cwd!r} does not exist"
             )

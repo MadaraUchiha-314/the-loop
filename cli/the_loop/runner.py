@@ -505,8 +505,8 @@ class TmuxRunner:
         from firing in a session that has none.
 
         A ``cwd`` that is not an existing directory fails here, before tmux is
-        asked (issue-564): ``new-session -c`` falls back to ``$HOME`` without an
-        error, and a harness started there stalls at its folder-trust prompt.
+        asked: ``new-session -c`` falls back to ``$HOME`` without an error, and a
+        harness started there stalls at its folder-trust prompt.
         """
         if not os.path.isdir(cwd):
             return TmuxResult(
