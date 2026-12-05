@@ -5617,12 +5617,22 @@ class Dispatcher:
             == target.rel_path.as_posix().lower()
         )
         branch = _pr_head_ref(routed) if same_repository else None
+        # A pull request's own session must sit on that pull request's branch
+        # when it is in its work item's repository: there a sibling worktree may
+        # already hold the branch, and the default-branch fallback would hand
+        # the session code that is not the pull request's. A first spawn of the
+        # endpoint refuses that fallback the same way.
+        require_branch = (
+            session.work_item.ref != owner.ref
+            and self._in_origin_repository(session.work_item, owner)
+        )
         try:
             checkout = str(
                 self.workspace.prepare(
                     target,
                     session.work_item.slug,
                     branch=branch,
+                    require_branch=require_branch,
                     timeout=self.config.dispatch_timeout_seconds,
                 )
             )

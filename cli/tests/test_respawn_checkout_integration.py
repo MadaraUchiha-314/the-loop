@@ -82,9 +82,11 @@ class RecordingWorkspace(Workspace):
         self.checkout = checkout
         self.error = error
         self.calls = []
+        self.required = []
 
     def prepare(self, target, slug, *, branch=None, require_branch=False, timeout=None):
         self.calls.append((f"{target.owner}/{target.repo}", slug, branch))
+        self.required.append(require_branch)
         if self.error is not None:
             raise WorkspaceError(self.error)
         path = self.checkout or self.clone_dir(target, slug)
@@ -538,3 +540,48 @@ def test_a_pull_request_session_that_cannot_respawn_tells_the_work_item(
     assert tmux.spawns == []
     assert notices == [(REF, PR_REF, "respawn-failed")]
     assert [ref for ref, _ in comments] == [REF]
+
+
+def test_a_pull_request_session_in_its_work_items_repository_requires_its_branch(
+    tmp_path, events, comments
+):
+    """
+    Feature: A respawn re-prepares a missing checkout
+    Scenario: A pull request's own session in its work item's repository requires its branch
+      Given pull request #16 of work item #15, both in octo/repo, with a session of its own
+      And its checkout is gone
+      When a pull_request event for it finds that session dead
+      Then the checkout is prepared on the pull request's head branch
+      And the workspace is told a default-branch fallback is not acceptable
+      And a work item's own session never requires a branch
+    Requirement: docs/specs/issue-564/bugfix.md#requirement-1
+    """
+    workspace = RecordingWorkspace(tmp_path / "ws")
+    tmux = DeadTmux()
+    dispatcher = make_dispatcher(tmp_path, tmux, workspace=workspace)
+    endpoint = Session(
+        work_item=WorkItemRef.parse(PR_REF),
+        harness="claude",
+        harness_session_id="5f0c9a8e-0d6c-4b8e-9a51-6d1c3c1e2f10",
+        cwd=str(tmp_path / "gone-pr"),
+        tmux_target="loop-pr",
+    )
+    own = Session(
+        work_item=WorkItemRef.parse(REF),
+        harness="claude",
+        harness_session_id="5f0c9a8e-0d6c-4b8e-9a51-6d1c3c1e2f10",
+        cwd=str(tmp_path / "gone-own"),
+        tmux_target="loop-own",
+    )
+    routed = pull_request_event(PR_REF, "octo/repo", "feature/x")
+
+    dispatcher._respawn_tmux(endpoint, routed, "prompt", owner=WorkItemRef.parse(REF))
+    dispatcher._respawn_tmux(own, comment_event(), "prompt")
+    dispatcher.stop()
+
+    assert workspace.calls[0] == (
+        "octo/repo",
+        WorkItemRef.parse(PR_REF).slug,
+        "feature/x",
+    )
+    assert workspace.required == [True, False]
