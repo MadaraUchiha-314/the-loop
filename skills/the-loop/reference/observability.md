@@ -51,7 +51,11 @@ answer to:
   was alive after all, so the pending event was pasted into it (issue-146); a
   `dispatch.dropped` with `reason: session-occupied` says a dead session held the
   `loop-<slug>` name and would not clear, so the event was **skipped** rather than
-  retried into the same collision forever;
+  retried into the same collision forever; `session.respawn_failed` says the
+  session's checkout was gone (`sessions cleanup` removes it) and could not be
+  prepared again, so nothing was started and the work item got a comment saying
+  why — a checkout that was prepared again shows as `workspace.prepared` with
+  `respawn: true` (issue-564);
 - **who started (or stopped) this autonomous run?** — `control.command` records the
   command, its `source` (`comment` | `cli`), the `actor` and the `effect`
   (`spawned`/`resumed`/`paused`/`stopped`/`noop`); `control.rejected` and

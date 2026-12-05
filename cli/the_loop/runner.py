@@ -503,7 +503,16 @@ class TmuxRunner:
         :data:`WORK_ITEM_ENV_VAR` (issue-370, R5.1). Empty — a standing session —
         exports nothing, which is what keeps a hook that gates on a work item
         from firing in a session that has none.
+
+        A ``cwd`` that is not an existing directory fails here, before tmux is
+        asked: ``new-session -c`` falls back to ``$HOME`` without an error, and a
+        harness started there stalls at its folder-trust prompt.
         """
+        if not os.path.isdir(cwd):
+            return TmuxResult(
+                ok=False,
+                error=f"working directory {cwd!r} does not exist; not starting tmux",
+            )
         try:
             if resume:
                 session_id = adapter.resolve_session_id(cwd, session_id)

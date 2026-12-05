@@ -1666,7 +1666,7 @@
   "eventlog.event-type.work_item.thread_resolved": "`the-loop pr resolve-thread` resolved one review thread of a pull request recorded against a registered work item (pull_request, thread).",
   "eventlog.event-type.work_item.ticket_closed": "`the-loop ticket close` closed a registered work item's ticket (work_item, reason: completed | not_planned).",
   "eventlog.event-type.workspace.cleaned": "A work item's checkout was removed — when its session closed, or when its local resources were released by `the-loop cleanup` (work_item, strategy). Uncommitted work in that checkout went with it.",
-  "eventlog.event-type.workspace.prepared": "A per-work-item checkout was made ready for a spawned session (work_item, strategy: worktree | clone, checkout, branch).",
+  "eventlog.event-type.workspace.prepared": "A per-work-item checkout was made ready for a spawned session (work_item, strategy: worktree | clone, checkout, branch; respawn: true when a respawn found the recorded checkout gone and made it again — issue-564).",
   "eventlog.event-type.workspace.trust_failed": "Pre-seeding the harness's config failed (work_item, harness, cwd, error); the spawn still proceeds, but the session may stop on an interactive dialog or run without the-loop's plugin.",
   "eventlog.event-type.workspace.trusted": "A spawned session's environment was pre-seeded in the harness's own config so it starts unattended and with the loop loaded — workspace trust, the bypass-permissions disclaimer when that mode is configured, and the-loop's own plugin (work_item, harness, cwd, applied) — issue-90 / routing.harnessTrust, issue-143 / routing.harnessPlugins.",
   "gateway.serve.already-running": "another gateway is already running (pid {pid})",
@@ -2457,5 +2457,13 @@
   "workchannels.refusal.target": "{target!r} is not a valid {kind} target: expected {expected}",
   "workchannels.refusal.type": "the-loop has no adapter for channel type {kind!r} on this deployment; known types: {known}",
   "workchannels.target.jira": "a Jira issue key, e.g. PROJ-123, in a project listed under `integrations.jira.projects`",
-  "workchannels.target.slack": "a Slack channel — its name (`#tmp-issue-375`, or bare) or its conversation id (C…, G…, D…, shown under 'View channel details'). A name is resolved to an id when the channel is declared, so the bot must be able to see the channel and the app must carry the `channels:read` / `groups:read` scopes"
+  "workchannels.target.slack": "a Slack channel — its name (`#tmp-issue-375`, or bare) or its conversation id (C…, G…, D…, shown under 'View channel details'). A name is resolved to an id when the channel is declared, so the bot must be able to see the channel and the app must carry the `channels:read` / `groups:read` scopes",
+  "eventlog.event-type.session.respawn_failed": "A session found dead could not be respawned because its recorded checkout is gone and could not be prepared again (work_item, harness, cwd: the missing directory, reason: no-workspace | no-repository | workspace-failed, error, gh_event, delivery_id, will_retry: always false). Nothing was started, the delivery is not retried, and one comment on the work item says why (issue-564).",
+  "webhook.dispatcher.respawn.checkout-missing": "⚠️ **the-loop could not restart the session for {ref}.** Its checkout at `{cwd}` is gone ({why}), so no harness was started and the event that arrived was **not** handled.\n\n{error}{recovery}",
+  "webhook.dispatcher.respawn.why.no-workspace": "no `routing.workspace.root` is configured, so the-loop cannot clone it again",
+  "webhook.dispatcher.respawn.why.no-repository": "the-loop cannot tell which repository to clone for it",
+  "webhook.dispatcher.respawn.why.workspace-failed": "preparing it again failed",
+  "webhook.dispatcher.respawn.recovery.retry": "The next comment on {ref} tries again. If it keeps failing, check the workspace on the machine running the-loop.",
+  "webhook.dispatcher.respawn.recovery.reset": "To recover, recreate that directory, or run `the-loop sessions reset --work-item {ref}` and start the work item again.",
+  "webhook.dispatcher.respawn.error": "The error:\n\n```text\n{error}\n```\n\n"
 }

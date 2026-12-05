@@ -6,6 +6,7 @@ are checked in so the user can review and give feedback.
 
 | # | Title | Source | Date |
 |---|-------|--------|------|
+| [023](learning-023.md) | Run a critic in the checkout under review; a mid-loop `gate` failure is progress, not a defect | system-feedback | 2026-12-04 |
 | [022](learning-022.md) | A fix made during review is new code — the round after it must look at it | system-feedback | 2026-11-30 |
 | [021](learning-021.md) | An escape sequence written through a tool call may arrive decoded — check the bytes | system-feedback | 2026-11-30 |
 | [020](learning-020.md) | Run a critic with absolute `--root`/`--cwd`, and scope its prompt to fit its timeout | system-feedback | 2026-11-18 |
