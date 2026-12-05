@@ -72,7 +72,7 @@ from .slack import (
     render_reply_blocks,
     slack_state_path,
 )
-from .state import ChannelState, ChannelStores
+from .state import ChannelState, ChannelStores, identity
 from .verbs import (
     KINDS,
     addresses_a_verb,
@@ -427,6 +427,37 @@ def _authorized(author: str, config: SlackChannelConfig, cli_config=None) -> boo
         slack_state_path(cli_config), token_env=config.bot_token_env
     )
     return any(index.user_id(handle) == author for handle in handles)
+
+
+def room_subject(
+    state: ChannelState,
+    stores: Optional[ChannelStores],
+    channel_id: str,
+    thread: str,
+    room_work_item: str,
+) -> str:
+    """The pull request a message in the thread ``thread`` of a declared room
+    is about, or ``""`` (issue-562 R5).
+
+    In its work item's room a bound pull request has no thread of its own: its
+    events are top-level messages, and the channel remembers which message is
+    about which pull request. A reply in such a message's thread is attributed
+    to that pull request — and only while the-loop's records still bind the
+    pull request to the room's work item, so a stale entry, a room that changed
+    hands and a pull request that was re-bound all answer ``""``: the room's
+    own work item, as before. The reply's text is never read.
+    """
+    if not (stores is not None and room_work_item and channel_id and thread):
+        return ""
+    subject = state.subject_for(channel_id, thread)
+    if not subject or subject == room_work_item:
+        return ""
+    try:
+        owner = stores.room_owner(subject)
+    except Exception as exc:  # noqa: BLE001 — fail closed: the room's work item
+        logger.debug("could not check the subject of %s: %s", thread, exc)
+        return ""
+    return subject if identity(owner) == identity(room_work_item) else ""
 
 
 def _drop(reply: InboundReply, reason: str, level: str = "info", **fields) -> Dict:
@@ -1607,7 +1638,14 @@ def handle_socket_event(
                 create_issue=create_issue,
             )
     bound = state.work_item_for(thread) or "" if thread else ""
-    work_item = bound or room_work_item
+    # A reply under a message about a pull request is that pull request's
+    # (issue-562 R5); it is still a message from the room.
+    subject = (
+        ""
+        if bound or thread == ts
+        else room_subject(state, bot.stores, channel_id, thread, room_work_item)
+    )
+    work_item = bound or subject or room_work_item
     # From the ROOM rather than from a binding (issue-375): a top-level message
     # in a declared channel is its own thread, so the record and any reply
     # the-loop posts hang off the message itself.
@@ -1732,7 +1770,12 @@ def _shortcut_reply(
     if thread != ts and not _TS_RE.match(thread):
         return None
     room = bot.stores.declared_work_item(channel_id) if bot.stores is not None else ""
-    work_item = (state.work_item_for(thread) if thread != ts else "") or room or ""
+    work_item = (
+        (state.work_item_for(thread) if thread != ts else "")
+        or room_subject(state, bot.stores, channel_id, thread, room)
+        or room
+        or ""
+    )
     if not work_item and thread == ts:
         work_item = state.work_item_for(ts) or room or ""
     return InboundReply(
@@ -2035,7 +2078,10 @@ def handle_socket_action(
     # which no thread binding names. `declared_work_item` answers only for a
     # room exactly one work item declared — the room-declaration rule.
     bound = state.work_item_for(thread) or "" if thread else ""
-    work_item = bound or (stores.declared_work_item(channel_id) if channel_id else "")
+    room = stores.declared_work_item(channel_id) if channel_id else ""
+    # A press on a pull request's own message in its work item's room is that
+    # pull request's (issue-562 R5), as a reply in its thread is.
+    work_item = bound or room_subject(state, stores, channel_id, thread, room) or room
     if action_id == EXECUTE_ACTION and isinstance(message, Mapping):
         # Execute on the phase-selection control (issue-393 R9.1): the press
         # composes the keyword AND the boxes as the payload's `state.values`

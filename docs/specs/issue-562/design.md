@@ -155,8 +155,13 @@ the rest: it finds the pull request's own session when one is live, and falls ba
 work item's session when none is. That is the path a reply in a pull request's central
 thread takes today, so no new delivery rule is written.
 
-The map is bounded per room and cleared with the room. An entry that is gone means the
-reply is attributed to W, which is today's behaviour.
+The map is capped, and the oldest entry goes first. An entry is used only while
+the-loop's records still bind that pull request to the room's work item. So an entry
+that is gone, a room that changed hands and a pull request that was bound again elsewhere
+each attribute the reply to the room's work item, which is today's behaviour.
+
+A button pressed on a labelled message, and a message shortcut used on one, are
+attributed by the same map.
 
 Poll mode reads no thread replies in a room today. That is unchanged: Requirement 5
 applies where a room reply is heard at all, which is socket mode.

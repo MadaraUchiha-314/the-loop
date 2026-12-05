@@ -32,7 +32,7 @@ import re
 import threading
 import time
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
@@ -2506,12 +2506,31 @@ class SlackBotChannel:
         ``channels.slack.channel`` otherwise. One resolver, used by every outbound
         path, so a thread root, a reply and an acknowledgment can never end up in
         different rooms.
+
+        The declaration is read on the work item's **room owner** (issue-562): a
+        pull request the-loop's records bind to a work item belongs in that
+        work item's room, because a declaration is never stored on the pull
+        request.
         """
         if self.stores is not None and work_item:
-            declared = self.stores.declared(work_item)
+            declared = self.stores.declared(self.room_owner(work_item))
             if declared:
                 return declared
         return self.central_channel()
+
+    def room_owner(self, work_item: str) -> str:
+        """The ref whose room and conversation ``work_item``'s events use
+        (issue-562): itself, or the work item it delivers when that one
+        declared a room. Everything else about an event — its label, its
+        delivery memory, the session a reply reaches — stays the event's own
+        ref's. A lookup that fails answers the ref itself."""
+        if self.stores is None or not work_item:
+            return work_item
+        try:
+            return self.stores.room_owner(work_item) or work_item
+        except Exception as exc:  # noqa: BLE001 — fail closed: today's room
+            logger.debug("slack: room owner of %s unavailable (%s)", work_item, exc)
+            return work_item
 
     def _no_channel(self, work_item: str) -> ChannelError:
         """No room to post in — nothing configured, nothing declared, or a name
@@ -2555,8 +2574,17 @@ class SlackBotChannel:
         :meth:`_say_moved` is not a courtesy — it is the only thing standing
         between somebody still typing there and silence.
 
+        A pull request bound to a work item with a declared room has no
+        conversation of its own (issue-562): it is given its room owner's, so
+        the room keeps one work item and one conversation.
+
         Called inside the caller's state lock.
         """
+        owner = self.room_owner(work_item)
+        if owner != work_item:
+            bound = self._conversation(client, state, owner, origin=origin)
+            self._leave_own_conversation(state, work_item, bound)
+            return bound
         home = self.home_for(work_item)
         if not home:
             raise self._no_channel(work_item)
@@ -2568,6 +2596,26 @@ class SlackBotChannel:
         if bound:
             return bound
         return self._open_home(client, state, work_item, home, origin=origin)
+
+    def _leave_own_conversation(
+        self, state: ChannelState, work_item: str, joined: Tuple[str, str]
+    ) -> None:
+        """Retire the conversation ``work_item`` held before it joined its room
+        owner's (issue-562 R6): a pull request that posted before its work
+        item's room existed has a thread in the central channel. Say there,
+        once, where the conversation went, then forget the binding — so the
+        next event finds none and says nothing. The pointer is best effort: the
+        event is posted in the room whether or not it lands.
+
+        Called inside the caller's state lock.
+        """
+        own = state.conversation_for(work_item)
+        if not own:
+            return
+        if own != joined and own[0] and own[1]:
+            self._say_moved(own, joined, work_item)
+        state.unbind(work_item)
+        state.save(self.state_path)
 
     def _open_home(
         self, client, state: ChannelState, work_item: str, home: str, *, origin: str
@@ -2989,7 +3037,7 @@ class SlackBotChannel:
         question_ts = ""
         if event.work_item:
             with ChannelState.locked(self.state_path, self.stores) as state:
-                before = state.conversation_for(event.work_item)
+                before = state.conversation_for(self.room_owner(event.work_item))
                 bound = self._conversation(client, state, event.work_item)
                 if before == bound and state.backfilled:
                     state.save(self.state_path)  # a 13.0.1 file, now keyed (R3.4)
@@ -3042,6 +3090,11 @@ class SlackBotChannel:
             thread = reply_to or ((bound[1] or "") if bound else "")
             kind = placement.CENTRAL
         preamble = self._preamble(event)
+        about = event.work_item and self.room_owner(event.work_item) != event.work_item
+        if about:
+            # in its work item's room, a pull request's message says so (R4)
+            label = subject_label(event.work_item)
+            preamble = replace(preamble, text=f"{label}\n{preamble.text}".strip())
         plan = self._plan(
             event,
             kind,
@@ -3076,6 +3129,8 @@ class SlackBotChannel:
             note = _note_key(event)
             if note and delivered.top:
                 self._remember_note(event, note, channel_id, plan.top.text)
+            if about and in_room and delivered.top and not plan.top.thread_ts:
+                self._remember_subject(channel_id, delivered.top, event.work_item)
         try:
             self._after_delivery(event, kind, plan, delivered, client)
         except Exception as exc:  # noqa: BLE001 — never fails a delivery
@@ -3086,6 +3141,18 @@ class SlackBotChannel:
         if bound and bound[1]:
             return PostResult(channel=self.name, ok=True, thread=bound[1])
         return PostResult(channel=self.name, ok=True, thread=delivered.top)
+
+    def _remember_subject(self, channel_id: str, ts: str, work_item: str) -> None:
+        """Keep which pull request the room message at ``ts`` is about
+        (issue-562 R5), so a reply in its thread reaches that pull request's
+        session. Best effort: a lost entry attributes the reply to the room's
+        work item, as before."""
+        try:
+            with ChannelState.locked(self.state_path, self.stores) as state:
+                state.note_subject(channel_id, ts, work_item)
+                state.save(self.state_path)
+        except Exception as exc:  # noqa: BLE001 — memory is best-effort
+            logger.debug("slack: could not remember the subject of %s (%s)", ts, exc)
 
     def _remember_gate(self, event: Event, channel_id: str, text: str) -> None:
         """Keep what an open gate's message says and where (issue-549 R11.6),
@@ -3124,7 +3191,7 @@ class SlackBotChannel:
             memory = state.delivery_for(event.work_item)
             ts = memory["gateTs"].get(node, "")
             gate = dict(memory["gateMessage"].get(node) or {})
-            bound = state.conversation_for(event.work_item)
+            bound = state.conversation_for(self.room_owner(event.work_item))
             if ts:
                 state.remember_delivery(
                     event.work_item, gateTs={node: None}, gateMessage={node: None}
@@ -3239,7 +3306,7 @@ class SlackBotChannel:
             memory = state.delivery_for(event.work_item)
             ts = memory["gateTs"].get(key, "")
             note = dict(memory["gateMessage"].get(key) or {})
-            bound = state.conversation_for(event.work_item)
+            bound = state.conversation_for(self.room_owner(event.work_item))
         in_room = bool(bound and bound[0] and not bound[1])
         kind = placement.ROOM if in_room else placement.CENTRAL
         stall = event.event_type == sessionnotes.STALL_ENDED
@@ -4549,6 +4616,23 @@ def run_socket_listener(
         client.close()
         logger.info("slack: Socket Mode listener stopped")
     return 0
+
+
+def subject_label(work_item: str) -> str:
+    """The line that opens a message about a pull request in its work item's
+    room (issue-562 R4): the pull request as ``owner/repo#n``, linked to it.
+    Built from the parsed ref and nothing else — never from an event's text."""
+    from ..sessions import WorkItemRef
+
+    try:
+        ref = WorkItemRef.parse(work_item)
+    except ValueError:
+        return strings.t("channels.slack.subject.plain", name=work_item)
+    name = f"{ref.owner}/{ref.repo}#{ref.number}"
+    url = (ref.url or "").replace("|", "%7C").replace(">", "%3E").replace("<", "%3C")
+    if not url:
+        return strings.t("channels.slack.subject.plain", name=name)
+    return strings.t("channels.slack.subject.linked", name=name, url=url)
 
 
 def _without_preamble(text: str, preamble: str) -> str:

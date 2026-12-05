@@ -156,3 +156,67 @@ def test_bound_owner_never_names_the_ref_itself(stores):
     session_link(stores)
     assert bound_owner(W, stores.portable_dir, stores.registry_dir) == ""
     assert bound_owner(PR, stores.portable_dir, stores.registry_dir) == W
+
+
+# -- which pull request a room message is about (R5) ----------------------------
+
+
+def test_room_subject_answers_only_for_a_pull_request_still_bound_to_the_room(
+    stores,
+):
+    from the_loop.channels.inbound import room_subject
+    from the_loop.channels.state import ChannelState
+
+    declare(stores)
+    session_link(stores)
+    state = ChannelState(stores=stores)
+    state.note_subject(ROOM, "1700.000002", PR)
+
+    assert room_subject(state, stores, ROOM, "1700.000002", W) == PR
+    # another message, another room, no room, no stores: the room's work item
+    assert room_subject(state, stores, ROOM, "1700.000003", W) == ""
+    assert room_subject(state, stores, "C0OTHER", "1700.000002", W) == ""
+    assert room_subject(state, stores, ROOM, "1700.000002", "") == ""
+    assert room_subject(state, None, ROOM, "1700.000002", W) == ""
+    # the room changed hands: the entry names a pull request bound elsewhere
+    assert room_subject(state, stores, ROOM, "1700.000002", V) == ""
+
+
+def test_room_subject_fails_closed_when_the_binding_cannot_be_checked(
+    stores, monkeypatch
+):
+    from the_loop.channels.inbound import room_subject
+    from the_loop.channels.state import ChannelState, ChannelStores
+
+    declare(stores)
+    session_link(stores)
+    state = ChannelState(stores=stores)
+    state.note_subject(ROOM, "1700.000002", PR)
+
+    def unreadable(self, work_item):
+        raise OSError("disk")
+
+    monkeypatch.setattr(ChannelStores, "room_owner", unreadable)
+    assert room_subject(state, stores, ROOM, "1700.000002", W) == ""
+
+
+def test_the_subject_map_is_capped_and_drops_the_oldest():
+    from the_loop.channels.state import SUBJECT_CAP, ChannelState
+
+    state = ChannelState()
+    for n in range(SUBJECT_CAP + 5):
+        state.note_subject(ROOM, f"1700.{n:06d}", PR)
+    assert len(state.subjects) == SUBJECT_CAP
+    assert state.subject_for(ROOM, "1700.000000") == ""
+    assert state.subject_for(ROOM, f"1700.{SUBJECT_CAP + 4:06d}") == PR
+
+
+def test_unbind_forgets_the_conversation_and_its_thread():
+    from the_loop.channels.state import ChannelState
+
+    state = ChannelState()
+    state.bind("1700.000001", PR, "D123")
+    state.unbind(PR)
+    assert state.conversation_for(PR) is None
+    assert state.work_item_for("1700.000001") is None
+    state.unbind(PR)  # a second call is a no-op

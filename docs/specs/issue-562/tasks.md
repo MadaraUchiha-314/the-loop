@@ -46,7 +46,7 @@ touches the inbound path.
   - _Depends on:_ none
   - _Requirements:_ 1.1, 1.4, 2.1–2.3, abuse cases S1, S2
   - _Test:_ T1, T7 — `pytest tests/test_channels_room_owner.py` (red→green), including the negative tests for a claim-only pull request and for unreadable records
-- [ ] 3. Post a bound pull request's event in the room owner's conversation
+- [x] 3. Post a bound pull request's event in the room owner's conversation
   - `SlackBotChannel` (`cli/the_loop/channels/slack.py`): the room check, the choice of
     conversation, the opening of the room and the room's kind read the room owner. The
     delivery memory, the reply thread and the notes stay under the event's own ref.
@@ -54,30 +54,32 @@ touches the inbound path.
   - _Depends on:_ 1, 2
   - _Requirements:_ 1.1–1.6, 2.4, 3.1–3.5, abuse case S3
   - _Test:_ T2 — the four regression scenarios go green; `A pull request's post leaves the room declared by its work item only`; `The full text of a pull request's comment follows in the same room`; `A pull request follows its work item when the declaration is cleared`; `A stall note of a pull request's session is posted and closed in the room`; `A question from a pull request's session is posted in the room`
-- [ ] 4. Label a message about a pull request
+- [x] 4. Label a message about a pull request
   - A short line before the short form, built from the ref: `<owner>/<repo>#<n>`, linked
     to the pull request. The wording is a new key in `cli/the_loop/strings/en.json`.
   - A message whose subject is the room owner is unchanged.
   - _Depends on:_ 3
   - _Requirements:_ 4.1, 4.2, 2.4
   - _Test:_ T1 (the label cases) and T2 — `A pull request's message in the room names and links the pull request`
-- [ ] 5. Say once where a pull request's conversation went
+- [x] 5. Say once where a pull request's conversation went
   - When the subject has a binding outside the room owner's room: post the existing
     "moved" message in the old thread, then remove the pull request's binding. A
     failed pointer is logged and does not stop the post.
   - _Depends on:_ 3
   - _Requirements:_ 6.1–6.3
   - _Test:_ T2, T10 — `A pull request with a central thread says once where its conversation went`
-- [ ] 6. Deliver a reply under a pull request's message to the right session
-  - The channel state gains a bounded local map from a labelled room message to its
-    pull request, written when the message is posted and dropped with the room's
-    conversation. A state file without the map loads.
-  - The inbound path (`cli/the_loop/channels/inbound.py`) asks the thread binding, then
-    this map, then the room's declaration. Authorization is not touched.
+- [x] 6. Deliver a reply under a pull request's message to the right session
+  - The channel state gains a capped local map from a labelled room message to its
+    pull request, written when the message is posted. An entry is used only while the
+    pull request is still bound to the room's work item. A state file without the map
+    loads.
+  - The inbound paths (`cli/the_loop/channels/inbound.py`: a message, a shortcut and a
+    button press) ask the thread binding, then this map, then the room's declaration.
+    Authorization is not touched.
   - _Depends on:_ 3, 4
   - _Requirements:_ 5.1–5.4, abuse cases S4, S5
   - _Test:_ T2, T8 — `A reply under a pull request's message reaches the pull request's session`; `… reaches the work item's session when the pull request has none`; negative tests `An unauthorized reply under a pull request's message is refused` and `A reply that names another pull request is delivered by its thread alone`
-- [ ] 7. Point the Jira mirror at the same lookup
+- [x] 7. Point the Jira mirror at the same lookup
   - `JiraChannel` (`cli/the_loop/channels/jira.py`) picks its ticket from the room
     owner. Nothing else in the mirror changes.
   - _Depends on:_ 2

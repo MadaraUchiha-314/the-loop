@@ -70,6 +70,7 @@ __all__ = [
     "PENDING_TTL_SECONDS",
     "ROOM_MODE",
     "SNAPSHOT_CAP",
+    "SUBJECT_CAP",
     "THREAD_CAP",
     "ChannelState",
     "ChannelStores",
@@ -118,6 +119,11 @@ PENDING_CAP = 50
 #: only what is new. Past the cap the OLDEST goes — forgetting one only means
 #: the next `record-context` on that thread records it whole again.
 SNAPSHOT_CAP = 200
+
+#: How many room messages are remembered as being about a pull request
+#: (issue-562). Past it the oldest goes, and a reply under that message is
+#: attributed to the room's work item, as every such reply was before.
+SUBJECT_CAP = 200
 
 #: How many work items' room-delivery memory one channel file keeps (issue-393
 #: B2). Past the cap the OLDEST goes — forgetting one only degrades that item's
@@ -463,6 +469,15 @@ class ChannelState:
     #: degrades delivery to classic (post everything, top-level), never to
     #: silence. Insertion-ordered; the cap drops the oldest.
     delivery: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    #: Room messages that are about a pull request rather than the room's own
+    #: work item (issue-562): ``<channel>:<message ts>`` → ``{workItem}``. In a
+    #: declared room a bound pull request's event is a top-level message in its
+    #: work item's conversation, so this is the only record of which pull
+    #: request a reply in that message's thread is about. Local and transient
+    #: like the delivery memory: a file without the key loads it empty, and a
+    #: lost entry sends the reply to the room's work item. Insertion-ordered;
+    #: the cap drops the oldest.
+    subjects: Dict[str, Dict[str, str]] = field(default_factory=dict)
     #: True when :meth:`load` derived a conversation from a pre-issue-312 file —
     #: the next writer saves so the file converges on the keyed shape (R3.4).
     backfilled: bool = field(default=False, repr=False, compare=False)
@@ -513,6 +528,7 @@ class ChannelState:
         # as `pending`/`snapshots` before it. A lost or absent record just means
         # RoomPolicy has no memory for that item and falls back to classic.
         delivery = raw.get("delivery")
+        subjects = raw.get("subjects")
         state = cls(
             threads={
                 str(ts): {str(k): str(v) for k, v in info.items()}
@@ -541,6 +557,11 @@ class ChannelState:
                 str(item): _delivery_record(info)
                 for item, info in (delivery or {}).items()
                 if isinstance(info, dict)
+            },
+            subjects={
+                str(key): {"workItem": str(info.get("workItem"))}
+                for key, info in (subjects or {}).items()
+                if isinstance(info, dict) and info.get("workItem")
             },
             stores=stores,
         )
@@ -631,6 +652,7 @@ class ChannelState:
                 "pending": self.pending,
                 "snapshots": self.snapshots,
                 "delivery": self.delivery,
+                "subjects": self.subjects,
             }
         kept = {
             item: record
@@ -646,6 +668,7 @@ class ChannelState:
             "pending": self.pending,
             "snapshots": self.snapshots,
             "delivery": self.delivery,
+            "subjects": self.subjects,
         }
         if kept:
             # A standing session's conversation is nobody's work item, so it
@@ -775,6 +798,41 @@ class ChannelState:
             if item and self.conversations.get(item, {}).get("thread") == oldest:
                 self.conversations.pop(item, None)
                 self._dirty_bindings.add(item)
+
+    def unbind(self, work_item: str) -> None:
+        """Forget ``work_item``'s conversation and the thread that carried it
+        (issue-562): a pull request that joined its work item's room keeps no
+        conversation of its own, and a reply in the thread it left is unmapped,
+        as the pointer left there says."""
+        if not work_item:
+            return
+        key = self._conversation_key(work_item)
+        record = self.conversations.pop(key, None)
+        if record is None:
+            return
+        self._dirty_bindings.add(key)
+        thread = record.get("thread") or ""
+        if thread and (self.threads.get(thread) or {}).get("workItem") == key:
+            self.threads.pop(thread, None)
+            self.cursors.pop(thread, None)
+
+    def note_subject(self, channel_id: str, ts: str, work_item: str) -> None:
+        """Record that the room message ``ts`` in ``channel_id`` is about
+        ``work_item`` — under the caller's lock. Past :data:`SUBJECT_CAP` the
+        oldest goes."""
+        if not (channel_id and ts and work_item):
+            return
+        key = f"{channel_id}:{ts}"
+        self.subjects.pop(key, None)
+        self.subjects[key] = {"workItem": canonical(work_item)}
+        while len(self.subjects) > SUBJECT_CAP:
+            self.subjects.pop(next(iter(self.subjects)), None)
+
+    def subject_for(self, channel_id: str, ts: str) -> str:
+        """The pull request the room message ``ts`` is about, or ``""``."""
+        if not (channel_id and ts):
+            return ""
+        return (self.subjects.get(f"{channel_id}:{ts}") or {}).get("workItem", "")
 
     def _conversation_key(self, work_item: str) -> str:
         """The key ``work_item``'s conversation is held under (issue-549 R11.3).
