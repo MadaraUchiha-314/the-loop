@@ -87,6 +87,8 @@ class RecordingWorkspace(Workspace):
     def prepare(self, target, slug, *, branch=None, require_branch=False, timeout=None):
         self.calls.append((f"{target.owner}/{target.repo}", slug, branch))
         self.required.append(require_branch)
+        if isinstance(self.error, BaseException):
+            raise self.error
         if self.error is not None:
             raise WorkspaceError(self.error)
         path = self.checkout or self.clone_dir(target, slug)
@@ -585,3 +587,30 @@ def test_a_pull_request_session_in_its_work_items_repository_requires_its_branch
         "feature/x",
     )
     assert workspace.required == [True, False]
+
+
+def test_a_filesystem_error_fails_the_respawn_visibly(tmp_path, events, comments):
+    """
+    Feature: A respawn that cannot get a checkout fails visibly
+    Scenario: A filesystem error while preparing the checkout fails the respawn visibly
+      Given a workspace whose prepare step raises PermissionError (a read-only or full disk)
+      And a work item whose recorded checkout is gone
+      When an event finds the session dead
+      Then no harness is started
+      And `session.respawn_failed` carries reason `workspace-failed`
+      And one marked comment on the work item says the checkout is gone
+    Requirement: docs/specs/issue-564/bugfix.md#requirement-2
+    """
+    missing = tmp_path / "gone"
+    workspace = RecordingWorkspace(
+        tmp_path / "ws", error=PermissionError(13, "Permission denied")
+    )
+    tmux = DeadTmux()
+    dispatcher = make_dispatcher(tmp_path, tmux, workspace=workspace)
+    register(dispatcher, missing)
+
+    dispatcher.handle(comment_event())
+    assert wait_until(lambda: comments)
+    dispatcher.stop()
+
+    _assert_failed_visibly(tmux, events, comments, "workspace-failed", missing)

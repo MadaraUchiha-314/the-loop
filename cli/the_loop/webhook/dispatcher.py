@@ -5636,7 +5636,10 @@ class Dispatcher:
                     timeout=self.config.dispatch_timeout_seconds,
                 )
             )
-        except WorkspaceError as exc:
+        except (WorkspaceError, OSError) as exc:
+            # OSError too: making the checkout's parent directories can fail on
+            # a full or read-only disk, and that must take the same visible
+            # path rather than escape to the worker as a retryable crash.
             return self._respawn_without_checkout(
                 session, routed, owner, "workspace-failed", str(exc)
             )
