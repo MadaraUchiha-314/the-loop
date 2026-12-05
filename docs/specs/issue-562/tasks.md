@@ -62,8 +62,8 @@ touches the inbound path.
   - _Requirements:_ 4.1, 4.2, 2.4
   - _Test:_ T1 (the label cases) and T2 — `A pull request's message in the room names and links the pull request`
 - [x] 5. Say once where a pull request's conversation went
-  - When the subject has a binding outside the room owner's room: post the existing
-    "moved" message in the old thread, then remove the pull request's binding. A
+  - When the subject has a binding outside the room owner's room: post a pointer in the
+    old thread (a string of its own), then remove the pull request's binding. A
     failed pointer is logged and does not stop the post.
   - _Depends on:_ 3
   - _Requirements:_ 6.1–6.3
@@ -75,7 +75,8 @@ touches the inbound path.
     loads.
   - The inbound paths (`cli/the_loop/channels/inbound.py`: a message, a shortcut and a
     button press) ask the thread binding, then this map, then the room's declaration.
-    Authorization is not touched.
+    The speaker check also reads the room work item's roster for such a reply, so a
+    collaborator on the work item is heard as before.
   - _Depends on:_ 3, 4
   - _Requirements:_ 5.1–5.4, abuse cases S4, S5
   - _Test:_ T2, T8 — `A reply under a pull request's message reaches the pull request's session`; `… reaches the work item's session when the pull request has none`; negative tests `An unauthorized reply under a pull request's message is refused` and `A reply that names another pull request is delivered by its thread alone`

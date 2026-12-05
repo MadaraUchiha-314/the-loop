@@ -292,24 +292,36 @@ def speaker_for(
     config: SlackChannelConfig,
     cli_config: Optional[Mapping],
     bot: Optional[SlackBotChannel] = None,
+    room_work_item: str = "",
 ) -> Speaker:
     """``author`` (a member id) against the two lists, in that order: the
     allow-list (:func:`_authorized`) and — only for the work item the message
     was attributed to (R7.5) — that item's roster by Slack id. A roster that
     cannot be read, a store with no such method, or a standing session's
-    thread read as *not a collaborator*: fail closed."""
+    thread read as *not a collaborator*: fail closed.
+
+    ``room_work_item`` is the work item whose declared room the message was
+    typed in, when the message was attributed to a pull request that room
+    carries. Its roster is read as well: before a room carried its pull
+    requests, the same reply was a message on that work item, and a
+    collaborator there was heard."""
     authorized = _authorized(author, config, cli_config)
     collaborator = False
     login = ""
     if not authorized and author and work_item and not parse_standing_ref(work_item):
         roster = _roster(cli_config, bot)
         try:
-            if roster is not None and roster.is_collaborator_slack(author, work_item):
+            for item in (work_item, room_work_item):
+                if not item or roster is None:
+                    continue
+                if not roster.is_collaborator_slack(author, item):
+                    continue
                 collaborator = True
-                for record in roster.list(work_item):
+                for record in roster.list(item):
                     if getattr(record, "slack", "") == author:
                         login = str(getattr(record, "login", "") or "")
                         break
+                break
         except (AttributeError, OSError, ValueError) as exc:  # fail closed
             logger.debug("could not read %s's roster: %s", work_item, exc)
             collaborator = False
@@ -437,7 +449,7 @@ def room_subject(
     room_work_item: str,
 ) -> str:
     """The pull request a message in the thread ``thread`` of a declared room
-    is about, or ``""`` (issue-562 R5).
+    is about, or ``""``.
 
     In its work item's room a bound pull request has no thread of its own: its
     events are top-level messages, and the channel remembers which message is
@@ -507,7 +519,14 @@ def process_reply(
     # list denies everyone. A collaborator attempting a binding act is told
     # so, because they are on the roster and learn nothing they did not know
     # (R5.3).
-    speaker = speaker_for(reply.author, reply.work_item, config, cli_config, bot)
+    speaker = speaker_for(
+        reply.author,
+        reply.work_item,
+        config,
+        cli_config,
+        bot,
+        room_work_item=reply.room_work_item,
+    )
     if not speaker.authorized and not speaker.collaborator:
         return _drop(reply, "unauthorized-actor", level="warning", actor=reply.author)
     if speaker.authorized:
@@ -1638,8 +1657,8 @@ def handle_socket_event(
                 create_issue=create_issue,
             )
     bound = state.work_item_for(thread) or "" if thread else ""
-    # A reply under a message about a pull request is that pull request's
-    # (issue-562 R5); it is still a message from the room.
+    # A reply under a message about a pull request is that pull request's; it
+    # is still a message from the room.
     subject = (
         ""
         if bound or thread == ts
@@ -1675,6 +1694,7 @@ def handle_socket_event(
         channel_id=channel_id,
         addressed=addressed,
         files=_files_of(event),
+        room_work_item=room_work_item if subject else "",
     )
     if work_item and ts and seen and _ts_key(ts) <= _ts_key(seen):
         # Already processed — by the catch-up read after a reconnect, or by a
@@ -1770,12 +1790,9 @@ def _shortcut_reply(
     if thread != ts and not _TS_RE.match(thread):
         return None
     room = bot.stores.declared_work_item(channel_id) if bot.stores is not None else ""
-    work_item = (
-        (state.work_item_for(thread) if thread != ts else "")
-        or room_subject(state, bot.stores, channel_id, thread, room)
-        or room
-        or ""
-    )
+    bound = state.work_item_for(thread) if thread != ts else ""
+    subject = "" if bound else room_subject(state, bot.stores, channel_id, thread, room)
+    work_item = bound or subject or room or ""
     if not work_item and thread == ts:
         work_item = state.work_item_for(ts) or room or ""
     return InboundReply(
@@ -1787,6 +1804,7 @@ def _shortcut_reply(
         ts=ts,
         channel_id=channel_id,
         addressed=True,  # a shortcut is the typed mention (R6.2)
+        room_work_item=room if subject else "",
     )
 
 
@@ -1878,7 +1896,14 @@ def handle_message_action(
         # sees nothing and a collaborator is told the act is not theirs.
         if not reply.work_item:
             return _drop(reply, "unmapped")
-        speaker = speaker_for(member, reply.work_item, config, cli_config, bot)
+        speaker = speaker_for(
+            member,
+            reply.work_item,
+            config,
+            cli_config,
+            bot,
+            room_work_item=reply.room_work_item,
+        )
         if not speaker.authorized and not speaker.collaborator:
             return _drop(reply, "unauthorized-actor", level="warning", actor=member)
         if not speaker.may("decision.recorded"):
@@ -2080,8 +2105,9 @@ def handle_socket_action(
     bound = state.work_item_for(thread) or "" if thread else ""
     room = stores.declared_work_item(channel_id) if channel_id else ""
     # A press on a pull request's own message in its work item's room is that
-    # pull request's (issue-562 R5), as a reply in its thread is.
-    work_item = bound or room_subject(state, stores, channel_id, thread, room) or room
+    # pull request's, as a reply in its thread is.
+    subject = "" if bound else room_subject(state, stores, channel_id, thread, room)
+    work_item = bound or subject or room
     if action_id == EXECUTE_ACTION and isinstance(message, Mapping):
         # Execute on the phase-selection control (issue-393 R9.1): the press
         # composes the keyword AND the boxes as the payload's `state.values`
@@ -2102,6 +2128,7 @@ def handle_socket_action(
             or ""
         ),
         channel_id=channel_id,
+        room_work_item=room if subject else "",
     )
     bot = SlackBotChannel(
         config, state_path, client_factory=client_factory, cli_config=cli_config

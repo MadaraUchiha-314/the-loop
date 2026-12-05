@@ -534,6 +534,7 @@ def test_a_pull_request_with_a_central_thread_says_once_where_its_conversation_w
     pointers = [p for p in later if p["thread_ts"] == old_thread]
     assert len(pointers) == 1 and pointers[0]["channel"] == CENTRAL
     assert PR in pointers[0]["text"] and ROOM in pointers[0]["text"]
+    assert "the work item it delivers" in pointers[0]["text"]
     in_room = [p["text"] for p in later if p["channel"] == ROOM]
     assert any("first in the room" in text for text in in_room)
     assert any("second in the room" in text for text in in_room)
@@ -663,6 +664,47 @@ def test_an_unauthorized_reply_under_a_pull_requests_message_is_refused(
 
     assert under_pr["outcome"] == under_w["outcome"] == "unauthorized-actor"
     assert sink.delivered == [] and sink.recorded == []
+
+
+def test_a_collaborator_on_the_work_item_is_still_heard_under_a_pull_requests_message(
+    tmp_path, slack
+):
+    """
+    Feature: a pull request's events are posted in its work item's declared room
+      Scenario: A collaborator on the work item is still heard under a pull request's message
+        Given a Slack member who is a collaborator on octo/hub#764 and not authorized
+        And a comment on the bound pull request was posted in the declared room
+        When that member replies in the message's thread
+        Then the reply is heard, as it was when every room reply was the work item's
+        And a collaborator on another work item is refused there
+
+    Requirement: docs/specs/issue-562/bugfix.md R5.3
+    """
+    from the_loop.collaborators import CollaboratorStore
+
+    config = room_scene(tmp_path, publish=["work-item.reply"])
+    ts = _labelled_message(config, slack)
+    roster = CollaboratorStore(root_of(config) / "portable")
+    roster.add(W, slack="UCOLLAB", actor=OPERATOR)
+    roster.add(V, slack="UOTHER", actor=OPERATOR)
+    sink = Sink()
+
+    heard = socket(
+        config,
+        _message("use --retries", ts="1700.000600", thread=ts, user="UCOLLAB"),
+        sink,
+        slack,
+    )
+    refused = socket(
+        config,
+        _message("ship it", ts="1700.000700", thread=ts, user="UOTHER"),
+        sink,
+        slack,
+    )
+
+    assert heard["outcome"] == "processed"
+    assert sink.refs == [PR]
+    assert refused["outcome"] == "unauthorized-actor"
 
 
 def test_a_reply_that_names_another_pull_request_is_delivered_by_its_thread_alone(

@@ -1,4 +1,4 @@
-"""Whose room an event belongs in (issue-562).
+"""Whose room an event belongs in.
 
 A collaboration channel is declared on a work item, never on the pull requests
 that deliver it, while several publishers put a pull request's own ref on the
@@ -7,9 +7,9 @@ declaration: *which ref's room is this?* The ref itself when it declared one;
 else the work item it is bound to, when that one did; else the ref itself, which
 is what every channel answered before.
 
-"Bound" is what issue-560 made it: a record the-loop wrote says the pull request
-delivers the work item — this machine's session records, then the pull-request
-ledgers of the portable records, in the dispatcher's order. A branch name, a
+"Bound" means a record the-loop wrote says the pull request delivers the work
+item — this machine's session records, then the pull-request ledgers of the
+portable records, in the dispatcher's order, as for a collaborator grant. A branch name, a
 body and a closing reference are not read here.
 
 Every failure answers the ref itself: an event whose owner cannot be found goes

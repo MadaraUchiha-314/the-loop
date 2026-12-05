@@ -835,8 +835,10 @@ flowchart LR
   The channel remembers which room message is about which pull request in a local,
   capped map (`subjects` in its state file), and uses an entry only while the records
   still bind that pull request to the room's work item; a lost or stale entry means the
-  work item, as before. Who may speak and what counts as addressed are decided first
-  and are unchanged. WHEN the work item has no declared room, or the pull request is
+  work item, as before. What counts as addressed is decided first and is unchanged,
+  and the same people are heard: the speaker check reads the pull request's roster and
+  the room work item's, so a collaborator on the work item is heard under such a
+  message as under any other in the room. WHEN the work item has no declared room, or the pull request is
   bound to nothing, THEN nothing changes; an instance with no declaration at all never
   reads the bound records. Every failed lookup answers the ref itself. The inner loop's
   gate messages are published under the work item's ref and were already in the room.

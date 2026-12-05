@@ -120,8 +120,8 @@ PENDING_CAP = 50
 #: the next `record-context` on that thread records it whole again.
 SNAPSHOT_CAP = 200
 
-#: How many room messages are remembered as being about a pull request
-#: (issue-562). Past it the oldest goes, and a reply under that message is
+#: How many room messages are remembered as being about a pull request.
+#: Past it the oldest goes, and a reply under that message is
 #: attributed to the room's work item, as every such reply was before.
 SUBJECT_CAP = 200
 
@@ -338,8 +338,8 @@ class ChannelStores:
         return record.target if record else ""
 
     def room_owner(self, work_item: str) -> str:
-        """The ref whose declared room ``work_item``'s events belong in
-        (issue-562): itself, or the work item the-loop's records bind it to
+        """The ref whose declared room ``work_item``'s events belong in:
+        itself, or the work item the-loop's records bind it to
         when that one declared a room and it did not.
 
         The bound records are read only when some work item declared a room at
@@ -470,7 +470,7 @@ class ChannelState:
     #: silence. Insertion-ordered; the cap drops the oldest.
     delivery: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     #: Room messages that are about a pull request rather than the room's own
-    #: work item (issue-562): ``<channel>:<message ts>`` → ``{workItem}``. In a
+    #: work item: ``<channel>:<message ts>`` → ``{workItem}``. In a
     #: declared room a bound pull request's event is a top-level message in its
     #: work item's conversation, so this is the only record of which pull
     #: request a reply in that message's thread is about. Local and transient
@@ -800,8 +800,8 @@ class ChannelState:
                 self._dirty_bindings.add(item)
 
     def unbind(self, work_item: str) -> None:
-        """Forget ``work_item``'s conversation and the thread that carried it
-        (issue-562): a pull request that joined its work item's room keeps no
+        """Forget ``work_item``'s conversation and the thread that carried it:
+        a pull request that joined its work item's room keeps no
         conversation of its own, and a reply in the thread it left is unmapped,
         as the pointer left there says."""
         if not work_item:

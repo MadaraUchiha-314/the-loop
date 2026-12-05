@@ -2507,8 +2507,8 @@ class SlackBotChannel:
         path, so a thread root, a reply and an acknowledgment can never end up in
         different rooms.
 
-        The declaration is read on the work item's **room owner** (issue-562): a
-        pull request the-loop's records bind to a work item belongs in that
+        The declaration is read on the work item's **room owner**: a pull
+        request the-loop's records bind to a work item belongs in that
         work item's room, because a declaration is never stored on the pull
         request.
         """
@@ -2519,8 +2519,8 @@ class SlackBotChannel:
         return self.central_channel()
 
     def room_owner(self, work_item: str) -> str:
-        """The ref whose room and conversation ``work_item``'s events use
-        (issue-562): itself, or the work item it delivers when that one
+        """The ref whose room and conversation ``work_item``'s events use:
+        itself, or the work item it delivers when that one
         declared a room. Everything else about an event — its label, its
         delivery memory, the session a reply reaches — stays the event's own
         ref's. A lookup that fails answers the ref itself."""
@@ -2575,7 +2575,7 @@ class SlackBotChannel:
         between somebody still typing there and silence.
 
         A pull request bound to a work item with a declared room has no
-        conversation of its own (issue-562): it is given its room owner's, so
+        conversation of its own: it is given its room owner's, so
         the room keeps one work item and one conversation.
 
         Called inside the caller's state lock.
@@ -2601,7 +2601,7 @@ class SlackBotChannel:
         self, state: ChannelState, work_item: str, joined: Tuple[str, str]
     ) -> None:
         """Retire the conversation ``work_item`` held before it joined its room
-        owner's (issue-562 R6): a pull request that posted before its work
+        owner's: a pull request that posted before its work
         item's room existed has a thread in the central channel. Say there,
         once, where the conversation went, then forget the binding — so the
         next event finds none and says nothing. The pointer is best effort: the
@@ -2613,7 +2613,17 @@ class SlackBotChannel:
         if not own:
             return
         if own != joined and own[0] and own[1]:
-            self._say_moved(own, joined, work_item)
+            # the work item's "moved" line would call the room the pull
+            # request's own declared channel, which it is not
+            self.say(
+                own[1],
+                strings.t(
+                    "channels.slack.moved.to-owner",
+                    work_item=work_item,
+                    channel=joined[0],
+                ),
+                own[0],
+            )
         state.unbind(work_item)
         state.save(self.state_path)
 
@@ -3035,9 +3045,11 @@ class SlackBotChannel:
         bound: Optional[Tuple[str, str]] = None
         reply_to = ""
         question_ts = ""
+        owner = event.work_item
         if event.work_item:
             with ChannelState.locked(self.state_path, self.stores) as state:
-                before = state.conversation_for(self.room_owner(event.work_item))
+                owner = self.room_owner(event.work_item)
+                before = state.conversation_for(owner)
                 bound = self._conversation(client, state, event.work_item)
                 if before == bound and state.backfilled:
                     state.save(self.state_path)  # a 13.0.1 file, now keyed (R3.4)
@@ -3090,9 +3102,9 @@ class SlackBotChannel:
             thread = reply_to or ((bound[1] or "") if bound else "")
             kind = placement.CENTRAL
         preamble = self._preamble(event)
-        about = event.work_item and self.room_owner(event.work_item) != event.work_item
+        about = bool(event.work_item) and owner != event.work_item
         if about:
-            # in its work item's room, a pull request's message says so (R4)
+            # in its work item's room, a pull request's message says so
             label = subject_label(event.work_item)
             preamble = replace(preamble, text=f"{label}\n{preamble.text}".strip())
         plan = self._plan(
@@ -3143,8 +3155,8 @@ class SlackBotChannel:
         return PostResult(channel=self.name, ok=True, thread=delivered.top)
 
     def _remember_subject(self, channel_id: str, ts: str, work_item: str) -> None:
-        """Keep which pull request the room message at ``ts`` is about
-        (issue-562 R5), so a reply in its thread reaches that pull request's
+        """Keep which pull request the room message at ``ts`` is about, so a
+        reply in its thread reaches that pull request's
         session. Best effort: a lost entry attributes the reply to the room's
         work item, as before."""
         try:
@@ -4620,7 +4632,7 @@ def run_socket_listener(
 
 def subject_label(work_item: str) -> str:
     """The line that opens a message about a pull request in its work item's
-    room (issue-562 R4): the pull request as ``owner/repo#n``, linked to it.
+    room: the pull request as ``owner/repo#n``, linked to it.
     Built from the parsed ref and nothing else — never from an event's text."""
     from ..sessions import WorkItemRef
 

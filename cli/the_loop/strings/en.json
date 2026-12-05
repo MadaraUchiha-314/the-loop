@@ -249,6 +249,7 @@
   "channels.slack.kind.public": "public channel",
   "channels.slack.mention.line": "👋 {mentions}",
   "channels.slack.moved": "the-loop: {work_item}'s conversation has moved to its declared collaboration channel (<#{channel}>). Replies here no longer reach it — continue there.",
+  "channels.slack.moved.to-owner": "the-loop: updates about {work_item} are now posted in the collaboration channel of the work item it delivers (<#{channel}>). Replies here no longer reach it — continue there.",
   "channels.slack.posting.gateway-off": "{env} is unset and the gateway at {url} reports posting {posting}",
   "channels.slack.posting.no-gateway": "{env} is unset and no gateway block is configured",
   "channels.slack.press.command-recorded": "recorded on {where} — the loop runs it on its next ingress",

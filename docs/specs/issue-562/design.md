@@ -58,8 +58,8 @@ flowchart LR
     as `<owner>/<repo>#<n>` and links to it. *Open on GitHub* opens the comment or the
     pull request, as today.
   - The first time a pull request with a central thread posts in the room, the old
-    thread gets one message saying where the conversation went. It is the same message
-    a moved work item leaves today, naming the pull request.
+    thread gets one message saying where the conversation went: the room of the work
+    item the pull request delivers.
   - A reply in the thread of a labelled message reaches the pull request's own session
     when it has one, else the work item's session. The delivery names the pull request
     in both cases. The reply is recorded on the pull request, as a reply in the pull
@@ -133,8 +133,9 @@ The work item's own messages are not labelled and do not change (criterion 2.4).
 
 A pull request that posted before the fix, or before the room was declared, has a thread
 in the central channel. On its next event the channel sees a binding for the subject
-outside the room owner's room. It posts the existing "moved" message in the old thread
-and removes the pull request's binding. The next event finds no binding, so the message
+outside the room owner's room. It posts a pointer in the old thread and removes the pull
+request's binding. The pointer has its own wording, because the room is the work item's
+declared channel and not the pull request's. The next event finds no binding, so the message
 is posted once (criterion 6.2).
 
 The pointer is best effort, as it is for a work item today. A failure is logged and the
@@ -206,9 +207,13 @@ Slack message, described under *Interfaces*.
 
 ## Security design
 
-- **AuthN/AuthZ:** No change. Who may speak in a room, and what counts as addressed to
-  the-loop, are decided by the existing checks before a reply is attributed. The new map
-  is read after them and only chooses a destination.
+- **AuthN/AuthZ:** The same people are heard as today. What counts as addressed to
+  the-loop is decided before a reply is attributed. The speaker check runs on the ref
+  the reply is attributed to, so one case needs care: a collaborator on W who replies
+  under a labelled message. Today that reply is W's and the collaborator is heard. So
+  for a reply attributed to a pull request through W's room, the check reads W's roster
+  as well as the pull request's. It reads no other roster, and what a collaborator may
+  do does not change.
 - **Input validation & injection surfaces:** The label is built from a parsed ref, not
   from text a person wrote. The map is written only by the channel, when it posts. A
   reply's text is never read to choose a session.

@@ -348,7 +348,7 @@ class JiraChannel:
 
     def room_owner(self, work_item: str) -> str:
         """The ref whose ``jira@`` room ``work_item``'s events are mirrored to
-        (issue-562): itself, or the work item the-loop's records bind it to
+        — itself, or the work item the-loop's records bind it to
         when that one declared a room. The same lookup the Slack channel asks;
         the bound records are read only when some mirror is declared."""
         if self._declared(work_item):

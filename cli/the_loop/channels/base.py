@@ -176,6 +176,12 @@ class InboundReply:
     #: reaches the session beside the words. A message without files carries
     #: the empty tuple, and nothing downstream changes for it.
     files: Tuple[Mapping[str, Any], ...] = ()
+    #: The work item whose declared room this message was typed in, when the
+    #: message was attributed to a pull request that work item's room carries:
+    #: a reply under a message about that pull request. Whoever may speak in
+    #: the room about the work item may speak about its pull requests there,
+    #: so the speaker check reads this roster too. Empty everywhere else.
+    room_work_item: str = ""
 
 
 class Channel(Protocol):
