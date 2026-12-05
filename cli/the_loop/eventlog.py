@@ -118,6 +118,7 @@ _EVENT_NAMES: Tuple[str, ...] = (
     "session.choice_refused",
     "session.spawn_deferred",
     "session.respawned",
+    "session.respawn_failed",
     "session.respawn_averted",
     "session.resume_failed",
     "session.restarted",

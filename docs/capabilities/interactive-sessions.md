@@ -109,6 +109,24 @@ still carrying the key is warned about and otherwise ignored).
   conversation with a newly minted id, emitting `session.resume_failed` and
   `resumed: false` — never a silently-successful dispatch into a dead pane
   (issue-89).
+- WHEN a session is respawned AND its recorded checkout is not an existing directory
+  (`the-loop sessions cleanup` deleted it) THEN — after the harness adapter is found and
+  before the lifecycle hook, trust seeding, the resume or the spawn — the dispatcher
+  SHALL prepare the checkout again with the same workspace step a first spawn uses: for
+  the repository of the session's **own** ref (never the event payload's), the same
+  slug, and the event's pull-request head branch only when that event is in the same
+  repository. It emits `workspace.prepared` with `respawn: true`, and the respawned
+  session runs in, and records, the prepared directory. WHEN no workspace root is
+  configured, no repository can be named, or the workspace step fails THEN nothing is
+  started: the dispatcher emits `session.respawn_failed` (`reason`: `no-workspace` |
+  `no-repository` | `workspace-failed`), posts **one** marked comment on the owning work
+  item saying the checkout is gone and how to recover, tells the work item's session
+  `respawn-failed` for a pull request's endpoint, and keeps the delivery claimed — a
+  person's next event is the retry, so a failure never loops (issue-564).
+- IF the working directory given to a tmux spawn or resume does not exist THEN the tmux
+  runner SHALL fail the spawn, naming the directory, before running any tmux command —
+  `new-session -c` would otherwise fall back to `$HOME` without an error, where the
+  harness stops at its folder-trust prompt (issue-564).
 - WHEN a tmux session is spawned THEN tmux's `remain-on-exit` SHALL be set on it
   (`routing.tmux.remainOnExit`, best-effort — an older tmux that rejects it only
   warns), so the pane and its scrollback survive the harness process exiting. A
@@ -256,7 +274,8 @@ still carrying the key is warned about and otherwise ignored).
   **skipped entirely** when the value is already correct, and are never applied to a
   file that does not parse as JSON. Applied changes emit `workspace.trusted` naming
   **every** directory that was trusted; a failure warns, emits `workspace.trust_failed`
-  and still spawns. A harness with no such config surface (cursor-agent) is a silent
+  and still spawns. A directory that does not exist is never trusted and never
+  reported as `workspace.trusted`: it emits `workspace.trust_failed` (issue-564). A harness with no such config surface (cursor-agent) is a silent
   no-op.
 - WHEN a session is spawned or respawned THEN — in that same pre-spawn step, before any
   harness start — **the-loop's own plugin** SHALL be enabled in the harness's user
@@ -672,6 +691,7 @@ belongs to does not.
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
+| issue-564 | **A respawn re-prepares a missing checkout** (2026-12-04): after `sessions cleanup` deleted a work item's checkout, the next event respawned the harness into the missing path; tmux fell back to `$HOME`, the harness stopped at its folder-trust prompt, and the log still said `workspace.trusted` and `session.respawned`. The respawn now prepares the checkout again (`workspace.prepared`, `respawn: true`) or fails visibly (`session.respawn_failed` plus one comment on the work item, no retry); trust is never seeded for a missing directory; and the tmux runner refuses to spawn into one | [spec](../specs/issue-564/), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/564) |
 | issue-551 | **A session never goes idle unnoticed** (2026-11-20): harness hooks record each turn's start and end; one watcher in the control-plane service derives every session's state from the event log, nudges a stalled session up to `routing.watchdog.maxNudges` times per node visit, then publishes `session.stalled` once; `the-loop wait` declares a wait that covers one stop; an ask's default is taken at its deadline and an ask with no deadline is reminded once. A session with no turn record is `not watched` | [spec](../specs/issue-551/), [decision-155](../decisions/decision-155.md), [process-graph](process-graph.md), [channels](channels.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/551) |
 | issue-533 | **Opt-in session credentials, never on argv** (2026-11-17): `env.sessionCredentials` lets an operator hand sessions named credentials, each from its own daemon-side source (`from`, for a narrower token) and optionally scoped to `repositories`. The value reaches the pane through a `0600` file a fixed `sh` loader reads, deletes and `exec`s past, so it is on no argv and in no tmux environment. The drift check treats an inherited name as expected, so a rotation reads `stale`. The service masks every value in session text, the event log masks it too, and `status`/`sessions list` show who holds what by fingerprint | [spec](../specs/issue-533/), [config](../config/cli/index.md#env-sessioncredentials), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/533) |
 | issue-482 | **A spawned session receives no secret** (2026-10-13, with [issue-485](https://github.com/MadaraUchiha-314/the-loop/issues/485)): `env.file` is the daemon's environment, not a session's. A pane gets the-loop's three identifiers plus the non-secret names `env.sessionPassthrough` lists (a credential name is refused); every other `env.file` name and every credential name is stripped with `env -u` and kept out of the tmux client's environment, so neither `ps` nor a tmux server a spawn started shows a token — before this, `-e GH_TOKEN=…` sat in the server's process name for days. Session-side verbs in a daemon-spawned session never fall back in-process, and `ask` got a service route (`POST /api/v1/sessions/ask`). `status` and `sessions restart` compare a pane against the boundary, so a pane an earlier version handed a token reads as stale until it is relaunched | [spec](../specs/issue-482/), [cli](cli.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/482) |

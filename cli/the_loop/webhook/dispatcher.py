@@ -5429,6 +5429,17 @@ class Dispatcher:
             if endpoint_owner is not None:
                 self._notify_owner(endpoint_owner, work_item, "respawn-failed")
             return False
+        # The recorded checkout may be gone — `sessions cleanup` deletes it and
+        # a later event still finds the record (issue-564). Make it again the way
+        # a first spawn does, or stop here: started in a missing directory, the
+        # harness lands in $HOME and stalls at its folder-trust prompt.
+        cwd = self._respawn_checkout(session, routed, owner or work_item)
+        if cwd is None:
+            if endpoint_owner is not None:
+                self._notify_owner(endpoint_owner, work_item, "respawn-failed")
+            return False
+        if cwd != session.cwd:
+            session = replace(session, cwd=cwd)
         # Before EITHER respawn path starts a harness process — the resume
         # attempt below included — give it the same pre-flight a first spawn
         # gets, so the one path that recovers a dead session is not the one
@@ -5572,6 +5583,145 @@ class Dispatcher:
                 tmux_target=respawned.tmux_target or "",
             )
         return True
+
+    def _respawn_checkout(
+        self, session: Session, routed: RoutedEvent, owner: WorkItemRef
+    ) -> Optional[str]:
+        """The directory a respawn of ``session`` runs in, or None (issue-564).
+
+        An existing recorded checkout is returned untouched. A missing one is
+        prepared again by the workspace, exactly as a first spawn prepares it:
+        same repository, same slug, so the path — and the harness transcript a
+        resume looks up by it — matches. The repository is the session's own
+        ref's, never the event's: an event from a pull request in another
+        repository can reach this session. The event's head branch is used only
+        when the event is in that same repository.
+
+        None means the checkout cannot be had; the failure is already recorded
+        and the work item told (:meth:`_respawn_without_checkout`).
+        """
+        if session.cwd and os.path.isdir(session.cwd):
+            return session.cwd
+        if self.workspace is None:
+            return self._respawn_without_checkout(
+                session, routed, owner, "no-workspace", ""
+            )
+        target = self._repo_target(_repo_payload(session.work_item, self.cli_config))
+        if target is None:
+            return self._respawn_without_checkout(
+                session, routed, owner, "no-repository", ""
+            )
+        event_target = self._repo_target(routed.payload)
+        same_repository = event_target is not None and (
+            event_target.rel_path.as_posix().lower()
+            == target.rel_path.as_posix().lower()
+        )
+        branch = _pr_head_ref(routed) if same_repository else None
+        try:
+            checkout = str(
+                self.workspace.prepare(
+                    target,
+                    session.work_item.slug,
+                    branch=branch,
+                    timeout=self.config.dispatch_timeout_seconds,
+                )
+            )
+        except WorkspaceError as exc:
+            return self._respawn_without_checkout(
+                session, routed, owner, "workspace-failed", str(exc)
+            )
+        if not os.path.isdir(checkout):
+            return self._respawn_without_checkout(
+                session,
+                routed,
+                owner,
+                "workspace-failed",
+                f"the workspace returned {checkout!r}, which does not exist",
+            )
+        logger.info(
+            "the checkout of %s at %s was gone; prepared it again at %s before "
+            "respawning its session",
+            session.work_item.ref,
+            session.cwd,
+            checkout,
+        )
+        eventlog.emit(
+            "workspace.prepared",
+            work_item=session.work_item.ref,
+            strategy=self.workspace.strategy,
+            checkout=checkout,
+            branch=branch or None,
+            respawn=True,
+        )
+        return checkout
+
+    def _respawn_without_checkout(
+        self,
+        session: Session,
+        routed: RoutedEvent,
+        owner: WorkItemRef,
+        reason: str,
+        error: str,
+    ) -> None:
+        """Record a respawn that has no checkout to run in, and tell the work item.
+
+        Nothing is spawned. Like :meth:`_skip_occupied` the delivery id stays
+        claimed: a retry would post the same comment again, and a person's next
+        event is the retry. The comment is best-effort and never raises; on a
+        work item that is not on GitHub it is not posted, and the event stands.
+        """
+        logger.error(
+            "cannot respawn the session of %s: its checkout %s is gone and could "
+            "not be prepared again (%s%s). Nothing was started",
+            session.work_item.ref,
+            session.cwd,
+            reason,
+            f": {error}" if error else "",
+        )
+        eventlog.emit(
+            "session.respawn_failed",
+            level="error",
+            work_item=session.work_item.ref,
+            harness=session.harness,
+            cwd=session.cwd,
+            reason=reason,
+            error=error or None,
+            gh_event=routed.event,
+            delivery_id=routed.delivery_id or None,
+            will_retry=False,
+        )
+        body = strings.t(
+            "webhook.dispatcher.respawn.checkout-missing",
+            ref=session.work_item.ref,
+            cwd=session.cwd,
+            # Keyed by the event's `reason` (no-workspace | no-repository |
+            # workspace-failed); only the last one carries {error}.
+            why=strings.section("webhook.dispatcher.respawn.why")[reason].format(
+                error=error
+            ),
+            recovery=(
+                strings.t("webhook.dispatcher.respawn.recovery.retry", ref=owner.ref)
+                if reason == "workspace-failed"
+                else strings.t(
+                    "webhook.dispatcher.respawn.recovery.reset", ref=owner.ref
+                )
+            ),
+        )
+        try:
+            ok, failure = post_issue_comment(
+                owner, mark_self_authored(body), api=self.config.control.github
+            )
+            if not ok:
+                logger.warning(
+                    "could not tell %s that its checkout is gone: %s",
+                    owner.ref,
+                    failure,
+                )
+        except Exception:  # noqa: BLE001 — the event above already stands
+            logger.exception(
+                "posting the missing-checkout comment on %s raised", owner.ref
+            )
+        return None
 
     def _deliver_into_occupant(
         self,
@@ -5854,10 +6004,18 @@ class Dispatcher:
         event log. Never raises.
         """
         harness = adapter.name or adapter.binary
-        try:
-            result = adapter.prepare_environment(cwd, self._trust_root())
-        except Exception as exc:  # an adapter bug must not wedge a work item
-            result = TrustResult(ok=False, error=str(exc))
+        if not os.path.isdir(cwd):
+            # Nothing is trusted for a path that does not exist, and the audit
+            # trail must not say it was (issue-564, R3): that report is what hid
+            # a respawn into a deleted checkout.
+            result = TrustResult(
+                ok=False, error=f"the directory {cwd!r} does not exist"
+            )
+        else:
+            try:
+                result = adapter.prepare_environment(cwd, self._trust_root())
+            except Exception as exc:  # an adapter bug must not wedge a work item
+                result = TrustResult(ok=False, error=str(exc))
         if not result.ok:
             logger.warning(
                 "could not prepare the %s environment for %s: %s — the session "

@@ -25,7 +25,7 @@ deleted or weakened.
 
 ## Task list
 
-- [ ] 1. Write the regression scenario and record it red
+- [x] 1. Write the regression scenario and record it red
   - New file `cli/tests/test_respawn_checkout_integration.py`: a session record whose
     checkout was deleted, its tmux session dead, a comment arrives. A real `Workspace`
     with the clone strategy over a local bare repository; the fake tmux the dispatcher
@@ -35,20 +35,20 @@ deleted or weakened.
   - _Depends on:_ none
   - _Requirements:_ 1.1, 1.4, 5.1
   - _Test:_ T2-red
-- [ ] 2. The tmux runner refuses a missing working directory
+- [x] 2. The tmux runner refuses a missing working directory
   - `TmuxRunner.spawn_in` (`cli/the_loop/runner.py`): before it builds the command,
     a working directory that is not an existing directory returns a failed result that
     names it. No tmux command runs; no credential file is written.
   - _Depends on:_ none
   - _Requirements:_ 4.1, 4.2
   - _Test:_ T1 — `tests/test_tmux_runner.py -k missing`
-- [ ] 3. The trust step refuses a missing directory
+- [x] 3. The trust step refuses a missing directory
   - `Dispatcher._prepare_environment`: a directory that does not exist emits
     `workspace.trust_failed` with the reason and does not call the adapter.
   - _Depends on:_ none
   - _Requirements:_ 3.1, 3.2, abuse case A3
   - _Test:_ T1, T8 — `tests/test_respawn_checkout.py -k trust`
-- [ ] 4. A respawn prepares a missing checkout again
+- [x] 4. A respawn prepares a missing checkout again
   - `Dispatcher._respawn_tmux`: after the adapter check, a new step resolves the
     directory. An existing one passes through. A missing one is prepared by the
     workspace for the repository of the session's own ref (`_repo_payload`), the slug of
@@ -60,7 +60,7 @@ deleted or weakened.
   - _Requirements:_ 1.1–1.6, abuse case A2
   - _Test:_ T2 — the reported scenario goes green; the branch, other-repository,
     different-directory and unchanged-path scenarios
-- [ ] 5. A respawn that cannot get a checkout fails visibly
+- [x] 5. A respawn that cannot get a checkout fails visibly
   - No workspace root, no repository, or a `WorkspaceError`: emit
     `session.respawn_failed` (registered in `eventlog.py`, described in
     `strings/en.json`), post one marked comment on the owning work item (text in
@@ -70,14 +70,14 @@ deleted or weakened.
   - _Requirements:_ 2.1–2.5, 5.2, abuse case A1
   - _Test:_ T2, T8 — the three failure scenarios, the no-retry scenario and the
     pull-request endpoint scenario
-- [ ] 6. Move existing tests off made-up checkout paths
+- [x] 6. Move existing tests off made-up checkout paths
   - Run the whole suite. Every respawn or spawn test that fails only because its
     recorded directory is made up gets a real temporary directory. A test that fails for
     any other reason is a regression and is fixed in the code.
   - _Depends on:_ 2, 3, 4
   - _Requirements:_ 1.6
   - _Test:_ T12 — `make check`
-- [ ] 7. Document the behaviour
+- [x] 7. Document the behaviour
   - The capability doc that covers respawn and the workspace states the checkout check,
     the failure event and comment, and the two guards, with a history row for issue-564.
   - _Depends on:_ 4, 5

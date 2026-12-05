@@ -45,6 +45,20 @@ DOTTED_REF = "github:octo/foo.js#15"
 DOTTED_TARGET = "loop-github-octo-foo_js-15"
 
 
+#: The checkout these tests spawn into. A spawn now refuses a working directory
+#: that does not exist (issue-564), so this one is made to exist; any other path
+#: is answered by the filesystem, which is what the missing-directory tests use.
+FAKE_CHECKOUT = "/work"
+
+
+@pytest.fixture(autouse=True)
+def _the_fake_checkout_exists(monkeypatch):
+    real = os.path.isdir
+    monkeypatch.setattr(
+        runner_mod.os.path, "isdir", lambda path: path == FAKE_CHECKOUT or real(path)
+    )
+
+
 def make_session(**overrides) -> Session:
     session = Session(
         work_item=WorkItemRef.parse(REF),
@@ -364,6 +378,28 @@ class TestTmuxRunner:
         assert runner.target_for(WorkItemRef.parse("github:octo/foo.bar#15")) == (
             runner.target_for(WorkItemRef.parse("github:octo/foo_bar#15"))
         )
+
+    @pytest.mark.parametrize("resume", [False, True])
+    def test_spawn_into_a_missing_directory_fails_without_running_tmux(
+        self, monkeypatch, tmp_path, resume
+    ):
+        # issue-564 R4: `new-session -c <missing>` silently starts in $HOME,
+        # where the harness stalls at its trust prompt. Refuse before tmux.
+        fake = FakeRun(per_verb={"has-session": 1})
+        monkeypatch.setattr(runner_mod.subprocess, "run", fake)
+        monkeypatch.setattr(runner_mod.shutil, "which", lambda _: "/usr/bin/tmux")
+        missing = tmp_path / "gone"
+        result = TmuxRunner().spawn(
+            work_item=WorkItemRef.parse(REF),
+            adapter=ClaudeCodeAdapter(),
+            prompt="start work",
+            cwd=str(missing),
+            session_id="5f0c9a8e-0d6c-4b8e-9a51-6d1c3c1e2f10",
+            resume=resume,
+        )
+        assert not result.ok
+        assert str(missing) in result.error and "does not exist" in result.error
+        assert fake.calls == []
 
     def test_spawn_builds_detached_session_with_interactive_argv(self, monkeypatch):
         fake = FakeRun(per_verb={"has-session": 1})  # no stale session
