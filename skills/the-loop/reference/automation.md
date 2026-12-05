@@ -127,7 +127,9 @@ CLI's whole configuration is YAML (decision-038) — and is stdlib otherwise.
   it**, so a member id is the form that names one person for good. One channel
   per type per work item (a second declaration moves the conversation and leaves a
   pointer behind), one work item per channel, and the declaration is cleared when the
-  item closes. Revoked with `the-loop remove-channel <type>@<target>`.
+  item closes. Revoked with `the-loop remove-channel <type>@<target>`. The room also
+  carries the events of every pull request the-loop's records bind to the work item, each
+  labelled with its pull request; a pull request never holds the room itself (issue-562).
 - **Several instances, one of them addressed** (`instance`, issue-322). One CLI config
   is one *instance* of the-loop, and several can watch one repository from separate
   environments (the environments are the operator's to provide). An instance has a

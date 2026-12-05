@@ -85,7 +85,7 @@ touches the inbound path.
   - _Depends on:_ 2
   - _Requirements:_ 2.5
   - _Test:_ T2 — `A bound pull request's comment is mirrored to the work item's Jira ticket`
-- [ ] 8. Document the rule
+- [x] 8. Document the rule
   - `docs/capabilities/channels.md`: the rule of Requirements 1 to 6, the accepted
     property S6, and a history row. Check `docs/guide/slack.md` and the skill's
     references for text the change makes wrong.
