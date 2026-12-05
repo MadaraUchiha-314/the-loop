@@ -5707,10 +5707,19 @@ class Dispatcher:
             "webhook.dispatcher.respawn.checkout-missing",
             ref=session.work_item.ref,
             cwd=session.cwd,
-            # Keyed by the event's `reason` (no-workspace | no-repository |
-            # workspace-failed); only the last one carries {error}.
-            why=strings.section("webhook.dispatcher.respawn.why")[reason].format(
-                error=error
+            # Keyed by the event's `reason`: no-workspace | no-repository |
+            # workspace-failed.
+            why=strings.section("webhook.dispatcher.respawn.why")[reason],
+            # git's error can repeat a branch name a fork's author chose. It is
+            # shown fenced, where no mention or link renders, and it cannot
+            # close the fence early.
+            error=(
+                strings.t(
+                    "webhook.dispatcher.respawn.error",
+                    error=error.replace("```", "'''"),
+                )
+                if error
+                else ""
             ),
             recovery=(
                 strings.t("webhook.dispatcher.respawn.recovery.retry", ref=owner.ref)

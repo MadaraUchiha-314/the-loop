@@ -614,3 +614,33 @@ def test_a_filesystem_error_fails_the_respawn_visibly(tmp_path, events, comments
     dispatcher.stop()
 
     _assert_failed_visibly(tmux, events, comments, "workspace-failed", missing)
+
+
+def test_the_error_in_the_comment_is_fenced(tmp_path, events, comments):
+    """
+    Feature: A respawn that cannot get a checkout fails visibly
+    Scenario: Text from git in the comment cannot render as a mention or a link
+      Given a workspace failure whose message repeats a branch name chosen by a fork's author
+      When the respawn fails and the comment is posted
+      Then the error sits inside one fenced code block
+      And a triple backtick in it cannot close that block early
+    Requirement: docs/specs/issue-564/bugfix.md#requirement-2
+    """
+    hostile = "no clone on branch '@octo/team-```-[x](https://evil.example)'"
+    workspace = RecordingWorkspace(tmp_path / "ws", error=hostile)
+    tmux = DeadTmux()
+    dispatcher = make_dispatcher(tmp_path, tmux, workspace=workspace)
+    register(dispatcher, tmp_path / "gone")
+
+    dispatcher.handle(comment_event())
+    assert wait_until(lambda: comments)
+    dispatcher.stop()
+
+    _, body = comments[0]
+    before, fence_open, rest = body.partition("```text\n")
+    assert fence_open, body
+    inside, fence_close, after = rest.partition("\n```")
+    assert fence_close, body
+    assert "@octo/team" in inside and "evil.example" in inside
+    assert "@octo" not in before + after and "evil.example" not in before + after
+    assert "```" not in inside
