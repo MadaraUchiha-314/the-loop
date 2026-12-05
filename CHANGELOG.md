@@ -1,3 +1,9 @@
+## v21.0.3 (2026-12-05)
+
+### Fix
+
+- **issue-564**: a respawn re-prepares a missing checkout instead of stalling at the trust prompt (#565)
+
 ## v21.0.2 (2026-12-05)
 
 ### Fix
