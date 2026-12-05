@@ -41,7 +41,7 @@ scenario asserts the same spawn as before the fix.
 | T5 | UI / visual | n/a — no screen of the-loop's own; the comment text is asserted in T2 | | |
 | T6 | Snapshot | n/a — the one new text (the comment) is asserted directly in T2 | | |
 | T7 | Performance / load | n/a — one directory check per respawn; a respawn already runs tmux and git commands | | |
-| T8 | Security / abuse case | yes | A1: a failure is not retried and posts one comment per event. A2: a payload naming another repository does not change the cloned repository. A3: trust is not written for a missing directory | `cd cli && uv run python -m pytest -q tests/test_respawn_checkout_integration.py tests/test_respawn_checkout.py -k "abuse or retry or other_repository or trust"` |
+| T8 | Security / abuse case | yes | A1: a failure is not retried and posts one comment per event. A2: a payload naming another repository does not change the cloned repository. A3: trust is not written for a missing directory | `cd cli && uv run python -m pytest -q tests/test_respawn_checkout_integration.py tests/test_respawn_checkout.py -k "retried or another_repository or trust"` |
 | T9 | Accessibility | n/a — no user-facing surface of the-loop's own | | |
 | T10 | Migration / upgrade | n/a — no stored format changes; old session records are read as before | | |
 | T11 | Manual exploratory | n/a — the behaviour is fully reachable by automated tests | | |
@@ -95,15 +95,36 @@ No capture holds a secret. Temporary paths are shortened.
 
 ## Verification activities
 
-- [ ] T2-red — run the reported scenario against the unfixed code and record the failure
-- [ ] T1 — the unit selection
-- [ ] T2 — `cd cli && uv run python -m pytest -v tests/test_respawn_checkout_integration.py`
-- [ ] T8 — the abuse-case selection, each case A1 to A3 mapped to its test
-- [ ] T12 — `make check`
+- [x] T2-red — run the reported scenario against the unfixed code and record the failure
+- [x] T1 — the unit selection
+- [x] T2 — `cd cli && uv run python -m pytest -v tests/test_respawn_checkout_integration.py`
+- [x] T8 — the abuse-case selection, each case A1 to A3 mapped to its test
+- [x] T12 — `make check`
 
 ## Verification results
 
-_Filled at the `verification` node._
+Executed on 2026-12-04 at commit `d49ac7f7`. Every command ran with
+`THE_LOOP_INSTANCE`, `THE_LOOP_WORK_ITEM` and `THE_LOOP_CLI_CONFIG` unset.
+
+| Activity | Command / procedure | Outcome | Evidence |
+|----------|--------------------|---------|----------|
+| T2-red | the two new test files on the base commit `2ea6aa54` | failed as expected: 10 failed, 2 passed (the two unchanged paths) | [`evidence/red-green.md`](evidence/red-green.md) |
+| T1 | `cd cli && uv run python -m pytest -v tests/test_tmux_runner.py tests/test_respawn_checkout.py -k "missing"` | 11 passed (3 new, 8 older "missing session" cases) | [`evidence/unit.md`](evidence/unit.md) |
+| T2 | `cd cli && uv run python -m pytest -v tests/test_respawn_checkout_integration.py` | 10 passed | [`evidence/integration.md`](evidence/integration.md) |
+| T8 | the abuse-case selection; A1 to A3 each mapped to a test | 4 passed | [`evidence/security-tests.md`](evidence/security-tests.md) |
+| T12 | `make check` | exit 0; 8274 passed, 2 skipped; lint, format, types, markdown and config validation clean | [`evidence/checks.md`](evidence/checks.md) |
+
+**Changed from the plan:**
+
+- The T8 selector named `other_repository`; the test is
+  `…naming_another_repository…`. The selector now reads
+  `-k "retried or another_repository or trust"`.
+- Only the reported scenario clones a real local repository through a real
+  `Workspace`; the other integration scenarios use a recording stub (see
+  [`evidence/integration.md`](evidence/integration.md)).
+- Existing tmux-runner tests spawn into a made-up `/work`; they got a module fixture
+  that makes that one path exist, rather than being edited one by one
+  ([`evidence/checks.md`](evidence/checks.md)).
 
 ## Review comments
 
