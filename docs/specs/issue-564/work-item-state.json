@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-564",
-  "currentNode": "evidence",
+  "currentNode": "capability-docs",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -157,8 +157,16 @@
     },
     "evidence": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-05T03:52:39+00:00",
+      "exitedAt": "2026-12-05T03:59:08+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "capability-docs": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-05T03:59:08+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -425,6 +433,10 @@
     },
     "critic-review": {
       "at": "2026-12-05T03:50:53+00:00",
+      "by": "cli"
+    },
+    "evidence": {
+      "at": "2026-12-05T03:59:08+00:00",
       "by": "cli"
     }
   },
