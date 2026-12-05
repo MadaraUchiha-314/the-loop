@@ -331,6 +331,28 @@ class ChannelStores:
             return ""
         return record.target if record else ""
 
+    def room_owner(self, work_item: str) -> str:
+        """The ref whose declared room ``work_item``'s events belong in
+        (issue-562): itself, or the work item the-loop's records bind it to
+        when that one declared a room and it did not.
+
+        The bound records are read only when some work item declared a room at
+        all, so an instance without rooms pays nothing and answers as before.
+        """
+        if not work_item or self.declared(work_item):
+            return work_item
+        if not self.declared_targets():
+            return work_item
+        from . import roomowner
+
+        return roomowner.room_owner(
+            work_item,
+            declared=self.declared,
+            bound=lambda ref: roomowner.bound_owner(
+                ref, self.portable_dir, self.registry_dir
+            ),
+        )
+
     def _other_spellings(self, work_item: str) -> List[str]:
         """The refs of portable records that name ``work_item`` under another
         casing of its owner/repo, in file order (issue-549 R11.2)."""

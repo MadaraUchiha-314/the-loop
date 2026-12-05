@@ -36,7 +36,7 @@ touches the inbound path.
   - _Depends on:_ none
   - _Requirements:_ 1.1–1.4, 1.7, 2.1
   - _Test:_ T2-red — `pytest tests/test_channels_pr_room_integration.py` fails on the four room scenarios
-- [ ] 2. Add the room-owner lookup to the channel stores
+- [x] 2. Add the room-owner lookup to the channel stores
   - `ChannelStores` (`cli/the_loop/channels/state.py`) answers which ref's room an
     event belongs in: the ref when it has a declaration, else the work item it is bound
     to when that one has a declaration, else the ref.
