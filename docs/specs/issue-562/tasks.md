@@ -25,7 +25,7 @@ touches the inbound path.
 
 ## Task list
 
-- [ ] 1. Write the regression scenarios and record them red
+- [x] 1. Write the regression scenarios and record them red
   - New file `cli/tests/test_channels_pr_room_integration.py`: a work item in
     `octo/hub` that declares a room, a session-linked pull request in `octo/service`,
     the real Slack channel with the fake client.
