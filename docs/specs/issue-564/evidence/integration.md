@@ -39,3 +39,18 @@ for, and the git work is covered by the workspace's own tests. The "another
 repository" and "pull request endpoint" scenarios call the respawn directly: the
 router would not deliver such a payload to that session, but the respawn must not
 trust it if one did.
+
+## Added by the reviews
+
+Three scenarios were added after the run above, each red without its fix (checked by
+mutation) and green at `4b959a2e`:
+
+| Scenario | From | Result |
+|---|---|---|
+| A pull request's own session in its work item's repository requires its branch | self-review R1-2 | PASSED |
+| A filesystem error while preparing the checkout fails the respawn visibly | critic C1 | PASSED |
+| Text from git in the comment cannot render as a mention or a link | security SEC1 | PASSED |
+
+```text
+tests/test_respawn_checkout_integration.py tests/test_respawn_checkout.py: 15 passed
+```
