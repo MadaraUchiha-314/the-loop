@@ -141,6 +141,14 @@ Executed on 2026-12-04 at commit `ca5d2928`. Every command ran with `THE_LOOP_IN
   shortcut on a labelled message are attributed by the same map. The shared helper is
   unit-tested; the press and shortcut paths have no scenario of their own.
 
+- The self-review and the critic round added one scenario and changed two tests after
+  the first run: a collaborator on the work item is heard under a pull request's
+  message while a member granted on the pull request alone is refused; unreadable
+  session records answer the ref itself; the resolved stall notice keeps its label.
+  The final counts are 17 unit cases, 25 integration cases and `make check` at 8257
+  passed, 2 skipped, on commit `d6ccd12`
+  ([`evidence/critic-review.md`](evidence/critic-review.md)).
+
 **Not executed:** nothing. T4 (end-to-end with a live Slack workspace) stays `n/a`, as
 planned.
 
