@@ -514,7 +514,9 @@ naming the pull request, `Pull request octo/service#281`, linked to it, so you c
 it from a message about the ticket. A mention under that message reaches the pull
 request's own session when it has one, and the work item's session otherwise. A pull
 request that only names the work item in its branch or body is not linked, and stays in
-the central channel; link one opened by hand with `the-loop sessions link-pr`. Everyone
+the central channel; link one opened by hand with `the-loop sessions link-pr`. The link
+is checked against the work item's running session, so the pull requests of a work item
+with no session on this machine stay in the central channel too. Everyone
 in the room can read these comments, including ones from a private repository.
 
 ## Reading it on a phone
