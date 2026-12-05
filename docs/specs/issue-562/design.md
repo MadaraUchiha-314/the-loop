@@ -148,21 +148,22 @@ a central thread, as it does today (criterion 1.6).
 
 In a room, a reply sits in the thread of a top-level message. Today the room's
 declaration attributes every such reply to W. The channel now remembers, for each
-labelled message it posts, which pull request it is about. The inbound path asks in this
-order: a thread binding, then this map, then the room's declaration.
+labelled message it posts, which pull request it is about. A thread binding still wins
+over that memory, and the room's declaration still answers when neither names the
+thread.
 
 A hit attributes the reply to the pull request's ref. From there the existing path does
 the rest: it finds the pull request's own session when one is live, and falls back to the
 work item's session when none is. That is the path a reply in a pull request's central
 thread takes today, so no new delivery rule is written.
 
-The map is capped, and the oldest entry goes first. An entry is used only while
-the-loop's records still bind that pull request to the room's work item. So an entry
-that is gone, a room that changed hands and a pull request that was bound again elsewhere
-each attribute the reply to the room's work item, which is today's behaviour.
+The memory is bounded. What it says is used only while the-loop's records still bind
+that pull request to the room's work item. So a forgotten message, a room that changed
+hands and a pull request that was bound again elsewhere each attribute the reply to the
+room's work item, which is today's behaviour.
 
 A button pressed on a labelled message, and a message shortcut used on one, are
-attributed by the same map.
+attributed in the same way.
 
 Poll mode reads no thread replies in a room today. That is unchanged: Requirement 5
 applies where a room reply is heard at all, which is socket mode.
@@ -212,15 +213,17 @@ Slack message, described under *Interfaces*.
   the reply is attributed to, so one case needs care: a collaborator on W who replies
   under a labelled message. Today that reply is W's and the collaborator is heard. So
   for a reply attributed to a pull request through W's room, the check reads W's roster
-  as well as the pull request's. It reads no other roster, and what a collaborator may
-  do does not change.
+  in place of the pull request's. The room then hears exactly the people it heard
+  before: a collaborator on W is heard, and a person granted on the pull request alone
+  is refused there, as today. What a collaborator may do does not change.
 - **Input validation & injection surfaces:** The label is built from a parsed ref, not
   from text a person wrote. The map is written only by the channel, when it posts. A
   reply's text is never read to choose a session.
 - **Secrets handling:** None involved.
 - **Least privilege:** No new Slack scope and no new GitHub permission.
 - **Fail-closed behaviour:** A session record or a portable record that cannot be read,
-  and a ref that cannot be parsed, each make the lookup answer the ref itself. The event
+  and a ref that cannot be parsed, each make the lookup answer the ref itself. Unreadable
+  session records are not replaced by the ledger, which may name an earlier owner. The event
   then goes where it goes today. A failed pointer does not block the post. A missing map
   entry attributes the reply to the room's work item.
 - **Abuse-case coverage:**

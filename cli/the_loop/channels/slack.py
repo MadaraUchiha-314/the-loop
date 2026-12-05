@@ -3331,6 +3331,10 @@ class SlackBotChannel:
             return ok
         line = build_short_form(event).text
         short = "" if stall else str(note.get("text") or "")
+        if stall and self.room_owner(event.work_item) != event.work_item:
+            # the resolved line replaces the notice, so it carries the label
+            # the notice had
+            line = f"{subject_label(event.work_item)}\n{line}"
         blocks: List[Dict[str, Any]] = []
         if short:
             blocks.append(_mrkdwn_section(short))

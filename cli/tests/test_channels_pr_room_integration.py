@@ -677,6 +677,7 @@ def test_a_collaborator_on_the_work_item_is_still_heard_under_a_pull_requests_me
         When that member replies in the message's thread
         Then the reply is heard, as it was when every room reply was the work item's
         And a collaborator on another work item is refused there
+        And a member granted on the pull request alone is refused there, as before
 
     Requirement: docs/specs/issue-562/bugfix.md R5.3
     """
@@ -687,6 +688,7 @@ def test_a_collaborator_on_the_work_item_is_still_heard_under_a_pull_requests_me
     roster = CollaboratorStore(root_of(config) / "portable")
     roster.add(W, slack="UCOLLAB", actor=OPERATOR)
     roster.add(V, slack="UOTHER", actor=OPERATOR)
+    roster.add(PR, slack="UONPR", actor=OPERATOR)  # granted on the pull request only
     sink = Sink()
 
     heard = socket(
@@ -702,9 +704,18 @@ def test_a_collaborator_on_the_work_item_is_still_heard_under_a_pull_requests_me
         slack,
     )
 
+    on_pr_only = socket(
+        config,
+        _message("ship it", ts="1700.000800", thread=ts, user="UONPR"),
+        sink,
+        slack,
+    )
+
     assert heard["outcome"] == "processed"
     assert sink.refs == [PR]
     assert refused["outcome"] == "unauthorized-actor"
+    # refused in the room before the fix, so still refused: no wider input
+    assert on_pr_only["outcome"] == "unauthorized-actor"
 
 
 def test_a_reply_that_names_another_pull_request_is_delivered_by_its_thread_alone(
@@ -821,6 +832,8 @@ def test_a_stall_note_of_a_pull_requests_session_is_posted_and_closed_in_the_roo
     assert [(channel, ts) for channel, ts, *_ in slack.updates] == [
         (ROOM, f"1700.{posted:06d}")
     ]
+    resolved = slack.updates[0][2]
+    assert "octo/service#281" in resolved.splitlines()[0]  # still names it (R4)
 
 
 def test_a_question_from_a_pull_requests_session_is_posted_in_the_room(tmp_path, slack):

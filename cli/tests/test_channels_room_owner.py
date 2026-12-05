@@ -108,19 +108,20 @@ def test_an_unparsable_ref_is_its_own(stores):
     assert stores.room_owner("not a ref") == "not a ref"
 
 
-def test_unreadable_session_records_fall_back_to_the_ledger_then_to_the_ref(
+def test_unreadable_session_records_answer_the_ref_itself_whatever_the_ledger_says(
     stores, monkeypatch
 ):
+    """The session binding is the newer record: when it cannot be read, a
+    ledger that may name an earlier owner does not stand in for it."""
     declare(stores)
     session_link(stores)
+    ledger_link(stores)
 
     def unreadable(self, ref):
         raise OSError("disk")
 
     monkeypatch.setattr(SessionRegistry, "record_owning", unreadable)
     assert stores.room_owner(PR) == PR
-    ledger_link(stores)
-    assert stores.room_owner(PR) == W
 
 
 def test_unreadable_portable_records_answer_the_ref_itself(stores, monkeypatch):

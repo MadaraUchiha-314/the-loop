@@ -75,8 +75,8 @@ touches the inbound path.
     loads.
   - The inbound paths (`cli/the_loop/channels/inbound.py`: a message, a shortcut and a
     button press) ask the thread binding, then this map, then the room's declaration.
-    The speaker check also reads the room work item's roster for such a reply, so a
-    collaborator on the work item is heard as before.
+    The speaker check reads the room work item's roster for such a reply, in place of
+    the pull request's, so the room hears exactly the people it heard before.
   - _Depends on:_ 3, 4
   - _Requirements:_ 5.1–5.4, abuse cases S4, S5
   - _Test:_ T2, T8 — `A reply under a pull request's message reaches the pull request's session`; `… reaches the work item's session when the pull request has none`; negative tests `An unauthorized reply under a pull request's message is refused` and `A reply that names another pull request is delivered by its thread alone`

@@ -30,7 +30,9 @@ def bound_owner(work_item: str, portable_dir: str, registry_dir: str) -> str:
     """The work item the-loop's records say ``work_item`` delivers, or ``""``.
 
     ``""`` for a work item in its own right, for a ref that does not parse and
-    for records that cannot be read.
+    for records that cannot be read. Unreadable session records answer ``""``
+    without asking the ledger: the session binding is the newer record, and a
+    ledger that still names an earlier owner must not stand in for it.
     """
     from ..sessions import SessionRegistry, WorkItemRef
     from ..workitem import WorkItemStore
@@ -43,7 +45,7 @@ def bound_owner(work_item: str, portable_dir: str, registry_dir: str) -> str:
         record = SessionRegistry(registry_dir).record_owning(ref)
     except (OSError, ValueError) as exc:
         logger.debug("could not read the session records for %s: %s", work_item, exc)
-        record = None
+        return ""
     if record is not None and record.work_item.ref != ref.ref:
         return record.work_item.ref
     try:

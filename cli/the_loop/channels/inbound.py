@@ -302,26 +302,24 @@ def speaker_for(
 
     ``room_work_item`` is the work item whose declared room the message was
     typed in, when the message was attributed to a pull request that room
-    carries. Its roster is read as well: before a room carried its pull
-    requests, the same reply was a message on that work item, and a
-    collaborator there was heard."""
+    carries. Its roster is then the one that is read, and the pull request's
+    is not: before a room carried its pull requests the same reply was a
+    message on that work item, so exactly the people heard then are heard
+    now — a collaborator on the work item, and nobody the pull request's own
+    roster would add."""
     authorized = _authorized(author, config, cli_config)
     collaborator = False
     login = ""
     if not authorized and author and work_item and not parse_standing_ref(work_item):
         roster = _roster(cli_config, bot)
         try:
-            for item in (work_item, room_work_item):
-                if not item or roster is None:
-                    continue
-                if not roster.is_collaborator_slack(author, item):
-                    continue
+            asked = room_work_item or work_item
+            if roster is not None and roster.is_collaborator_slack(author, asked):
                 collaborator = True
-                for record in roster.list(item):
+                for record in roster.list(asked):
                     if getattr(record, "slack", "") == author:
                         login = str(getattr(record, "login", "") or "")
                         break
-                break
         except (AttributeError, OSError, ValueError) as exc:  # fail closed
             logger.debug("could not read %s's roster: %s", work_item, exc)
             collaborator = False

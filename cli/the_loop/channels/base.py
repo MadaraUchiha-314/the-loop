@@ -178,9 +178,10 @@ class InboundReply:
     files: Tuple[Mapping[str, Any], ...] = ()
     #: The work item whose declared room this message was typed in, when the
     #: message was attributed to a pull request that work item's room carries:
-    #: a reply under a message about that pull request. Whoever may speak in
-    #: the room about the work item may speak about its pull requests there,
-    #: so the speaker check reads this roster too. Empty everywhere else.
+    #: a reply under a message about that pull request. The speaker check
+    #: reads this work item's roster for such a reply, in place of the pull
+    #: request's, so the room hears exactly the people it heard when every
+    #: reply in it was the work item's. Empty everywhere else.
     room_work_item: str = ""
 
 
