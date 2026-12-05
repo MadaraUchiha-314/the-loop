@@ -75,9 +75,19 @@ question one step earlier: "which ref's room does this event belong in?". The an
 the ref itself when it has a declaration. Otherwise it is the work item the ref is bound
 to, when that work item has a declaration. Otherwise it is the ref itself.
 
-"Bound" is read from the two records issue-560 uses, in the same order: this machine's
-session records, then the pull-request ledger of the portable records. The channel
-stores already hold both locations, so no new dependency is added.
+"Bound" is proven as issue-560 proves it for a collaborator grant, with two records.
+This machine's session records name the candidate: the live work item whose session
+hears the pull request's events. That is an index only, because a routed event writes a
+binding there for any pull request whose branch or body names a work item. The work
+item's checked-in state then confirms it: a pull request is listed there as a delivery
+only when the-loop linked it (`the-loop pr create`, `the-loop sessions link-pr`).
+
+The pull-request ledger of the portable records is not read. The poller fills it from
+the same unconfirmed session binding, so it proves nothing more.
+
+The proof needs the work item's live session and its checkout. A pull request whose
+work item has no live session on this machine is not proven, and its events go where
+they go today.
 
 The lookup is skipped when the instance has no declaration at all. An instance without
 rooms pays nothing and cannot change behaviour.
@@ -195,8 +205,8 @@ own link, so no label is added there.
 | Where the pull request is mapped to its work item | In the channel stores, at the one room lookup | Each publisher publishes under the work item's ref | Five publishers carry a pull request's ref. Rewriting the ref there loses the subject: the label, the ledger entry on the pull request and the per-pull-request memory. The ticket asks for one place |
 | The pull request's conversation in the room | None. It joins the work item's conversation | A thread of its own in the room, bound to the pull request | A second binding in the room is a second conversation, which Requirement 3 forbids. It would also hide the review under one message |
 | How a reply finds the pull request | A local map from a posted message to its subject | Bind each labelled message as a thread of the pull request; or always deliver to the work item's session | A binding per message makes every one a conversation and a polled thread. Always using the work item's session leaves a pull request's own session deaf to answers to its questions |
-| Which records count as bound | The session records, then the pull-request ledger | Branch name, body, closing reference | The same rule and order as issue-560: only records the-loop wrote |
-| Cost on an instance with no rooms | Skip the lookup when nothing is declared | Always resolve | The ledger lookup scans the portable records. An instance without rooms should not pay for it |
+| Which records count as bound | The session record as candidate, confirmed by the delivery row in the work item's checked-in state | The session record alone; the pull-request ledger; branch name, body, closing reference | The session record and the ledger are both written from a pull request's own claims when an event is routed. Only the confirmed row is written by the-loop's own link. This is the proof issue-560 uses, so a grant and a room reach the same pull requests |
+| Cost of the lookup | Skip it when nothing is declared, and ask once for each event | Always resolve; ask at each step | The proof reads the work item's checkout. An instance without rooms should not pay for it, and one event should pay once |
 
 No new dependency. No decision record is needed: the design applies issue-375 (one room,
 one work item) and issue-560 (what "bound" means) and decides nothing new about either.
@@ -221,16 +231,17 @@ Slack message, described under *Interfaces*.
   reply's text is never read to choose a session.
 - **Secrets handling:** None involved.
 - **Least privilege:** No new Slack scope and no new GitHub permission.
-- **Fail-closed behaviour:** A session record or a portable record that cannot be read,
-  and a ref that cannot be parsed, each make the lookup answer the ref itself. Unreadable
-  session records are not replaced by the ledger, which may name an earlier owner. The event
+- **Fail-closed behaviour:** A session record or a checkout that cannot be read, a ref
+  that cannot be parsed, a proof that raises and a proof that answers anything but
+  "yes" each make the lookup answer the ref itself. So does a channel built without the
+  configuration the proof is made from. The event
   then goes where it goes today. A failed pointer does not block the post. A missing map
   entry attributes the reply to the room's work item.
 - **Abuse-case coverage:**
 
 | # | Abuse case | Mechanism | Negative test |
 |---|---|---|---|
-| S1 | A pull request names W by branch or body only | The lookup reads the session records and the ledger only | A claim-only pull request's comment is not posted in W's room through the poller |
+| S1 | A pull request names W by branch or body only | The lookup needs the delivery row in W's checked-in state. The session binding that a routed event writes for such a pull request is not enough | A claim-only pull request that already has that session binding is not posted in W's room, through the poller and through the channel; the same for the Jira mirror |
 | S2 | A pull request bound to V, to reach W's room | The lookup returns the one work item the records name | With rooms on V and W, a comment on V's pull request is posted in V's room only |
 | S3 | A pull request's events take over the room | The pull request gets no declaration and no binding in the room | After a pull request's post, the room's declaring work item is W and a top-level message is attributed to W |
 | S4 | An unauthorized member replies under a labelled message | The existing authorization runs first, unchanged | The reply is refused exactly as the same reply under one of W's messages is |
@@ -239,9 +250,9 @@ Slack message, described under *Interfaces*.
 
 ## Testing strategy
 
-The fix is proved at two levels. Unit tests cover the lookup (a declared ref, a bound
-pull request through each record, a claim-only pull request, unreadable records, no
-declarations at all) and the label. Integration tests drive both ingresses against a
+The fix is proved at two levels. Unit tests cover the lookup (a declared ref, a proven
+pull request, a session binding with no proof, a ledger entry with no proof, unreadable
+records, no declarations at all) and the label. Integration tests drive both ingresses against a
 fake Slack client, with a work item in one repository and a session-linked pull request
 in another. They are written first and fail before the fix.
 

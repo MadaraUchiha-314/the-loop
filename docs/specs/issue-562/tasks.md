@@ -40,9 +40,11 @@ touches the inbound path.
   - `ChannelStores` (`cli/the_loop/channels/state.py`) answers which ref's room an
     event belongs in: the ref when it has a declaration, else the work item it is bound
     to when that one has a declaration, else the ref.
-  - Bound is read from the session records, then the pull-request ledger, as
-    `Dispatcher._owner_of` does. Skip both when no declaration exists.
-  - Any read or parse failure answers the ref itself.
+  - Bound is proven as `GrantScope` proves it: the session registry names the
+    candidate and `GraphLink.delivers` confirms it against the work item's checked-in
+    state. The pull-request ledger is not read. Skip the lookup when no declaration
+    exists.
+  - Any read or parse failure, and a missing proof, answer the ref itself.
   - _Depends on:_ none
   - _Requirements:_ 1.1, 1.4, 2.1–2.3, abuse cases S1, S2
   - _Test:_ T1, T7 — `pytest tests/test_channels_room_owner.py` (red→green), including the negative tests for a claim-only pull request and for unreadable records

@@ -7,7 +7,7 @@ workItem: "issue-562"
 
 ## T12: `make check`
 
-Run on the tree that commit `ca5d2928` holds, with `THE_LOOP_INSTANCE`,
+Run on the tree that commit `2d72ee49` holds, with `THE_LOOP_INSTANCE`,
 `THE_LOOP_WORK_ITEM` and `THE_LOOP_CLI_CONFIG` unset. This session runs under a
 the-loop daemon, and those variables would point the tests at the daemon's own
 configuration.
@@ -22,13 +22,13 @@ Summary: 0 error(s)
 586 files already formatted
 0 errors, 0 warnings, 0 informations
 uv run python scripts/validate_config.py
-8256 passed, 2 skipped, 5 warnings in 308.24s (0:05:08)
+8260 passed, 2 skipped, 2 warnings in 308.80s (0:05:08)
 ```
 
 Exit code 0. The lines are, in order: `ruff check`, `markdownlint` over every markdown
 file, `ruff format --check`, `pyright`, the config validation and the whole test suite.
 
-No existing test was changed. The suite had 8215 tests on the base commit and has 41
+No existing test was changed. The suite had 8215 tests on the base commit and has 45
 more here, all in the two new files.
 
 ## One CI failure that is not this change's

@@ -41,7 +41,7 @@ scenario asserts the same Slack calls as before the fix.
 | T5 | UI / visual | n/a — no screen of the-loop's own; the message text is asserted in T2 | | |
 | T6 | Snapshot | n/a — the one changed text (the label) is asserted directly in T1 and T2 | | |
 | T7 | Performance / load | yes | An instance with no declared room makes no owner lookup | part of T1 |
-| T8 | Security / abuse case | yes | One negative test for each abuse case S1 to S5 in `design.md` §Security design. S6 is a documented property with no test | `cd cli && uv run python -m pytest -q tests/test_channels_pr_room_integration.py tests/test_channels_room_owner.py -k "claim or other_work_item or declared_by or unauthorized or names_another or unreadable"` |
+| T8 | Security / abuse case | yes | One negative test for each abuse case S1 to S5 in `design.md` §Security design. S6 is a documented property with no test | `cd cli && uv run python -m pytest -q tests/test_channels_pr_room_integration.py tests/test_channels_room_owner.py -k "claim or other_work_item or declared_by or unauthorized or names_another or unreadable or proof or collaborator"` |
 | T9 | Accessibility | n/a — no user-facing surface of the-loop's own | | |
 | T10 | Migration / upgrade | yes | A pull request with a central thread from before the fix moves once, with a pointer. A state file without the new map loads | part of T2 |
 | T11 | Manual exploratory | n/a — the behaviour is fully reachable by automated tests | | |
@@ -51,8 +51,8 @@ scenario asserts the same Slack calls as before the fix.
 
 | Row | Requirement(s) | Scenario / case |
 |-----|----------------|-----------------|
-| T1 | 1.1, 1.4, 2.2, 2.3 | truth table: a ref with its own declaration; a pull request bound by the session records; a pull request bound by the ledger only; a pull request bound to a work item without a room; an unbound pull request; a plain issue |
-| T1, T8 | fail closed | unreadable session records, unreadable portable records and an unparsable ref each answer the ref itself |
+| T1 | 1.1, 1.4, 2.2, 2.3 | truth table: a ref with its own declaration; a pull request proven to deliver a work item; a session binding with no proof; a ledger entry with no proof; a pull request bound to a work item without a room; an unbound pull request; a plain issue |
+| T1, T8 | fail closed | unreadable session records, a proof that raises, a proof that answers anything but `True`, no proof at all and an unparsable ref each answer the ref itself |
 | T1, T7 | 2.1 | with no declaration on the instance, the bound-records lookup is not called |
 | T1 | 4.1, 4.2 | the label names `<owner>/<repo>#<n>` and links to the pull request; a work item's own message has no label |
 | T2 | 1.1–1.4, 1.7 | `Scenario: A human comment on a bound pull request is posted in the work item's room (poller)` (red before the fix) |
@@ -115,39 +115,41 @@ No capture holds a secret.
 
 ## Verification results
 
-Executed on 2026-12-04 at commit `ca5d2928`. Every command ran with `THE_LOOP_INSTANCE`,
-`THE_LOOP_WORK_ITEM` and `THE_LOOP_CLI_CONFIG` unset.
+Executed on 2026-12-04. The results below are from the last run, at commit `2d72ee49`, after
+the self-review, the critic round and the security review. Every command ran with
+`THE_LOOP_INSTANCE`, `THE_LOOP_WORK_ITEM` and `THE_LOOP_CLI_CONFIG` unset.
 
 | Activity | Command / procedure | Outcome | Evidence |
 |----------|--------------------|---------|----------|
 | T2-red | `cd cli && uv run python -m pytest -q tests/test_channels_pr_room_integration.py` on the base commit `f6cca12c` plus the test file | failed as expected: 4 failed, 2 passed. Each comment was posted in the central channel | [`evidence/red-green.md`](evidence/red-green.md) |
-| T1 (with T7) | `cd cli && uv run python -m pytest -q tests/test_channels_room_owner.py` | 17 passed | [`evidence/unit.md`](evidence/unit.md) |
-| T2 (with T10) | `cd cli && uv run python -m pytest -v tests/test_channels_pr_room_integration.py` | 24 passed | [`evidence/integration.md`](evidence/integration.md) |
-| T8 | the abuse-case selection of both files; each case S1 to S5 mapped to its test | 8 passed | [`evidence/security-tests.md`](evidence/security-tests.md) |
-| T12 | `make check` | exit 0; 8256 passed, 2 skipped; lint, format, types and config validation clean | [`evidence/checks.md`](evidence/checks.md) |
+| T1 (with T7) | `cd cli && uv run python -m pytest -q tests/test_channels_room_owner.py` | 20 passed | [`evidence/unit.md`](evidence/unit.md) |
+| T2 (with T10) | `cd cli && uv run python -m pytest -v tests/test_channels_pr_room_integration.py` | 25 passed | [`evidence/integration.md`](evidence/integration.md) |
+| T8 | the abuse-case selection of both files; each case S1 to S5 mapped to its test | 13 passed | [`evidence/security-tests.md`](evidence/security-tests.md) |
+| T12 | `make check` | exit 0; 8260 passed, 2 skipped; lint, format, types and config validation clean | [`evidence/checks.md`](evidence/checks.md) |
 
 **Changed from the plan:**
 
-- Three cases were added to T2: a pointer that fails to post (6.3), a remembered message
-  whose pull request is no longer bound (fail closed), and a state file from before the
-  fix (T10).
-- Four unit cases of T1 (the reply map and `unbind`) were written after the code they
-  cover. Two mutation runs stand in for their red run
+- The first run, at commit `ca5d2928`, had 17 unit cases and 24 integration cases. The
+  three reviews then changed the code, and every activity was run again.
+- **What "bound" means changed after the security review.** The plan's truth table had
+  a pull request "bound by the session records" and one "bound by the ledger only".
+  Neither is a proof: a routed event writes both for a pull request that only names a
+  work item. The lookup now needs the delivery row in the work item's checked-in state.
+  The trace above and the tests were changed to match, and the claim-only scenario now
+  starts from a pull request that already has the session binding.
+- Four cases were added to T2: a pointer that fails to post (6.3), a remembered message
+  whose pull request is no longer bound (fail closed), a state file from before the fix
+  (T10), and a collaborator on the work item replying under a pull request's message
+  (5.3).
+- The T8 selection grew by `proof` and `collaborator`.
+- Cases written after the code they cover have mutation runs in place of a red run
   ([`evidence/unit.md`](evidence/unit.md)).
 - The reply scenarios stub the delivery seam and ask the real session registry which
   session serves the pull request's ref. They do not type into a tmux pane
   ([`evidence/integration.md`](evidence/integration.md)).
-- The design gained one sentence after the plan was written: a button press and a
-  shortcut on a labelled message are attributed by the same map. The shared helper is
-  unit-tested; the press and shortcut paths have no scenario of their own.
-
-- The self-review and the critic round added one scenario and changed two tests after
-  the first run: a collaborator on the work item is heard under a pull request's
-  message while a member granted on the pull request alone is refused; unreadable
-  session records answer the ref itself; the resolved stall notice keeps its label.
-  The final counts are 17 unit cases, 25 integration cases and `make check` at 8257
-  passed, 2 skipped, on commit `d6ccd12`
-  ([`evidence/critic-review.md`](evidence/critic-review.md)).
+- A button press and a shortcut on a labelled message are attributed by the same
+  helper as a reply. The helper is unit-tested; the press and shortcut paths have no
+  scenario of their own.
 
 **Not executed:** nothing. T4 (end-to-end with a live Slack workspace) stays `n/a`, as
 planned.

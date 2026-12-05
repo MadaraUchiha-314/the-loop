@@ -89,8 +89,9 @@ ledger of the portable record. Issue-560 closed the same gap for collaborator gr
 ## Requirements
 
 "Bound to W" below has the meaning issue-560 gave it: a record that the-loop itself wrote
-says the pull request delivers work item W. Those records are the session binding and
-the pull-request ledger in W's portable record.
+says the pull request delivers work item W. The design names the records that count.
+The session binding alone does not: a routed event writes one for any pull request
+whose branch or body names W.
 
 "W's room" means the Slack channel declared on W. "The central channel" means
 `channels.slack.channel`.

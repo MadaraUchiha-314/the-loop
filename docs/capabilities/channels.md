@@ -814,10 +814,13 @@ flowchart LR
   pull request's own session, and that session's notices. A declaration is stored on the
   work item, never on a pull request. So the channel reads the room from the event's
   **room owner**: the ref itself when it declared a room, else the work item the-loop's
-  own records bind it to when that one did, else the ref itself. "Bound" means the
-  session records or the pull-request ledger of the portable record, as for a
-  collaborator grant (issue-560); a branch name, a body or a closing reference binds
-  nothing here. WHEN a work item has a declared room and an event carries the ref of a
+  own records bind it to when that one did, else the ref itself. "Bound" is proven as for a
+  collaborator grant (issue-560): the session registry names the live work item whose
+  session hears the pull request, and that work item's checked-in state must list the
+  pull request as a delivery, which only `the-loop pr create` and
+  `the-loop sessions link-pr` write. The registry binding alone, the pull-request
+  ledger, a branch name, a body and a closing reference bind nothing here, so a pull
+  request whose work item has no live session on this machine is not moved. WHEN a work item has a declared room and an event carries the ref of a
   pull request bound to it THEN the Slack channel SHALL post the event in that room, as
   a top-level message in the **work item's** conversation, in the ticket's repository
   and in any other. The pull request SHALL hold no declaration and no conversation in
@@ -833,8 +836,8 @@ flowchart LR
   it THEN the reply SHALL be attributed to the **pull request**: delivered to its own
   session when it has one, else to the work item's, and recorded on the pull request.
   The channel remembers which room message is about which pull request in a local,
-  capped map (`subjects` in its state file), and uses an entry only while the records
-  still bind that pull request to the room's work item; a lost or stale entry means the
+  capped map (`subjects` in its state file), and uses an entry only while the proof
+  still binds that pull request to the room's work item; a lost or stale entry means the
   work item, as before. What counts as addressed is decided first and is unchanged,
   and the same people are heard: the speaker check reads the room work item's roster in
   place of the pull request's, so a collaborator on the work item is heard under such a
@@ -1342,7 +1345,7 @@ ticket, with no Jira work items, ingress or ledger:
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
-| issue-562 | **A pull request's events are posted in its work item's declared room** (2026-12-04): the room is read from the event's room owner (`channels/roomowner.py`, asked by `ChannelStores.room_owner`): the ref when it declared a room, else the work item the session records or the pull-request ledger bind it to. Before, a comment on a delivering pull request went to the central channel in a thread of its own, because a declaration is never stored on a pull request. In the room a pull request's message is a labelled top-level message in the work item's conversation; a central thread it had is told once where it went; a reply, a press or a shortcut on such a message reaches the pull request's session through a capped local `subjects` map. The Jira mirror asks the same lookup. No config, grant, scope or event change | [spec](../specs/issue-562/), [guide](../guide/slack.md#a-room-for-one-work-item), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/562) |
+| issue-562 | **A pull request's events are posted in its work item's declared room** (2026-12-04): the room is read from the event's room owner (`channels/roomowner.py`, asked by `ChannelStores.room_owner`): the ref when it declared a room, else the work item proven to deliver it (the session registry's candidate, confirmed by the delivery row in that work item's checked-in state). Before, a comment on a delivering pull request went to the central channel in a thread of its own, because a declaration is never stored on a pull request. In the room a pull request's message is a labelled top-level message in the work item's conversation; a central thread it had is told once where it went; a reply, a press or a shortcut on such a message reaches the pull request's session through a capped local `subjects` map. The Jira mirror asks the same lookup. No config, grant, scope or event change | [spec](../specs/issue-562/), [guide](../guide/slack.md#a-room-for-one-work-item), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/562) |
 | issue-551 | **Four session notices** (2026-11-20): `session.stalled` (one notice per stall, 🛑), `session.stall_ended` (the Slack notice edited in place, a follow-up comment on the ledger), `session.ask_default_taken` (the question's message edited, a marked comment that is never an approval) and `session.ask_reminded` (one reminder under the question). The default subscription became `session.awaiting_input` and `session.stalled`. A question with a deadline states its default and the time it is taken; the default is drawn as inert words | [spec](../specs/issue-551/), [decision-155](../decisions/decision-155.md), [interactive-sessions](interactive-sessions.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/551) |
 | issue-549 | **A short form for the phone, the whole text in a room's thread** (2026-11-19): every Slack message is a short form (the agent's `--summary`, else a runtime lead, else a built line that logs `channels.short_form_missing`; 600 characters), and in a declared room the whole text follows in its thread as `markdown` blocks of up to 11,000 characters with `(n/m)` marks; the central channel gets the short form only. The digest, `maxChars` and `longMessages` are retired (the keys deprecated and ignored). One policy for every conversation, with a bookkeeping rule; idempotent delivery by event id; no link previews; progress edits across parts; one status reaction of five; mentions once per wait; a 12-hour recap; gate buttons in the item's own conversation through a case-insensitive identity key, room presses, the gate message edited after its answer, and an approve-on-GitHub line where no press can arrive. `the-loop comment --summary` and `summary` on the comment API | [spec](../specs/issue-549/), [decision-154](../decisions/decision-154.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/549) |
 | issue-532 | Graph notifications behind a gateway post first time (2026-11-16): `graph/bootstrap.py::build_runtime` copies `gateway` and `instance` into the runtime config, so `posting_path()` resolves `gateway` for the `notify` hook and `publish_lifecycle` instead of `none`, and the gateway call names this instance | [spec](../specs/issue-532/), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/532) |
