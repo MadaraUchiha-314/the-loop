@@ -506,6 +506,19 @@ them instead (see [Reading it on a phone](#reading-it-on-a-phone)). A conversati
 moves to the room when the room is declared, and the thread it left is told where it
 went.
 
+**The room also carries the pull requests that deliver the work item**
+([issue-562](https://github.com/MadaraUchiha-314/the-loop/issues/562)). A comment, a
+review or a question on a pull request that the-loop linked to the work item is posted in
+the room, in the same repository or in another one. Such a message opens with a line
+naming the pull request, `Pull request octo/service#281`, linked to it, so you can tell
+it from a message about the ticket. A mention under that message reaches the pull
+request's own session when it has one, and the work item's session otherwise. A pull
+request that only names the work item in its branch or body is not linked, and stays in
+the central channel; link one opened by hand with `the-loop sessions link-pr`. The link
+is checked against the work item's running session, so the pull requests of a work item
+with no session on this machine stay in the central channel too. Everyone
+in the room can read these comments, including ones from a private repository.
+
 ## Reading it on a phone
 
 Every message the-loop posts in Slack is a **short form** you can act on from a phone,

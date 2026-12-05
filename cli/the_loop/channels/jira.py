@@ -335,12 +335,40 @@ class JiraChannel:
         """The issue key of ``work_item``'s declared ``jira@`` room, or ``""``."""
         if not work_item:
             return ""
+        return self._declared(self.room_owner(work_item))
+
+    def _declared(self, work_item: str) -> str:
+        """The ``jira@`` room declared on exactly ``work_item``, or ``""``."""
         try:
             record = self.store.for_type(work_item, JIRA_ROOM)
         except (OSError, ValueError) as exc:
             logger.debug("could not read %s's jira room: %s", work_item, exc)
             return ""
         return record.target if record is not None else ""
+
+    def room_owner(self, work_item: str) -> str:
+        """The ref whose ``jira@`` room ``work_item``'s events are mirrored to
+        — itself, or the work item proven to deliver it when that one
+        declared a room. The same lookup the Slack channel asks; the records
+        are read only when some mirror is declared."""
+        if self._declared(work_item):
+            return work_item
+        try:
+            if not self.store.targets(JIRA_ROOM):
+                return work_item
+            from ..state import layout_from_config
+            from . import roomowner
+
+            layout = layout_from_config(self.cli_config)
+            proof = roomowner.delivery_proof(self.cli_config)
+            return roomowner.room_owner(
+                work_item,
+                declared=self._declared,
+                bound=lambda ref: roomowner.proven_owner(ref, layout.local_dir, proof),
+            )
+        except Exception as exc:  # noqa: BLE001 — fail closed: the ref's own room
+            logger.debug("could not resolve %s's room owner: %s", work_item, exc)
+            return work_item
 
     def addresses(self, event: Event) -> bool:
         """Whether this channel has anywhere to put ``event`` — a declared room.
