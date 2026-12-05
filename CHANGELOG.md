@@ -1,3 +1,9 @@
+## v21.0.2 (2026-12-05)
+
+### Fix
+
+- **issue-562**: post a pull request's events in its work item's declared room (#563)
+
 ## v21.0.1 (2026-12-04)
 
 ### Fix
