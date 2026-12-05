@@ -445,6 +445,7 @@ def room_subject(
     channel_id: str,
     thread: str,
     room_work_item: str,
+    proof: Optional[Any] = None,
 ) -> str:
     """The pull request a message in the thread ``thread`` of a declared room
     is about, or ``""``.
@@ -452,10 +453,10 @@ def room_subject(
     In its work item's room a bound pull request has no thread of its own: its
     events are top-level messages, and the channel remembers which message is
     about which pull request. A reply in such a message's thread is attributed
-    to that pull request — and only while the-loop's records still bind the
-    pull request to the room's work item, so a stale entry, a room that changed
-    hands and a pull request that was re-bound all answer ``""``: the room's
-    own work item, as before. The reply's text is never read.
+    to that pull request — and only while ``proof`` still confirms that the
+    room's work item delivers it, so a stale entry, a room that changed hands,
+    a pull request that was re-bound and a missing proof all answer ``""``:
+    the room's own work item, as before. The reply's text is never read.
     """
     if not (stores is not None and room_work_item and channel_id and thread):
         return ""
@@ -463,7 +464,7 @@ def room_subject(
     if not subject or subject == room_work_item:
         return ""
     try:
-        owner = stores.room_owner(subject)
+        owner = stores.room_owner(subject, proof)
     except Exception as exc:  # noqa: BLE001 — fail closed: the room's work item
         logger.debug("could not check the subject of %s: %s", thread, exc)
         return ""
@@ -1660,7 +1661,14 @@ def handle_socket_event(
     subject = (
         ""
         if bound or thread == ts
-        else room_subject(state, bot.stores, channel_id, thread, room_work_item)
+        else room_subject(
+            state,
+            bot.stores,
+            channel_id,
+            thread,
+            room_work_item,
+            bot.delivery_proof(),
+        )
     )
     work_item = bound or subject or room_work_item
     # From the ROOM rather than from a binding (issue-375): a top-level message
@@ -1789,7 +1797,13 @@ def _shortcut_reply(
         return None
     room = bot.stores.declared_work_item(channel_id) if bot.stores is not None else ""
     bound = state.work_item_for(thread) if thread != ts else ""
-    subject = "" if bound else room_subject(state, bot.stores, channel_id, thread, room)
+    subject = (
+        ""
+        if bound
+        else room_subject(
+            state, bot.stores, channel_id, thread, room, bot.delivery_proof()
+        )
+    )
     work_item = bound or subject or room or ""
     if not work_item and thread == ts:
         work_item = state.work_item_for(ts) or room or ""
@@ -2104,7 +2118,18 @@ def handle_socket_action(
     room = stores.declared_work_item(channel_id) if channel_id else ""
     # A press on a pull request's own message in its work item's room is that
     # pull request's, as a reply in its thread is.
-    subject = "" if bound else room_subject(state, stores, channel_id, thread, room)
+    subject = ""
+    if not bound and room and state.subject_for(channel_id, thread):
+        from . import roomowner
+
+        subject = room_subject(
+            state,
+            stores,
+            channel_id,
+            thread,
+            room,
+            roomowner.delivery_proof(cli_config),
+        )
     work_item = bound or subject or room
     if action_id == EXECUTE_ACTION and isinstance(message, Mapping):
         # Execute on the phase-selection control (issue-393 R9.1): the press

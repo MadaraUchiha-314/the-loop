@@ -2376,6 +2376,9 @@ class SlackBotChannel:
         #: from, and (issue-519) the `gateway` block the posting path reads.
         #: Absent, the layout's default root applies and no gateway is known.
         self._cli_config: Optional[Mapping[str, Any]] = cli_config
+        #: The delivery proof, built on first use; ``False`` once building it
+        #: failed, so a config that yields none is not retried on every post.
+        self._proof: Any = None
 
     def subscribes(self, event_type: str) -> bool:
         if event_type == GATE_ANSWERED:
@@ -2499,7 +2502,7 @@ class SlackBotChannel:
             client_factory=self._client_factory,
         )
 
-    def home_for(self, work_item: str) -> str:
+    def home_for(self, work_item: str, owner: Optional[str] = None) -> str:
         """The channel this work item's conversation belongs in (issue-375).
 
         Its **declared** collaboration channel when it has one, the operator's
@@ -2513,7 +2516,9 @@ class SlackBotChannel:
         request.
         """
         if self.stores is not None and work_item:
-            declared = self.stores.declared(self.room_owner(work_item))
+            declared = self.stores.declared(
+                self.room_owner(work_item) if owner is None else owner
+            )
             if declared:
                 return declared
         return self.central_channel()
@@ -2527,10 +2532,20 @@ class SlackBotChannel:
         if self.stores is None or not work_item:
             return work_item
         try:
-            return self.stores.room_owner(work_item) or work_item
+            return self.stores.room_owner(work_item, self.delivery_proof()) or work_item
         except Exception as exc:  # noqa: BLE001 — fail closed: today's room
             logger.debug("slack: room owner of %s unavailable (%s)", work_item, exc)
             return work_item
+
+    def delivery_proof(self):
+        """What confirms that a work item delivers a pull request, built once
+        from the CLI config this channel was handed; ``None`` without one, and
+        then no pull request is ever given a work item's room."""
+        if self._proof is None and self._cli_config is not None:
+            from . import roomowner
+
+            self._proof = roomowner.delivery_proof(self._cli_config) or False
+        return self._proof or None
 
     def _no_channel(self, work_item: str) -> ChannelError:
         """No room to post in — nothing configured, nothing declared, or a name
@@ -2552,7 +2567,13 @@ class SlackBotChannel:
         )
 
     def _conversation(
-        self, client, state: ChannelState, work_item: str, *, origin: str = "event"
+        self,
+        client,
+        state: ChannelState,
+        work_item: str,
+        *,
+        origin: str = "event",
+        owner: Optional[str] = None,
     ) -> Tuple[str, str]:
         """``(channel_id, thread_ts)`` for ``work_item`` — opening or MOVING it.
 
@@ -2580,12 +2601,13 @@ class SlackBotChannel:
 
         Called inside the caller's state lock.
         """
-        owner = self.room_owner(work_item)
+        if owner is None:
+            owner = self.room_owner(work_item)
         if owner != work_item:
-            bound = self._conversation(client, state, owner, origin=origin)
+            bound = self._conversation(client, state, owner, origin=origin, owner=owner)
             self._leave_own_conversation(state, work_item, bound)
             return bound
-        home = self.home_for(work_item)
+        home = self.home_for(work_item, owner)
         if not home:
             raise self._no_channel(work_item)
         bound = state.conversation_for(work_item)
@@ -3039,18 +3061,18 @@ class SlackBotChannel:
             return self._close_note(
                 event, sessionnotes.ask_key(str(detail.get("ask_id") or ""))
             )
-        if not self.home_for(event.work_item):
+        # asked once for the event: the proof behind it reads a checkout
+        owner = self.room_owner(event.work_item)
+        if not self.home_for(event.work_item, owner):
             raise self._no_channel(event.work_item)
         client = self._client()
         bound: Optional[Tuple[str, str]] = None
         reply_to = ""
         question_ts = ""
-        owner = event.work_item
         if event.work_item:
             with ChannelState.locked(self.state_path, self.stores) as state:
-                owner = self.room_owner(event.work_item)
                 before = state.conversation_for(owner)
-                bound = self._conversation(client, state, event.work_item)
+                bound = self._conversation(client, state, event.work_item, owner=owner)
                 if before == bound and state.backfilled:
                     state.save(self.state_path)  # a 13.0.1 file, now keyed (R3.4)
                 reply_to = self._reply_thread(state, event, bound)

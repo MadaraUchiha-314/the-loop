@@ -4,38 +4,66 @@ A collaboration channel is declared on a work item, never on the pull requests
 that deliver it, while several publishers put a pull request's own ref on the
 event. So a channel that picks a room asks one question before it looks for a
 declaration: *which ref's room is this?* The ref itself when it declared one;
-else the work item it is bound to, when that one did; else the ref itself, which
-is what every channel answered before.
+else the work item proven to deliver it, when that one did; else the ref itself,
+which is what every channel answered before.
 
-"Bound" means a record the-loop wrote says the pull request delivers the work
-item — this machine's session records, then the pull-request ledgers of the
-portable records, in the dispatcher's order, as for a collaborator grant. A branch name, a
-body and a closing reference are not read here.
+The proof is the one a collaborator grant is extended on, and it takes two
+records. The session registry names the candidate: the live work item whose
+session hears this pull request's events. It is an index and nothing more — a
+routed CI event writes a binding there for any pull request whose branch or body
+claims a work item — so the registry alone proves nothing. The work item's
+checked-in state confirms it: a pull request is listed there as a delivery only
+by `the-loop sessions link-pr` (which `the-loop pr create` runs). The pull-request
+ledger of the portable records is not read: the poller fills it from the same
+unproven registry answer.
 
-Every failure answers the ref itself: an event whose owner cannot be found goes
+Every failure answers the ref itself: an event whose owner cannot be proven goes
 where it went before, never to a room.
 """
 
 from __future__ import annotations
 
 import logging
-from typing import Callable
+from typing import Any, Callable, Mapping, Optional
 
 logger = logging.getLogger("the-loop.channels")
 
-__all__ = ["bound_owner", "room_owner"]
+__all__ = ["Proof", "delivery_proof", "proven_owner", "room_owner"]
+
+#: ``(session record, pull request ref) -> bool`` — whether the record's work
+#: item is confirmed to deliver the pull request. Only ``True`` counts.
+Proof = Callable[[Any, Any], bool]
 
 
-def bound_owner(work_item: str, portable_dir: str, registry_dir: str) -> str:
-    """The work item the-loop's records say ``work_item`` delivers, or ``""``.
+def delivery_proof(cli_config: Optional[Mapping[str, Any]]) -> Optional[Proof]:
+    """The proof built from the CLI config, or ``None`` when there is no config
+    to build it from — in which case nothing is ever proven.
 
-    ``""`` for a work item in its own right, for a ref that does not parse and
-    for records that cannot be read. Unreadable session records answer ``""``
-    without asking the ledger: the session binding is the newer record, and a
-    ledger that still names an earlier owner must not stand in for it.
+    The graph coupling is the one the inbound pipeline already builds to read a
+    work item's gate, so the two cannot disagree about a checkout.
     """
+    if cli_config is None:
+        return None
+    try:
+        from .inbound import _graph_reader
+
+        _, _, link = _graph_reader(cli_config)
+    except Exception as exc:  # noqa: BLE001 — no coupling, no proof
+        logger.debug("could not build the delivery proof: %s", exc)
+        return None
+    return lambda record, pr: link.delivers(record.work_item, pr, record.cwd)
+
+
+def proven_owner(work_item: str, registry_dir: str, proof: Optional[Proof]) -> str:
+    """The work item proven to deliver ``work_item``, or ``""``.
+
+    ``""`` for a work item in its own right, for a ref that does not parse, for
+    a pull request with no live candidate, for a candidate the proof does not
+    confirm, and whenever a record cannot be read.
+    """
+    if proof is None:
+        return ""
     from ..sessions import SessionRegistry, WorkItemRef
-    from ..workitem import WorkItemStore
 
     try:
         ref = WorkItemRef.parse(work_item)
@@ -43,17 +71,22 @@ def bound_owner(work_item: str, portable_dir: str, registry_dir: str) -> str:
         return ""
     try:
         record = SessionRegistry(registry_dir).record_owning(ref)
-    except (OSError, ValueError) as exc:
+    except Exception as exc:  # noqa: BLE001 — a check that cannot be made proves nothing
         logger.debug("could not read the session records for %s: %s", work_item, exc)
         return ""
-    if record is not None and record.work_item.ref != ref.ref:
-        return record.work_item.ref
-    try:
-        owner = WorkItemStore(portable_dir).owner_of(ref)
-    except (OSError, ValueError) as exc:
-        logger.debug("could not read the portable records for %s: %s", work_item, exc)
+    if record is None or record.work_item.ref == ref.ref:
         return ""
-    return owner if owner and owner != ref.ref else ""
+    try:
+        proven = proof(record, ref) is True
+    except Exception as exc:  # noqa: BLE001 — a check that cannot be made proves nothing
+        logger.debug(
+            "could not prove that %s delivers %s: %s",
+            record.work_item.ref,
+            work_item,
+            exc,
+        )
+        return ""
+    return record.work_item.ref if proven else ""
 
 
 def room_owner(
@@ -65,8 +98,8 @@ def room_owner(
     """The ref whose declared room ``work_item``'s events belong in.
 
     ``declared`` answers a ref's own room (``""`` for none) and ``bound`` the
-    work item a ref delivers (``""`` for none); the caller supplies both, so a
-    channel type keeps its own notion of a declaration.
+    work item proven to deliver a ref (``""`` for none); the caller supplies
+    both, so a channel type keeps its own notion of a declaration.
     """
     if not work_item or declared(work_item):
         return work_item

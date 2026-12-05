@@ -348,9 +348,9 @@ class JiraChannel:
 
     def room_owner(self, work_item: str) -> str:
         """The ref whose ``jira@`` room ``work_item``'s events are mirrored to
-        — itself, or the work item the-loop's records bind it to
-        when that one declared a room. The same lookup the Slack channel asks;
-        the bound records are read only when some mirror is declared."""
+        — itself, or the work item proven to deliver it when that one
+        declared a room. The same lookup the Slack channel asks; the records
+        are read only when some mirror is declared."""
         if self._declared(work_item):
             return work_item
         try:
@@ -360,12 +360,11 @@ class JiraChannel:
             from . import roomowner
 
             layout = layout_from_config(self.cli_config)
+            proof = roomowner.delivery_proof(self.cli_config)
             return roomowner.room_owner(
                 work_item,
                 declared=self._declared,
-                bound=lambda ref: roomowner.bound_owner(
-                    ref, layout.portable_dir, layout.local_dir
-                ),
+                bound=lambda ref: roomowner.proven_owner(ref, layout.local_dir, proof),
             )
         except Exception as exc:  # noqa: BLE001 — fail closed: the ref's own room
             logger.debug("could not resolve %s's room owner: %s", work_item, exc)

@@ -3,8 +3,10 @@
 The real poller, the real webhook router, the real bus and the real
 :class:`SlackBotChannel` against the fake Slack client. The work item is in one
 repository and declares a room; the pull request is in another repository and is
-bound to the work item only by the session records, as `the-loop pr create`
-binds it.
+linked to the work item as `the-loop pr create` links it: the session registry
+names the work item, and the work item's own checked-in state lists the pull
+request as a delivery. The checkout is a real ``git init`` with the work item's
+``origin``, because the graph coupling refuses a foreign checkout.
 
 Requirement: docs/specs/issue-562/bugfix.md
 """
@@ -19,9 +21,10 @@ from conftest import _state_with_stores
 from test_channels import FakeSlackClient
 from test_channels_declared_integration import Sink, socket
 from test_channels_declared_integration import _message as _room_message
+from test_collaborator_scope_integration import _checkout
 from test_poller import LABEL, FakeProvider, RecordingDispatcher, _comment, make_poller
 from the_loop.authz import mark_self_authored
-from the_loop.channels import sessionnotes
+from the_loop.channels import inbound, sessionnotes
 from the_loop.channels.base import Event
 from the_loop.channels.publishers import comment_publisher
 from the_loop.channels.slack import (
@@ -61,7 +64,11 @@ def cli_config(tmp_path, **slack_section):
     return {
         "state": {"root": str(tmp_path / "state")},
         "routing": {
-            "authorizedUsers": [{"github": OPERATOR, "slack": "UHUMAN", "name": "Octo"}]
+            "authorizedUsers": [
+                {"github": OPERATOR, "slack": "UHUMAN", "name": "Octo"}
+            ],
+            # the start gate has its own tests; here every work item is started
+            "control": {"requireStartCommand": False},
         },
         "channels": {"ledger": "github", "slack": section},
     }
@@ -82,16 +89,33 @@ def declare(config, work_item=W, target=ROOM):
 
 
 def running(config, work_item=W, session_id="sess-w"):
-    """A live session for ``work_item`` in this machine's session records."""
-    registry = registry_of(config)
-    registry.register(
-        Session(WorkItemRef.parse(work_item), "claude", session_id, "/tmp")
+    """A live session for ``work_item``, in a checkout of its own repository."""
+    item = WorkItemRef.parse(work_item)
+    cwd = _checkout(
+        root_of(config).parent / f"checkout-{item.repo}-{item.number}",
+        f"issue-{item.number}",
+        f"{item.owner}/{item.repo}",
     )
+    registry = registry_of(config)
+    registry.register(Session(item, "claude", session_id, str(cwd)))
     return registry
 
 
 def link(config, pull_request=PR, work_item=W):
-    """What `the-loop sessions link-pr` writes: the pull request under its owner."""
+    """What `the-loop sessions link-pr` does: the registry binding, and the row
+    in the work item's checked-in state that proves the delivery."""
+    owner, pull = WorkItemRef.parse(work_item), WorkItemRef.parse(pull_request)
+    registry = registry_of(config)
+    registry.link_pull_request(owner, pull)
+    record = registry.find_by_work_item(owner)
+    assert record is not None, f"{work_item} has no session"
+    _, _, graph = inbound._graph_reader(config)
+    graph.on_pr_linked(owner, pull, record.cwd)
+
+
+def claim(config, pull_request, work_item=W):
+    """What a routed event writes for a pull request whose branch or body names
+    the work item: the registry binding alone, and no row in the state."""
     registry_of(config).link_pull_request(
         WorkItemRef.parse(work_item), WorkItemRef.parse(pull_request)
     )
@@ -264,6 +288,7 @@ def bot_for(config, slack):
         SlackChannelConfig.from_mapping(config),
         root_of(config) / "channels" / "slack.json",
         client_factory=lambda token: slack,
+        cli_config=config,
     )
 
 
@@ -303,14 +328,16 @@ def test_a_pull_request_that_only_claims_a_work_item_does_not_post_in_its_room(
       Scenario: A pull request that only claims a work item does not post in its room
         Given work item octo/hub#764 is running and declared the room C0ROOM764
         And octo/hub#766 names issue 764 by its branch, and the-loop linked nothing
-        When a human comment on octo/hub#766 is polled
-        Then it is not posted in C0ROOM764
+        And a routed event has already written the registry binding for it
+        When a human comment on octo/hub#766 is polled, and one reaches the webhook
+        Then neither is posted in C0ROOM764
 
     Requirement: docs/specs/issue-562/bugfix.md R2.3, abuse case S1
     """
     config = cli_config(tmp_path)
     running(config)
     declare(config)
+    claim(config, PR_CLAIMING)
 
     poll(
         config,
@@ -318,6 +345,7 @@ def test_a_pull_request_that_only_claims_a_work_item_does_not_post_in_its_room(
         ref=PR_CLAIMING,
         linked={PR_CLAIMING: [W]},  # what the branch convention resolves to
     )
+    bot_for(config, slack).post(comment_on(PR_CLAIMING, "a second one"))
 
     assert slack.posted, "the comment reached no channel"
     assert ROOM not in channels_posted(slack)
@@ -892,11 +920,15 @@ def test_a_bound_pull_requests_comment_is_mirrored_to_the_work_items_jira_ticket
     project = sorted(channel.api.projects)[0]
     key = f"{project}-7"
     store.add(W, f"jira@{key}", actor=OPERATOR, source="cli")
+    channel.cli_config["routing"] = {"control": {"requireStartCommand": False}}
+    config["routing"] = channel.cli_config["routing"]
     running(config)
     link(config)
 
+    claim(config, PR_CLAIMING)
+
     assert channel.room_for(PR) == key
     assert channel.addresses(comment_on(PR))
-    assert channel.room_for(PR_CLAIMING) == ""
+    assert channel.room_for(PR_CLAIMING) == ""  # the registry alone proves nothing
     result = channel.post(comment_on(PR))
     assert result.ok
