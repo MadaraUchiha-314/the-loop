@@ -24,7 +24,7 @@ branches, rebuilds the checkouts, starts every session and tells each one it was
 
 The cost: on a *different* machine each session starts a fresh conversation, because
 transcripts stay behind. The author answered the seven questions on pull request #567;
-[Open questions](#open-questions) records the answers and one new question (Q8).
+[Open questions](#open-questions) records all eight answers.
 
 ```mermaid
 sequenceDiagram
@@ -179,8 +179,8 @@ resume`, run on that machine, lifts the hold.
 running. If the machine does not reboot, `resume` lifts the hold and tells the same
 sessions to continue. If it does, `resume` relaunches them.
 
-That covers a planned move. The crash case is still open (Q8): machine A dies with no
-`save`, B resumes, and A comes back believing it owns the item. I lean towards a rule
+That covers a planned move. The crash case (Q8) is machine A dying with no `save`, B
+resuming, and A coming back believing it owns the item. The author agreed to a rule
 carried by git: `resume` writes "held by B" into `work-item-state.json` and pushes it.
 Before A respawns a dead session, it reads the pushed state and stands down when
 another instance holds the item. My first draft carried this claim as a ticket comment;
@@ -225,7 +225,7 @@ repository or of a pull request already linked to the item, and should treat the
 
 ## Open questions
 
-The author answered Q1 to Q7 as review comments on pull request #567. Q8 is new.
+The author answered all eight on pull request #567. No question is open.
 
 | # | Question | Answer (MadaraUchiha-314, pull request #567) |
 |---|---|---|
@@ -239,8 +239,8 @@ The author answered Q1 to Q7 as review comments on pull request #567. Q8 is new.
 
 **Q8, the crash case.** Machine A dies with no `save`, B resumes, A comes back. Should A
 stand down when the pushed state says another instance holds the item, or is "the
-operator runs `sessions cleanup` on A" enough for the first version? *Leaning: A
-stands down.* Asked on pull request #567.
+operator runs `sessions cleanup` on A" enough for the first version? **Answer
+(MadaraUchiha-314, pull request #567): agreed with the proposal. A stands down.**
 
 ## Leaning / working hypothesis
 
@@ -261,7 +261,8 @@ One `checkpoint` command group, with git as the transport and the record.
   recover.
 - No machine-local handle is written to git, and nothing machine-read is written to the
   ticket.
-- At most one instance works an item (the exact rule for the crash case waits on Q8).
+- At most one instance works an item: an instance stands down when the pushed state
+  says another instance holds the item.
 - `resume` acts only on branches already tied to the item.
 - Both verbs take `--all`.
 
@@ -269,7 +270,7 @@ One `checkpoint` command group, with git as the transport and the record.
 
 Carried forward: Option A with git alone, the visible WIP commit and its trailer, the
 `checkpoint` block in `work-item-state.json`, the held state, paused sessions, the two
-conversation paths, validation of pushed state, `--all`, and the answer to Q8.
+conversation paths, validation of pushed state, `--all`, and the stand-down rule for the crash case.
 
 Left here as the record: the bundle file (B), session fields in `portable/` (C), the
 gateway store (D), the ticket-comment record, the hidden checkpoint ref, ending the
