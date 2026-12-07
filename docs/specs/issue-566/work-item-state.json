@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-566",
-  "currentNode": "test-planning",
+  "currentNode": "design-approval",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -77,8 +77,16 @@
     },
     "test-planning": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-07T19:10:52+00:00",
+      "exitedAt": "2026-12-07T19:13:39+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "design-approval": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-07T19:13:39+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -313,7 +321,11 @@
     }
   },
   "forced": [],
-  "parked": null,
+  "parked": {
+    "node": "design-approval",
+    "reason": "awaiting a human",
+    "since": "2026-12-07T19:13:39+00:00"
+  },
   "completions": {
     "brainstorming": {
       "at": "2026-12-07T06:45:53+00:00",
@@ -329,6 +341,10 @@
     },
     "design-critic-review": {
       "at": "2026-12-07T19:10:52+00:00",
+      "by": "cli"
+    },
+    "test-planning": {
+      "at": "2026-12-07T19:13:39+00:00",
       "by": "cli"
     }
   },
