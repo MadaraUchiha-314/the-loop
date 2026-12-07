@@ -275,8 +275,8 @@
   "forced": [],
   "parked": {
     "node": "brainstorm-approval",
-    "reason": "awaiting a human",
-    "since": "2026-12-07T06:45:53+00:00"
+    "reason": "`classify-feedback` did not pass:\n- feedback so far is not decisive; the gate stays open",
+    "since": "2026-12-07T16:36:49+00:00"
   },
   "completions": {
     "brainstorming": {

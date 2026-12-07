@@ -16,29 +16,28 @@ Today a work item cannot move between machines by command. The files that travel
 (`portable/`, `work-item-state.json`) name no session, no branch and no uncommitted work.
 The file that does name the sessions (`local/`) is designed never to travel.
 
-I lean towards two verbs, `the-loop checkpoint save <ref>` and
-`the-loop checkpoint resume <ref>`, with git as the only transport. `save` stops the
-item's sessions, pushes every branch, parks uncommitted work on a hidden git ref and
-posts a small machine-read record on the ticket. `resume` reads that record, rebuilds the
-checkouts, starts every session and tells each one it was resumed.
+The direction is two verbs, `the-loop checkpoint save <ref>` and
+`the-loop checkpoint resume <ref>`, with git as the only transport. `save` pauses the
+item's sessions, commits unfinished work as a visible, marked WIP commit and pushes every
+branch. From then on this machine takes no event for the item. `resume` reads the pushed
+branches, rebuilds the checkouts, starts every session and tells each one it was resumed.
 
 The cost: on a *different* machine each session starts a fresh conversation, because
-transcripts stay behind. Seven questions for you are in
-[Open questions](#open-questions); Q1 to Q3 shape the requirements most.
+transcripts stay behind. The author answered the seven questions on pull request #567;
+[Open questions](#open-questions) records the answers and one new question (Q8).
 
 ```mermaid
 sequenceDiagram
     participant A as Machine A
-    participant G as GitHub (branches, ticket)
+    participant G as GitHub (branches)
     participant B as Machine B
-    A->>A: checkpoint save: stop the item's sessions
-    A->>G: push branches, park uncommitted work on a checkpoint ref
-    A->>G: post the checkpoint record on the ticket
-    B->>G: checkpoint resume: read the record
-    G->>B: fetch branches and the checkpoint ref
+    A->>A: checkpoint save: pause the item's sessions
+    A->>G: commit unfinished work as a marked WIP commit, push every branch
+    A->>A: hold the item: no event is taken for it any more
+    B->>G: checkpoint resume: find the item's branches
+    G->>B: fetch branches and work-item-state.json
     B->>B: rebuild checkouts, start sessions, send "you were resumed"
-    B->>G: post "resumed on machine B"
-    G-->>A: machine A sees the claim and stands down
+    B->>G: push "held by B" in work-item-state.json
 ```
 
 ## Problem / opportunity
@@ -98,13 +97,16 @@ one conversation to one work item. I think the two meanings are close enough to 
 
 ### How the state travels
 
-- **Option A: git and the ticket carry everything (leaning).** `save` pushes each
-  branch, parks uncommitted work on a hidden ref and posts one record on the ticket.
-  `resume` needs only the work-item ref and a configured CLI.
+- **Option A: git carries everything (chosen).** `save` commits unfinished work and
+  pushes each branch. What `resume` needs beyond the commits rides in
+  `work-item-state.json` on the same branch. `resume` needs only the work-item ref and a
+  configured CLI.
   - For: no new transport, no file to copy by hand, works on a machine that has never
-    seen the item, leaves a paper trail on the ticket.
-  - Against: conversations do not travel. The record is a comment, which is untrusted
-    input that `resume` must validate.
+    seen the item, and nothing in git is repeated on the ticket.
+  - Against: conversations do not travel. A pushed branch is input that `resume` must
+    validate before it acts on it.
+- **Option A, first draft: a machine-read record as a ticket comment.** Rejected by the
+  author (Q4): it repeats on the ticket what git already holds.
 - **Option B: a bundle file.** `save` writes one archive with the session records,
   transcripts and a git bundle; the operator copies it; `resume` unpacks it.
   - For: carries conversations.
@@ -121,14 +123,15 @@ one conversation to one work item. I think the two meanings are close enough to 
 
 ### How uncommitted work is saved
 
-- **The CLI commits it to a hidden ref (leaning).** For each checkout, `save` pushes the
-  branch as it is. If the tree is dirty, it also builds one commit of the tracked and
-  untracked, non-ignored files and pushes it to `refs/the-loop/checkpoints/<slug>/…`.
-  `resume` restores those files as uncommitted changes. The pull request shows no WIP
-  commit and CI does not run on half-done work. It also works when the agent is hung or
-  dead.
-- **A WIP commit on the pull-request branch.** Simpler, and visible. It triggers CI and
-  review notifications on work the agent did not choose to publish.
+- **A visible WIP commit on each branch (chosen, Q3).** For each checkout with
+  uncommitted work, `save` makes one ordinary commit of the tracked and the untracked,
+  non-ignored files, then pushes the branch. The commit message says it is a the-loop
+  checkpoint and names the instance. A trailer marks it machine-readably, so the-loop
+  knows the commit is unfinished work: `resume` tells the agent so, and a later gate can
+  refuse to treat it as finished. The cost is accepted: the pull request shows the
+  commit, and CI runs on it.
+- **A hidden checkpoint ref.** My first leaning. Rejected by the author: a visible,
+  attributed commit is clearer than work parked where nobody looks.
 - **Ask each agent to commit and push.** The agent picks a clean stopping point. It is
   slow, it needs a live and responsive session, and its outcome cannot be checked without
   the first option's logic anyway.
@@ -142,7 +145,7 @@ in decision-046. The design will record that as a new decision.
 - **Same machine (reboot, crash): resume them.** The local records and transcripts are
   still on disk, so `resume` relaunches every session with its conversation, as
   `sessions restart` does today. It does so at once, not when the next event arrives.
-- **Different machine: start fresh (leaning for the first version).** Each session gets a
+- **Different machine: start fresh (chosen, Q2).** Each session gets a
   new conversation and a "you were resumed" prompt. The prompt names the graph node, the
   spec folder, the restored uncommitted work and the thread since the save. The-loop
   already runs on the rule that the spec chain and the evidence are the record, and a
@@ -153,7 +156,7 @@ in decision-046. The design will record that as a new decision.
 
 ### What the verbs are called
 
-- **`the-loop checkpoint save|resume|show <ref>` (leaning).** A noun group matches
+- **`the-loop checkpoint save|resume|show <ref>` (chosen, Q1).** A noun group matches
   `sessions`, `graph`, `pr`, `ticket` and `handoff`. `show` prints the latest record
   without acting. `--all` covers every item the instance manages, for a machine restart.
 - **`the-loop save-checkpoint` / `resume-checkpoint`**, as the issue wrote them. Two
@@ -163,94 +166,114 @@ in decision-046. The design will record that as a new decision.
 
 ### Who owns the item after a move
 
-Two daemons seeing one item is the real hazard. I lean towards a rule carried by the
-ticket itself: `resume` posts a marked "resumed on instance B" comment. When instance A
-next reads the thread and finds a claim that is newer than its own sessions, it stands
-down: it stops those sessions and stops routing the item. A machine that crashed and
-came back later is covered by the same rule. The alternative, a lock in a shared store,
-needs the gateway.
+Two daemons seeing one item is the real hazard. The author's rule (Q7): once `save` has
+run, it must be clear that this machine has stopped working the item, and it must not
+take or acknowledge any further event for it.
+
+So `save` puts the item in a **held** state on the saving machine. While it is held, no
+event is delivered, acknowledged or answered, and no session is respawned. `sessions
+list` and `checkpoint show` say that the item is held and since when. Only `checkpoint
+resume`, run on that machine, lifts the hold.
+
+`save` leaves the sessions **paused**, not ended (Q5): tmux and the harness keep
+running. If the machine does not reboot, `resume` lifts the hold and tells the same
+sessions to continue. If it does, `resume` relaunches them.
+
+That covers a planned move. The crash case is still open (Q8): machine A dies with no
+`save`, B resumes, and A comes back believing it owns the item. I lean towards a rule
+carried by git: `resume` writes "held by B" into `work-item-state.json` and pushes it.
+Before A respawns a dead session, it reads the pushed state and stands down when
+another instance holds the item. My first draft carried this claim as a ticket comment;
+Q4 rules that out.
 
 ## Sketches & notes
 
-**The checkpoint record**, as a marked comment on the ticket. It holds only what the new
-machine cannot derive, and nothing machine-local:
+**What `resume` reads, and where it is.** Nothing machine-read goes on the ticket (Q4).
 
-- the instance that saved, and when
-- the graph node the item was at
-- one entry per session (the work item, and each pull request that had its own): the
-  repository, the branch, the pushed head, the checkpoint ref when work was parked, and
-  the harness, model and effort
+| Fact | Where `resume` finds it |
+|---|---|
+| The pull requests, the harness, model and effort, the graph node | `work-item-state.json` on the item's branch, as today |
+| The unfinished work | the WIP commit at the head of each branch |
+| Which commits are checkpoint commits | the trailer on each commit |
+| Which instance saved, and when; which instance holds the item now | a new `checkpoint` block in `work-item-state.json`, written in the same WIP commit |
+| The item's branch, on a machine that has never seen it | the pull requests linked to the work item; a `--branch` flag when no pull request exists yet |
 
-It holds no `cwd`, no conversation id and no tmux target. The repository is public, and
-decision-046's second reason applies in full.
+The `checkpoint` block holds no `cwd`, no conversation id and no tmux target. The
+repository is public, and decision-046's second reason applies in full.
 
-**`save`, step by step:** stop event delivery for the item; wait a bounded time for a
-running turn to end, then stop each harness process; push each branch; park dirty work
-on the checkpoint ref; post the record; leave the checkouts in place for
-`sessions cleanup`. If a push fails, `save` says which checkout is not saved and exits
-non-zero. It never reports a partial save as a save.
+**`save`, step by step:** hold the item so that no event is taken; pause its sessions;
+wait a bounded time for a running turn to end; write the `checkpoint` block; commit
+unfinished work with the checkpoint trailer; push each branch; post one plain notice on
+the ticket that names the instance and the branch. If a push fails, `save` says which
+checkout is not saved and exits non-zero. It never reports a partial save as a save.
 
-**`resume`, step by step:** find the newest valid record; refuse when the item already
-has live sessions here; prepare each checkout on its branch; restore parked work; record
-the item as started on this instance; start each tmux session and harness; send the
-resumed prompt; post the claim comment.
+The notice is for people and carries no data that `resume` reads.
 
-**`resume` with no record** is the crash case. It rebuilds from the ticket and the
-linked pull requests alone. Work that was never pushed is lost, and `resume` says so.
+**`resume`, step by step:** find the item's branches; refuse when another instance
+holds the item, unless told to take it over; prepare each checkout; lift the hold or
+record the item as started on this instance; start each tmux session and harness, or
+un-pause the ones still running; send the resumed prompt, which names the WIP commit;
+push "held by this instance".
 
-**Why the record must be validated.** A ticket comment is untrusted. `resume` should
-accept a record only from an authorized user or the-loop's own marked comment, and only
-when every branch it names belongs to the work item's repository or to a pull request
-already linked to the item. A record must never make `resume` check out an arbitrary
-repository.
+**`resume` with no `save`** is the crash case. It rebuilds from the pushed branches
+alone. Work that was never pushed is lost, and `resume` says so.
+
+**Why the pushed state must be validated.** Anyone who can push to a branch can write
+`work-item-state.json`. `resume` should act only on branches of the work item's own
+repository or of a pull request already linked to the item, and should treat the
+`checkpoint` block as data, never as a command to run or a path to open.
 
 ## Open questions
 
-These are for the author. Each has the answer I would take if you have no preference.
+The author answered Q1 to Q7 as review comments on pull request #567. Q8 is new.
 
-1. **Names.** `the-loop checkpoint save|resume|show`, or the flat `save-checkpoint` and
-   `resume-checkpoint` from the issue? *Leaning: the `checkpoint` group.*
-2. **Conversations on a new machine.** Is a fresh conversation with a resumed prompt
-   acceptable for the first version, with the conversation itself resumed only on the
-   same machine? *Leaning: yes.*
-3. **Uncommitted work.** Park it on a hidden checkpoint ref, or make a visible WIP
-   commit on the pull-request branch? *Leaning: the hidden ref.*
-4. **Where the record lives.** A marked comment on the ticket, or `portable/` (which
-   needs the state repository tracked)? *Leaning: the ticket comment.*
-5. **After `save`.** Should the sessions be stopped (tmux and harness ended, checkouts
-   kept), or left running but paused? *Leaning: stopped. A paused harness on a machine
-   about to reboot saves nothing.*
-6. **`--all`.** Should both verbs take `--all` for a whole-machine restart in this work
-   item? *Leaning: yes, it is the reboot case from the issue.*
-7. **Stand-down.** Is "the newest resume claim on the ticket wins, and the older
-   instance stops its sessions" the ownership rule you want? *Leaning: yes.*
+| # | Question | Answer (MadaraUchiha-314, pull request #567) |
+|---|---|---|
+| 1 | The `checkpoint save\|resume\|show` group, or the flat names from the issue? | The `checkpoint` group. |
+| 2 | Is a fresh conversation acceptable on a new machine? | Yes. |
+| 3 | A hidden checkpoint ref, or a visible WIP commit? | A visible WIP commit, clearly attributed, that the-loop knows is WIP. |
+| 4 | Is the record a ticket comment, or in `portable/`? | Neither. Do not repeat on the ticket what git holds; push it to the branch. |
+| 5 | After `save`, are the sessions stopped or paused? | Paused. |
+| 6 | Do both verbs take `--all`? | Yes. |
+| 7 | Who owns the item after a move? | After `save`, the machine has clearly stopped working the item and takes no further event for it. |
+
+8. **The crash case.** Machine A dies with no `save`, B resumes, A comes back. Should A
+   stand down when the pushed state says another instance holds the item, or is "the
+   operator runs `sessions cleanup` on A" enough for the first version? *Leaning: A
+   stands down.* Asked on pull request #567.
 
 ## Leaning / working hypothesis
 
-One `checkpoint` command group, git as the transport, the ticket as the index.
+One `checkpoint` command group, with git as the transport and the record.
 `requirements.md` will likely assert:
 
-- `save` leaves every branch of the item pushed and every dirty tree parked, or fails
-  loudly and names what is not saved.
+- `save` leaves every branch of the item pushed, with unfinished work in a marked WIP
+  commit, or fails loudly and names what is not saved.
+- After `save`, the saving machine takes, acknowledges and answers no event for the
+  item, and says so wherever it reports the item.
 - `save` and `resume` are a pair: a `resume` on a clean machine after a successful
   `save` reproduces each checkout byte for byte for non-ignored files.
-- `resume` starts every session the item had and tells each one that it was resumed.
+- `resume` starts every session the item had and tells each one that it was resumed and
+  which commit is unfinished work.
 - `resume` on the same machine resumes conversations; on another machine it starts new
   ones.
-- `resume` with no record rebuilds from what was pushed, and reports what it could not
+- `resume` with no `save` rebuilds from what was pushed, and reports what it could not
   recover.
-- No machine-local handle is ever written to the ticket or to git.
-- At most one instance works an item: a newer claim makes the older instance stand down.
-- A record is accepted only from a trusted author and only for repositories already tied
-  to the item.
+- No machine-local handle is written to git, and nothing machine-read is written to the
+  ticket.
+- At most one instance works an item (the exact rule for the crash case waits on Q8).
+- `resume` acts only on branches already tied to the item.
+- Both verbs take `--all`.
 
 ## Hand-off → requirements
 
-Carried forward: Option A, the hidden checkpoint ref, the two conversation paths, the
-record's contents and its validation, the stand-down rule, and the answers to Q1 to Q7.
+Carried forward: Option A with git alone, the visible WIP commit and its trailer, the
+`checkpoint` block in `work-item-state.json`, the held state, paused sessions, the two
+conversation paths, validation of pushed state, `--all`, and the answer to Q8.
 
 Left here as the record: the bundle file (B), session fields in `portable/` (C), the
-gateway store (D), transcript carrying, agent-made WIP commits and the `sessions
+gateway store (D), the ticket-comment record, the hidden checkpoint ref, ending the
+sessions on `save`, transcript carrying, agent-made WIP commits and the `sessions
 suspend|revive` names.
 
 Out of scope unless you say otherwise: standing sessions, moving the daemon's own
