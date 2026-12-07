@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-566",
-  "currentNode": "requirements-definition",
+  "currentNode": "requirements-approval",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -45,8 +45,16 @@
     },
     "requirements-definition": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-07T17:14:40+00:00",
+      "exitedAt": "2026-12-07T17:18:12+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "requirements-approval": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-07T17:18:12+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -281,10 +289,18 @@
     }
   },
   "forced": [],
-  "parked": null,
+  "parked": {
+    "node": "requirements-approval",
+    "reason": "awaiting a human",
+    "since": "2026-12-07T17:18:12+00:00"
+  },
   "completions": {
     "brainstorming": {
       "at": "2026-12-07T06:45:53+00:00",
+      "by": "cli"
+    },
+    "requirements-definition": {
+      "at": "2026-12-07T17:18:12+00:00",
       "by": "cli"
     }
   },
