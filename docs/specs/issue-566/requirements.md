@@ -2,8 +2,8 @@
 type: requirements
 phase: requirements-definition
 workItem: issue-566
-status: draft
-approvedBy: []
+status: approved
+approvedBy: ["MadaraUchiha-314"]
 collaborators: [product-manager, architect]
 overrides: {}
 ---
@@ -413,3 +413,21 @@ change.
 > comments (issue-109). Append-only and attributed: an approval never silently
 > discards a reviewer's suggestions, and the feedback travels with the document
 > it concerns rather than living in a side-channel tracker.
+
+### 2026-12-07 — approved
+
+**@MadaraUchiha-314** wrote:
+
+approved with a minor comment
+
+**@MadaraUchiha-314** wrote, on Requirement 7
+([review comment](https://github.com/MadaraUchiha-314/the-loop/pull/567#discussion_r4830508786)):
+
+When the old machine wakes up and starts the-loop, the-loop must verify again, for
+every work item, that it is supposed to be working on it. If another instance has
+taken over the work, it does not start the work. Find the right lifecycle for the
+check. This is a lease or ownership construct.
+
+Carried into `design.md` as the ownership lifecycle: the check runs at daemon start for
+every item the instance holds, and before each event delivery, session start and
+respawn (Requirement 7.3).
