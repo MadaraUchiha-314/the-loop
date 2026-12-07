@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-566",
-  "currentNode": "design-critic-review",
+  "currentNode": "test-planning",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -69,8 +69,16 @@
     },
     "design-critic-review": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-07T19:07:44+00:00",
+      "exitedAt": "2026-12-07T19:10:52+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "test-planning": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-07T19:10:52+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -318,6 +326,10 @@
     "design": {
       "at": "2026-12-07T19:07:44+00:00",
       "by": "cli"
+    },
+    "design-critic-review": {
+      "at": "2026-12-07T19:10:52+00:00",
+      "by": "cli"
     }
   },
   "skips": {},
@@ -349,6 +361,6 @@
     }
   ],
   "loop": "pdlc-work-item-loop",
-  "phase": "design",
+  "phase": "test-planning",
   "claudeDoc": true
 }
