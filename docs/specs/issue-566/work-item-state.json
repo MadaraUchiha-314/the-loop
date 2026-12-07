@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-566",
-  "currentNode": "design",
+  "currentNode": "design-critic-review",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -61,8 +61,16 @@
     },
     "design": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-07T19:01:40+00:00",
+      "exitedAt": "2026-12-07T19:07:44+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "design-critic-review": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-07T19:07:44+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -305,6 +313,10 @@
     },
     "requirements-definition": {
       "at": "2026-12-07T17:18:12+00:00",
+      "by": "cli"
+    },
+    "design": {
+      "at": "2026-12-07T19:07:44+00:00",
       "by": "cli"
     }
   },
