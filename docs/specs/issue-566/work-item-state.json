@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-566",
-  "currentNode": "brainstorm-approval",
+  "currentNode": "requirements-definition",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -37,8 +37,16 @@
     },
     "brainstorm-approval": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "approved",
       "enteredAt": "2026-12-07T06:45:53+00:00",
+      "exitedAt": "2026-12-07T17:14:40+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "requirements-definition": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-07T17:14:40+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -273,11 +281,7 @@
     }
   },
   "forced": [],
-  "parked": {
-    "node": "brainstorm-approval",
-    "reason": "`classify-feedback` did not pass:\n- feedback so far is not decisive; the gate stays open",
-    "since": "2026-12-07T17:00:52+00:00"
-  },
+  "parked": null,
   "completions": {
     "brainstorming": {
       "at": "2026-12-07T06:45:53+00:00",
@@ -313,6 +317,6 @@
     }
   ],
   "loop": "pdlc-work-item-loop",
-  "phase": "brainstorming",
+  "phase": "requirements-definition",
   "claudeDoc": true
 }
