@@ -237,10 +237,10 @@ The author answered Q1 to Q7 as review comments on pull request #567. Q8 is new.
 | 6 | Do both verbs take `--all`? | Yes. |
 | 7 | Who owns the item after a move? | After `save`, the machine has clearly stopped working the item and takes no further event for it. |
 
-8. **The crash case.** Machine A dies with no `save`, B resumes, A comes back. Should A
-   stand down when the pushed state says another instance holds the item, or is "the
-   operator runs `sessions cleanup` on A" enough for the first version? *Leaning: A
-   stands down.* Asked on pull request #567.
+**Q8, the crash case.** Machine A dies with no `save`, B resumes, A comes back. Should A
+stand down when the pushed state says another instance holds the item, or is "the
+operator runs `sessions cleanup` on A" enough for the first version? *Leaning: A
+stands down.* Asked on pull request #567.
 
 ## Leaning / working hypothesis
 
