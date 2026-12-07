@@ -21,6 +21,7 @@ The direction is two verbs, `the-loop checkpoint save <ref>` and
 item's sessions, commits unfinished work as a visible, marked WIP commit and pushes every
 branch. From then on this machine takes no event for the item. `resume` reads the pushed
 branches, rebuilds the checkouts, starts every session and tells each one it was resumed.
+One comment on the ticket, edited in place, says which instance owns the item.
 
 The cost: on a *different* machine each session starts a fresh conversation, because
 transcripts stay behind. The author answered the seven questions on pull request #567;
@@ -29,15 +30,17 @@ transcripts stay behind. The author answered the seven questions on pull request
 ```mermaid
 sequenceDiagram
     participant A as Machine A
-    participant G as GitHub (branches)
+    participant G as GitHub (branches, ticket)
     participant B as Machine B
     A->>A: checkpoint save: pause the item's sessions
     A->>G: commit unfinished work as a marked WIP commit, push every branch
+    A->>G: ownership comment: "saved by A"
     A->>A: hold the item: no event is taken for it any more
-    B->>G: checkpoint resume: find the item's branches
+    B->>G: checkpoint resume: read the ownership comment
     G->>B: fetch branches and work-item-state.json
     B->>B: rebuild checkouts, start sessions, send "you were resumed"
-    B->>G: push "held by B" in work-item-state.json
+    B->>G: ownership comment: "owned by B"
+    G-->>A: after a crash, A reads the comment and stands down
 ```
 
 ## Problem / opportunity
@@ -97,16 +100,17 @@ one conversation to one work item. I think the two meanings are close enough to 
 
 ### How the state travels
 
-- **Option A: git carries everything (chosen).** `save` commits unfinished work and
-  pushes each branch. What `resume` needs beyond the commits rides in
-  `work-item-state.json` on the same branch. `resume` needs only the work-item ref and a
+- **Option A: git carries the work, the ticket says who owns it (chosen).** `save`
+  commits unfinished work and pushes each branch. One comment on the ticket names the
+  owning instance. `resume` needs only the work-item ref and a
   configured CLI.
   - For: no new transport, no file to copy by hand, works on a machine that has never
     seen the item, and nothing in git is repeated on the ticket.
-  - Against: conversations do not travel. A pushed branch is input that `resume` must
-    validate before it acts on it.
-- **Option A, first draft: a machine-read record as a ticket comment.** Rejected by the
-  author (Q4): it repeats on the ticket what git already holds.
+  - Against: conversations do not travel. The comment and the pushed branches are
+    input that `resume` must validate before it acts on them.
+- **Option A, first draft: a full checkpoint record as a ticket comment.** Rejected by
+  the author (Q4): it repeats on the ticket what git already holds. Ownership alone is
+  not in git, so it may live there.
 - **Option B: a bundle file.** `save` writes one archive with the session records,
   transcripts and a git bundle; the operator copies it; `resume` unpacks it.
   - For: carries conversations.
@@ -180,48 +184,55 @@ running. If the machine does not reboot, `resume` lifts the hold and tells the s
 sessions to continue. If it does, `resume` relaunches them.
 
 That covers a planned move. The crash case (Q8) is machine A dying with no `save`, B
-resuming, and A coming back believing it owns the item. The author agreed to a rule
-carried by git: `resume` writes "held by B" into `work-item-state.json` and pushes it.
-Before A respawns a dead session, it reads the pushed state and stands down when
-another instance holds the item. My first draft carried this claim as a ticket comment;
-Q4 rules that out.
+resuming, and A coming back believing it owns the item. The author agreed that A stands
+down, and then offered a better carrier for the rule than git: the ticket.
+
+So the-loop keeps **one ownership comment** on the work item, marked and edited in
+place. It says which instance owns the item, whether the item is being worked or is
+saved, and since when. `save` sets it to "saved by A". `resume` sets it to "owned by
+B". An instance that finds another owner there stands down: it takes no event for the
+item and respawns nothing. The comment is the source of truth when resuming.
+
+The ticket beats a pushed file for this one fact. Every instance already reads the
+thread. The comment exists before any branch does. One comment covers an item whose
+pull requests span several repositories.
 
 ## Sketches & notes
 
-**What `resume` reads, and where it is.** Nothing machine-read goes on the ticket (Q4).
+**What `resume` reads, and where it is.** The ticket holds ownership and nothing that
+git already holds (Q4, as the author later refined it).
 
 | Fact | Where `resume` finds it |
 |---|---|
+| Which instance owns the item, whether it is worked or saved, and since when | the ownership comment on the work item |
+| The branch of each checkout | the ownership comment, as a pointer (my addition, proposed on the pull request) |
 | The pull requests, the harness, model and effort, the graph node | `work-item-state.json` on the item's branch, as today |
 | The unfinished work | the WIP commit at the head of each branch |
 | Which commits are checkpoint commits | the trailer on each commit |
-| Which instance saved, and when; which instance holds the item now | a new `checkpoint` block in `work-item-state.json`, written in the same WIP commit |
-| The item's branch, on a machine that has never seen it | the pull requests linked to the work item; a `--branch` flag when no pull request exists yet |
 
-The `checkpoint` block holds no `cwd`, no conversation id and no tmux target. The
+The ownership comment holds no `cwd`, no conversation id and no tmux target. The
 repository is public, and decision-046's second reason applies in full.
 
 **`save`, step by step:** hold the item so that no event is taken; pause its sessions;
-wait a bounded time for a running turn to end; write the `checkpoint` block; commit
-unfinished work with the checkpoint trailer; push each branch; post one plain notice on
-the ticket that names the instance and the branch. If a push fails, `save` says which
-checkout is not saved and exits non-zero. It never reports a partial save as a save.
+wait a bounded time for a running turn to end; commit unfinished work with the
+checkpoint trailer; push each branch; set the ownership comment to "saved by this
+instance". If a push fails, `save` says which checkout is not saved, leaves the comment
+unchanged and exits non-zero. It never reports a partial save as a save.
 
-The notice is for people and carries no data that `resume` reads.
-
-**`resume`, step by step:** find the item's branches; refuse when another instance
-holds the item, unless told to take it over; prepare each checkout; lift the hold or
-record the item as started on this instance; start each tmux session and harness, or
-un-pause the ones still running; send the resumed prompt, which names the WIP commit;
-push "held by this instance".
+**`resume`, step by step:** read the ownership comment; refuse when another instance
+owns a *working* item, unless told to take it over; find the item's branches; prepare
+each checkout; lift the hold or record the item as started on this instance; start each
+tmux session and harness, or un-pause the ones still running; send the resumed prompt,
+which names the WIP commit; set the ownership comment to "owned by this instance".
 
 **`resume` with no `save`** is the crash case. It rebuilds from the pushed branches
 alone. Work that was never pushed is lost, and `resume` says so.
 
-**Why the pushed state must be validated.** Anyone who can push to a branch can write
-`work-item-state.json`. `resume` should act only on branches of the work item's own
-repository or of a pull request already linked to the item, and should treat the
-`checkpoint` block as data, never as a command to run or a path to open.
+**Why both inputs must be validated.** A ticket comment is untrusted, and anyone who can
+push to a branch can write `work-item-state.json`. `resume` should accept the ownership
+comment only when the-loop or an authorized user wrote it, and should act only on
+branches of the work item's own repository or of a pull request already linked to the
+item. Both are data, never a command to run or a path to open.
 
 ## Open questions
 
@@ -242,9 +253,15 @@ stand down when the pushed state says another instance holds the item, or is "th
 operator runs `sessions cleanup` on A" enough for the first version? **Answer
 (MadaraUchiha-314, pull request #567): agreed with the proposal. A stands down.**
 
+**A later refinement of Q4 and Q8 (MadaraUchiha-314, pull request #567).** The author is
+also content to keep, on the ticket, the metadata that says which instance owns and is
+working the item: one comment with a marker, updated in place, used as the source of
+truth when resuming. I took it, for the reasons under "Who owns the item after a move".
+
 ## Leaning / working hypothesis
 
-One `checkpoint` command group, with git as the transport and the record.
+One `checkpoint` command group. Git carries the work; one comment on the ticket says
+who owns it.
 `requirements.md` will likely assert:
 
 - `save` leaves every branch of the item pushed, with unfinished work in a marked WIP
@@ -259,21 +276,25 @@ One `checkpoint` command group, with git as the transport and the record.
   ones.
 - `resume` with no `save` rebuilds from what was pushed, and reports what it could not
   recover.
-- No machine-local handle is written to git, and nothing machine-read is written to the
-  ticket.
-- At most one instance works an item: an instance stands down when the pushed state
-  says another instance holds the item.
+- No machine-local handle is written to git or to the ticket, and the ticket repeats
+  nothing that git holds.
+- One ownership comment on the work item, edited in place, is the source of truth for
+  which instance owns the item.
+- At most one instance works an item: an instance stands down when the ownership
+  comment names another instance.
+- The ownership comment is accepted only from the-loop or an authorized user.
 - `resume` acts only on branches already tied to the item.
 - Both verbs take `--all`.
 
 ## Hand-off → requirements
 
-Carried forward: Option A with git alone, the visible WIP commit and its trailer, the
-`checkpoint` block in `work-item-state.json`, the held state, paused sessions, the two
-conversation paths, validation of pushed state, `--all`, and the stand-down rule for the crash case.
+Carried forward: Option A, the visible WIP commit and its trailer, the ownership
+comment on the ticket, the held state, paused sessions, the two conversation paths,
+validation of both inputs, `--all`, and the stand-down rule for the crash case.
 
 Left here as the record: the bundle file (B), session fields in `portable/` (C), the
-gateway store (D), the ticket-comment record, the hidden checkpoint ref, ending the
+gateway store (D), a full checkpoint record on the ticket, ownership in
+`work-item-state.json`, the hidden checkpoint ref, ending the
 sessions on `save`, transcript carrying, agent-made WIP commits and the `sessions
 suspend|revive` names.
 
