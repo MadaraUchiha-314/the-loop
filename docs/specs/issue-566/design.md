@@ -463,6 +463,11 @@ play a move end to end. The scenarios are:
 - `Scenario: a second ownership comment by an authorized user is seen at the next event`
 - `Scenario: the harness writes after the turn wait ran out, and save reports the checkout`
 - `Scenario: resume with no ownership comment and no local checkout starts from the ticket`
+- `Scenario: resume starts one session per open pull request that has its own`
+- `Scenario: resume refuses a local checkout with work the remote lacks`
+- `Scenario: the first session start creates the ownership comment and later changes edit it in place`
+- `Scenario: show reports the lease and the local state and changes nothing`
+- `Scenario: an existing session verb refuses a saved item and is unchanged for any other item`
 
 Each abuse case in the table above has one negative test. The existing parity tests
 cover the new command's reference page, its strings, its event types and the
