@@ -98,7 +98,8 @@ the harness settings that the CLI configuration already holds.
 **Resumed message.** One new prompt file. Its fixed text says that the work item was
 resumed, on which instance and at which process node, whether the conversation is new,
 and tells the session to read the thread for what it missed. The commits that hold
-unfinished work are listed in a fenced block that the prompt labels as data.
+unfinished work are listed by commit id only. The message carries no free text from a
+comment, a commit message or a pushed file.
 
 ### Persisted formats
 
@@ -134,9 +135,8 @@ The-Loop-Instance: laptop
 The system recognises a checkpoint commit by the first trailer alone.
 
 **Local ownership record.** A new section in the item's machine-local state file, next
-to the session registry. It holds what this instance last learned: the lease's owner
-and state, the id of the ownership comment, the time of the last check, and one of
-three local standings: `owner`, `saved` or `stood-down`. It is local by decision-046:
+to the session registry. It holds this instance's standing for the item, which is `owner`, `saved` or
+`stood-down`, and what it last read from the lease. It is local by decision-046:
 it is this machine's belief, and the ticket is the truth. Nothing is added to
 `portable/` or to `work-item-state.json`.
 
@@ -223,11 +223,29 @@ stateDiagram-v2
     Owner --> Owner: check confirms this instance
 ```
 
-**What one check costs.** The check at intake reads one comment by the id in the local
-ownership record. A full read of the item's comments runs at daemon start, in every
-`checkpoint` verb, and whenever the read by id fails or returns a comment without the
-marker. The cheap read is enough for the normal case because a take-over edits the same
-comment in place.
+**What one check costs.** The check at intake reads the known ownership comment and
+the comments that changed since this instance's last check. That is enough to see a
+take-over, which edits the known comment, and a second ownership comment, which is a
+changed comment. A full read of the item's comments runs at daemon start, in every
+`checkpoint` verb, whenever the known comment is gone or has lost its marker, and
+always on a provider that cannot list comments by change time.
+
+**One operation at a time per item.** Each work item has a lock on this machine that
+the daemon and the CLI share. The daemon holds it from the check until the paste,
+reaction or session start that the check allowed is done. `save` and `resume` hold it
+while they change the local standing and while they pause, start or un-pause sessions.
+An operation that the daemon admitted before `save` therefore finishes before `save`
+marks the item saved, and none is admitted after.
+
+**A write to the lease is read, write, read again.** GitHub and Jira cannot edit a
+comment on a condition, so two instances can write one after the other. Every write
+therefore reads the lease immediately before it, refuses if the owner is no longer the
+one the decision was made on, and reads the lease again after it. An instance that
+does not find its own name in the second read has lost and undoes what it started.
+This narrows the window and does not close it. If two operators resume the same saved
+item at the same moment, both may pass. The instance whose write came first then
+stands down at its next check. The window is stated as a residual risk under
+[Open questions](#open-questions).
 
 **What the check may write.** When this instance is the owner and a local checkout's
 branch differs from the comment's list, the guard updates the list (Requirement 4.5).
@@ -241,8 +259,9 @@ and the other instance stands down at its next check.
 
 ### `save`
 
-`save` stops the machine first and publishes second, so no agent writes while git reads
-the worktree.
+`save` stops the machine first and publishes second. Pausing stops new input and does
+not stop a harness that is in the middle of a turn, so `save` also proves, per
+checkout, that what it pushed is what the worktree holds.
 
 ```mermaid
 sequenceDiagram
@@ -270,6 +289,15 @@ sequenceDiagram
   Requirement 2.10 requires.
 - Whether a turn is running is read from the turn events that the harness hooks
   already write to the event log. Nothing queries the harness.
+- When the wait reaches its bound, `save` says so and proceeds, as Requirement 2.3
+  requires. The harness may then still be writing. After the push, `save` therefore
+  compares the worktree and the local branch head with what it pushed. A checkout that
+  changed in between is reported as still being written. It counts as a failed
+  checkout: the lease stays `working`, the item stays paused, and a second `save`
+  picks up the rest.
+- Every provider call, git command and session step in `save` and `resume` has a time
+  limit. A step that reaches its limit fails its checkout or session by name and says
+  that the limit was reached.
 - The commit takes every tracked change and every untracked file that git does not
   ignore, minus a fixed list of files that the-loop itself writes into a worktree as
   machine-local state.
@@ -278,8 +306,15 @@ sequenceDiagram
 
 ### `resume`
 
-`resume` decides from the lease, builds everything, and writes the lease last. A
-failure before the last step leaves the ticket naming the previous owner.
+`resume` decides from the lease, builds everything in a held state, writes the lease,
+and only then lets the sessions work. A failure before the write leaves the ticket
+naming the previous owner and leaves no session of this run working.
+
+The guard's rule, "act only as the owner", applies to the daemon. `resume` is the one
+place that acts before this instance is the owner. It is allowed three things there:
+to prepare checkouts, to start a harness that has received no prompt, and to keep
+sessions paused. Nothing is pasted into a session until the lease names this
+instance.
 
 ```mermaid
 flowchart TD
@@ -292,10 +327,12 @@ flowchart TD
     E --> F["Prepare that checkout at the remote head"]
     F --> G["Read work-item-state.json from it:<br/>pull requests, harness, model, effort"]
     G --> H["Prepare a checkout for each open PR<br/>that sessionPerPr gives its own session"]
-    H --> I["Per checkout: un-pause, respawn with<br/>the conversation, or start new"]
-    I --> J["Send the resumed message"]
-    J --> K["Edit comment: working on this instance"]
-    K --> M["Local standing = owner"]
+    H --> I["Per checkout: keep the running session paused,<br/>or start a harness with no prompt"]
+    I --> K["Write the lease: working on this instance<br/>(read, write, read again)"]
+    K -- "this instance is named" --> M["Local standing = owner, un-pause"]
+    M --> J["Send the start prompt if new,<br/>then the resumed message"]
+    K -- "write failed or lost" --> R["Close the sessions this run started,<br/>leave the others paused, exit non-zero"]
+    I -- "a checkout or session failed" --> R
 ```
 
 - **A local checkout is never overwritten.** If it is behind the remote, it is
@@ -306,6 +343,10 @@ flowchart TD
   conversation, by the path `sessions restart` already uses. With no record, the
   session is started by the path `sessions start` already uses, and the resumed message
   follows the normal start prompt.
+- **No ownership comment.** There is then no branch list. `resume` uses the checkouts
+  that this instance already holds for the item. If it holds none, it starts the item
+  as a first start does, from the ticket, and reports that it found no saved work.
+  In both cases it creates the comment.
 - **Take-over.** When the previous owner was `working`, `resume` reports that work it
   never pushed cannot be recovered, and logs `checkpoint.taken_over`.
 - **Pull requests.** The list comes from the pushed `work-item-state.json`. Whether a
@@ -325,7 +366,9 @@ the local checkouts and makes no network write.
 | Where ownership lives | One comment on the ticket, edited in place | A file on the branch; a shared store; the gateway | The ticket is the one place every instance already reads and may write. Chosen by the author on PR #567. |
 | Lease lifetime | No expiry; only a `checkpoint` verb changes the owner | A timed lease with a heartbeat | A sleeping machine must not lose its item by silence, and a heartbeat would be a comment edit every few minutes on every ticket. |
 | When to check | Daemon start, each event intake, each non-event paste | Only at daemon start; on a timer | Start alone misses a machine that never went down. A timer adds API calls with no event to protect. |
-| Cost of the check | One comment read by id; full read at start, in verbs, and on a miss | A full read every time; a cached answer with a time limit | A full read pages through long threads on every event. A cache opens a window in which two instances act. |
+| Cost of the check | The known comment plus the comments changed since the last check; full read at start, in verbs, and on a miss | A full read every time; the known comment alone; a cached answer with a time limit | A full read pages through long threads on every event. The known comment alone misses a second ownership comment. A cache opens a window in which two instances act. |
+| Two writers of the lease | Read, write, read again; the loser undoes its work | A lock comment; a lock branch pushed to git | Neither provider edits a comment on a condition. A second lock object is a second source of truth, which the author ruled out. |
+| CLI and daemon on one machine | One lock per work item, shared by both | Rely on the order of checks | A check that passed before `save` could otherwise paste after it. |
 | Format of the comment | Bare marker plus visible `Field: value` lines | Hidden payload in an HTML comment; a JSON block | Jira drops a marker's payload. Visible lines are also what a person reads, so there is one text and not two. |
 | How the work travels | An ordinary commit with trailers, pushed without force | A hidden ref; a bundle file; a stash | Chosen by the author: visible and attributed. Trailers are the form git itself parses. |
 | Local standing | A section in the item's machine-local state file | A field in the portable control record | It states what this machine believes. Decision-141 already says such records count only on the instance that wrote them, and decision-046 keeps local facts off `portable/`. |
@@ -359,9 +402,12 @@ N/A. The work item is a CLI command group with no visual surface.
     request already linked to the item. A branch must already exist on the remote.
     `resume` never creates a branch.
   - *The pushed `work-item-state.json` and commit messages.* The harness, model and
-    effort go through the same validation that a normal session start applies. Text
-    from these sources reaches a session only inside the resumed message's fenced data
-    block.
+    effort go through the same validation that a normal session start applies. No
+    free text from these sources reaches a session. The resumed message is built from
+    values that are each checked against a closed form: commit ids must be hexadecimal,
+    the process node must be a node of the item's graph, and the instance name must
+    match the instance-name grammar. A fence is not relied on, because the text inside
+    a fence can close it.
 - **Secrets handling.** No new secret. The verbs use the git and provider credentials
   the instance already has. Events and the comment hold no credential, path, host name
   or conversation id. `save` excludes the files that the-loop writes into a worktree as
@@ -377,7 +423,10 @@ N/A. The work item is a CLI command group with no visual surface.
   - Ownership unreadable or unwritable in a verb: the verb fails and reports no
     success.
   - A checkout fails in `save`: the lease stays `working`, the item stays paused here.
-  - A checkout or a session fails in `resume`: the lease is not edited.
+  - A checkout or a session fails in `resume`: the lease is not edited, and no session
+    receives a prompt.
+  - A write to the lease is lost to another instance: this instance undoes what it
+    started and stands down.
   - Two valid comments: the most recently updated one wins and `show` reports both.
 - **Abuse-case coverage.**
 
@@ -387,7 +436,7 @@ N/A. The work item is a CLI command group with no visual surface.
 | 2 | A repository outside the item | Allow-list: the item's repository and its linked pull requests | `resume` refuses and runs no clone or fetch for it |
 | 3 | A branch that does not exist | Existence check on the remote | `resume` refuses and no branch is created |
 | 4 | A ref name with bad characters or a leading `-` | Ref-name validation before any command | The name never reaches a git command |
-| 5 | Instruction text in a comment, commit or state file | Fenced data block in the resumed message | The rendered message keeps the text inside the block |
+| 5 | Instruction text in a comment, commit or state file | The resumed message takes only values of a closed form, never free text | A commit message and a node name that carry instructions do not appear in the rendered message |
 | 6 | A machine-local file of the-loop in the worktree | Fixed exclusion list in `save` | The checkpoint commit lacks the file even when git does not ignore it |
 | 7 | `resume` for an item outside this instance's scope | Existing scope check, run first | Refused with and without `--take-over` |
 | 8 | A harness, model or effort this instance does not allow | Existing start validation | `resume` refuses to start the session |
@@ -410,6 +459,10 @@ play a move end to end. The scenarios are:
 - `Scenario: the old machine stays up and stands down at its next event`
 - `Scenario: a saved item drops events and survives a daemon restart`
 - `Scenario: ownership cannot be read, so nothing is delivered`
+- `Scenario: resume fails at one checkout and no session receives a prompt`
+- `Scenario: a second ownership comment by an authorized user is seen at the next event`
+- `Scenario: the harness writes after the turn wait ran out, and save reports the checkout`
+- `Scenario: resume with no ownership comment and no local checkout starts from the ticket`
 
 Each abuse case in the table above has one negative test. The existing parity tests
 cover the new command's reference page, its strings, its event types and the
@@ -418,11 +471,14 @@ one recorded manual move between two instance configurations on one machine.
 
 ## Open questions
 
-None is open. Two choices here go beyond the requirements, and review can change them.
+None is open. One risk is accepted and one choice goes beyond the requirements. Review can
+change both.
 
-- The check at event intake reads the ownership comment by id and not the whole
-  thread. A second ownership comment posted by an authorized user is therefore seen
-  only at daemon start, in a `checkpoint` verb, or when the read by id fails.
+- **Residual risk: two resumes at the same moment.** The lease cannot be written on a
+  condition. Two instances that resume one saved item within the same second can both
+  start work. The first writer stands down at its next check, which is its next event
+  or its next daemon start. Closing the window fully needs a second lock object, which
+  this design does not add.
 - For a saved or stood-down item, `sessions resume`, `sessions restart`, `sessions
   start` and `sessions reply` refuse and point to `checkpoint resume`. Requirement 5.5
   says no other verb ends the saved state. This design reads that as a refusal and not
