@@ -170,7 +170,7 @@ def test_an_authorized_users_quotation_does_not_become_the_lease(ticket, store):
     and must not make ownership unreadable for everyone either."""
     made = store.create(REF, LEASE)
     ticket.post(REF, f"it says:\n```\n{body('desk')}```\n", "operator")
-    ticket.post(REF, body("desk") + "\nI think desk should have it.\n", "operator")
+    ticket.post(REF, f"I think desk should have it:\n\n{body('desk')}", "operator")
     read = store.read(REF, full=True)
     assert read.found and read.owner == "laptop"
     assert read.comment_id == made.comment_id and read.duplicates == ()
@@ -276,20 +276,28 @@ def test_on_github_the_last_editor_is_read_once_per_change_and_then_remembered()
     assert client.calls_to.count("comment_last_editor") == asked + 1
 
 
-def test_on_github_an_edit_the_history_does_not_show_yet_is_not_believed():
+def test_on_github_the_editor_of_the_latest_edit_decides_not_its_time():
+    """Changed by the second review (R5): the edit's time is no longer compared
+    with the comment's change time. A change time that moves without an edit of
+    the body would otherwise leave the item unreadable for good."""
     client = FakeGitHubClient(viewer=BOT)
-    store = LeaseStore(GitHubLeaseProvider(CONFIG, client=client))
+    provider = GitHubLeaseProvider(CONFIG, client=client)
+    store = LeaseStore(provider)
     made = store.create(REF, LEASE)
     # The comment changed at 19:00; the last edit GitHub's other API knows of
-    # is an hour older.
+    # is an hour older. It is the latest edit all the same, and the-loop's own.
     github_edit(client, made.comment_id, body("mallory-box"), BOT, T0)
     created = client.comment_times[made.comment_id][0]
     client.comment_times[made.comment_id] = (created, "2026-12-07T19:02:11Z")
-    read = store.read(REF, full=True)
-    assert read.unreadable and read.code == lease_mod.EDITOR_UNKNOWN
-    assert read.transient
-    client.comment_editors[made.comment_id] = (BOT, "2026-12-07T19:02:11Z")
-    assert store.read(REF, full=True).owner == "mallory-box"  # the-loop's own edit
+    assert store.read(REF, full=True).owner == "mallory-box"
+    # An editor that cannot be named at all is still "unreadable", and passes.
+    client.comment_times[made.comment_id] = (created, "2026-12-07T20:02:11Z")
+    row = provider.get_comment(ITEM, made.comment_id)
+    assert row is not None
+    nameless = dataclasses.replace(row, node_id="")
+    with pytest.raises(lease_mod.LeaseProviderError) as unknown:
+        provider.last_editor(ITEM, nameless)
+    assert unknown.value.code == lease_mod.EDITOR_UNKNOWN and unknown.value.transient
 
 
 class RenderingJira(FakeJiraClient):
@@ -867,7 +875,8 @@ def test_a_command_is_checked_at_intake_within_a_deadline_and_fails_closed(
       Then alpha reads the ticket at intake and executes nothing
       Given the ticket system does not answer within the intake's deadline
       When a control command for an item alpha owns reaches alpha
-      Then `handle` returns at the deadline and the command is not executed
+      Then `handle` returns at the deadline and has executed nothing
+      And the event is not dropped: its check is finished on another thread
 
     Requirement: docs/specs/issue-566/requirements.md#R7.3 R7.8
     """
@@ -898,10 +907,18 @@ def test_a_command_is_checked_at_intake_within_a_deadline_and_fails_closed(
         alpha.handle(command_event("c-4", "the-loop pause", OTHER))
         took = time.monotonic() - started
         assert took < 0.9, "the intake waited past its deadline"
-        assert alpha.delivery_outcome("c-4") == "ownership-unreadable"
+        # Nothing is done on an unconfirmed item ...
         assert not scenario.session_of(alpha.registry, OTHER).is_paused
         assert scenario.named(events, "control.command") == []
         assert scenario.reactions_of(alpha) == reactions
+        # ... and the event is not lost either (the second review, R3): a
+        # timeout is not an answer, so nothing is settled at the deadline.
+        assert not alpha.delivery_outcome("c-4")
+        (deferred,) = scenario.named(events, "dispatch.intake_deferred")
+        assert deferred["delivery_id"] == "c-4" and deferred["work_item"] == OTHER
+        assert scenario.wait_until(lambda: bool(alpha.delivery_outcome("c-4")))
+        assert alpha.delivery_outcome("c-4") != "ownership-unreadable"
+        assert scenario.dropped(events, "ownership-unreadable") == []
     finally:
         ticket.delay = 0.0
         alpha.stop(timeout=5)

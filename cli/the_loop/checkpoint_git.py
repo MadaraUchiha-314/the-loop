@@ -651,23 +651,43 @@ def origin_repository(checkout: Checkout, *, remote: str = "origin") -> str:
         return ""
 
 
-def default_branch(checkout: Checkout, *, remote: str = "origin") -> str:
-    """The default branch of ``remote`` as this checkout knows it.
+_SYMREF_HEAD = re.compile(r"^ref: refs/heads/(\S+)\tHEAD$", re.MULTILINE)
 
-    Read from the remote's ``HEAD`` (``refs/remotes/<remote>/HEAD``), which a
-    clone records; ``main`` when the checkout holds none, as
-    :meth:`the_loop.workspace.Workspace.default_branch` answers. Contacts
-    nothing.
+
+def default_branch(
+    checkout: Checkout, *, remote: str = "origin", timeout: float = NETWORK_TIMEOUT
+) -> Optional[str]:
+    """The default branch of ``remote``; ``None`` when nobody can say.
+
+    Read from the remote's ``HEAD`` as this checkout recorded it
+    (``refs/remotes/<remote>/HEAD``, which a clone writes), and nothing is
+    contacted then. A checkout that holds none — one made with ``git init`` and
+    ``git remote add``, or whose record was deleted — asks the remote itself
+    (``git ls-remote --symref <remote> HEAD``, within ``timeout``).
+
+    Never a guess: a caller that must keep work off the default branch cannot
+    do so on the assumption that it is called ``main``. ``None`` is the answer
+    when the remote does not say either, and the caller fails closed on it.
     """
     validate_ref_name(remote)
+    path = _path(checkout)
     prefix = f"refs/remotes/{remote}/"
-    proc = _run(
-        _path(checkout), ["symbolic-ref", "-q", prefix + "HEAD"], ok=(0, 1, 128)
-    )
+    proc = _run(path, ["symbolic-ref", "-q", prefix + "HEAD"], ok=(0, 1, 128))
     ref = proc.stdout.strip()
     if proc.returncode == 0 and ref.startswith(prefix) and ref != prefix + "HEAD":
         return ref[len(prefix) :]
-    return "main"
+    try:
+        asked = _run(path, ["ls-remote", "--symref", remote, "HEAD"], timeout=timeout)
+    except CheckpointGitError:
+        # Unreachable, timed out, or no such remote: the answer is "unknown".
+        return None
+    match = _SYMREF_HEAD.search(asked.stdout)
+    if match is None:
+        return None
+    try:
+        return validate_ref_name(match.group(1))
+    except InvalidValueError:
+        return None
 
 
 def local_branch_unpushed(

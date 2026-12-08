@@ -48,10 +48,19 @@ run) from stalling or fooling anyone:
   resume`` ends either, and it takes the lock itself.
 * A caller whose lock did not come free in time is told ``UNREADABLE``
   (:attr:`Decision.busy`): it was not confirmed, so it does not paste or write.
+  That is not an answer about ownership, and it has a reason of its own
+  (:data:`REASON_BUSY`): nothing was read. A caller that must not lose what it
+  holds — the worker with a person's comment — asks again until the lock is
+  free (the dispatcher bounds that wait by the longest a ``checkpoint`` verb
+  may hold the lock).
 * Only a caller that passes ``decide_only`` — the event intake, which must
   never wait and whose answer only lets an event through to a worker that
   checks again under the lock — gets a decision made without the lock: the
   same reads, and no write of any kind.
+* What such a caller then does that pastes or writes asks again, nested, and
+  that call takes the lock itself with a real, bounded wait. It reuses the
+  outer call's read and is refused only by a real answer (saved, another
+  owner) or when the lock stays held for the whole wait.
 
 **A provider that fails.** A caller that asks for it (``retry``, the event
 worker) has a failed read tried again, a small bounded number of times, before
@@ -94,6 +103,7 @@ __all__ = [
     "DROP_REASONS",
     "LEASE_PROVIDERS",
     "OWNED_ELSEWHERE",
+    "REASON_BUSY",
     "REASON_NOT_OWNER",
     "REASON_SAVED",
     "REASON_UNREADABLE",
@@ -119,6 +129,9 @@ UNREADABLE = "unreadable"
 REASON_SAVED = "item-saved"
 REASON_NOT_OWNER = "not-owner"
 REASON_UNREADABLE = "ownership-unreadable"
+#: The item's lock was held by another operation for the whole wait: ownership
+#: was not read at all, so this is not one of the three answers above.
+REASON_BUSY = "item-busy"
 DROP_REASONS: Dict[str, str] = {
     SAVED_HERE: REASON_SAVED,
     OWNED_ELSEWHERE: REASON_NOT_OWNER,
@@ -185,7 +198,10 @@ class Decision:
 
     @property
     def reason(self) -> str:
-        """The dropped-event reason; ``""`` when the instance may act."""
+        """The dropped-event reason; ``""`` when the instance may act. A lock
+        that was not free in time is :data:`REASON_BUSY`, never "unreadable"."""
+        if self.busy:
+            return REASON_BUSY
         return DROP_REASONS.get(self.outcome, "")
 
 
@@ -395,6 +411,9 @@ class OwnershipGuard:
         ``UNREADABLE`` with :attr:`Decision.busy` — unless ``decide_only`` is
         passed, which makes the decision without the lock and writes nothing.
         Only a caller that neither pastes nor writes on the answer passes it.
+        A call nested under such an unlocked admission, without
+        ``decide_only``, is about to paste or write: it waits for the lock as
+        any other call does (``wait``), and reuses the outer call's read.
 
         ``settle=False`` decides only: it neither creates a missing ownership
         comment nor compares the checkout list, both of which run git.
@@ -428,11 +447,10 @@ class OwnershipGuard:
         if refusal is not None:
             yield refusal
             return
-        if outer is not None:
-            # Admitted without the lock (the intake), and now about to paste or
-            # write: the lock is needed after all, and is not waited for — the
-            # outer caller chose not to wait.
-            wait = 0.0
+        # With ``outer`` set here, this thread was admitted without the lock (the
+        # intake) and is now about to paste or write: the lock is needed after
+        # all, and is waited for like any other caller's. Not waiting would
+        # refuse the intake's own paste whenever the item's worker is busy.
         with ExitStack() as stack:
             locked = True
             try:
@@ -650,7 +668,7 @@ class OwnershipGuard:
             known=record.comment_id or None,
             since=memo.cursor if cheap else None,
             deadline=deadline,
-            retry=retry and locked,
+            retry=retry,
         )
         return self._from_read(
             item, read, record, session, locked, sync=settle, token=token

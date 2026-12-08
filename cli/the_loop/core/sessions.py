@@ -2430,27 +2430,41 @@ def _restart_confirmed(
     runner: TmuxRunner,
     dry_run: bool,
     all_sessions: bool,
-) -> Dict[str, Any]:
+) -> Tuple[Dict[str, Any], bool]:
     """:func:`_restart_one`, once the ticket confirmed this instance owns the
-    item, with the item's lock held for the relaunch.
+    item, with the item's lock held for the relaunch. ``(row, unconfirmed)``.
 
     :func:`_restart_held` took out the items the local record holds. This is
     for the item whose record still says "owner" after another instance took
     it: a relaunch there would wake a session that must stay silent. The row
     is the one a held item gets — ``refused`` when named, ``skipped`` under
     ``--all``.
+
+    ``unconfirmed`` is true when the item was left alone because ownership
+    could not be settled — the ticket could not be read, or another operation
+    held the item — rather than because another instance owns it. The first
+    is a failure of the run; the second is an answer.
+
+    A dry run changes nothing, so it asks nothing: the check reads the ticket
+    and, finding another owner, stands this instance down.
     """
+    if dry_run:
+        return _restart_one(session, declared_values, config, runner, dry_run), False
     try:
         with _confirmed_owner(registry, session.work_item, config):
-            return _restart_one(session, declared_values, config, runner, dry_run)
+            return (
+                _restart_one(session, declared_values, config, runner, dry_run),
+                False,
+            )
     except OwnershipRefusal as refusal:
-        return {
+        row = {
             "ref": session.work_item.ref,
             "tmuxTarget": session.tmux_target,
             "outcome": "skipped" if all_sessions else "refused",
             "detail": str(refusal),
             "stale": [],
         }
+        return row, refusal.standing in (UNCONFIRMED, BUSY)
 
 
 def _restart_one(
@@ -2689,18 +2703,19 @@ def restart_sessions(
             ),
         }
     )
+    unconfirmed = 0
     for session in selected:
-        rows.append(
-            _restart_confirmed(
-                registry,
-                session,
-                declared_values,
-                config,
-                runner,
-                dry_run,
-                all_sessions,
-            )
+        row, unsettled = _restart_confirmed(
+            registry,
+            session,
+            declared_values,
+            config,
+            runner,
+            dry_run,
+            all_sessions,
         )
+        rows.append(row)
+        unconfirmed += 1 if unsettled else 0
     for row in rows:
         messages.append({"stream": "out", "text": _restart_line(row, declared_values)})
     failed = [row for row in rows if row["outcome"] in ("failed", "stale")]
@@ -2721,7 +2736,18 @@ def restart_sessions(
                 ),
             }
         )
+    if unconfirmed:
+        messages.append(
+            {
+                "stream": "err",
+                "text": strings.t(
+                    "core.sessions.restart.unconfirmed-count", n=unconfirmed
+                ),
+            }
+        )
     # A held item that was named is a refusal; under --all it is only skipped.
+    # An item left alone because its ownership could not be confirmed is a
+    # failure either way: the roll did not do what was asked, for no answer.
     refused = any(row["outcome"] == "refused" for row in rows)
     return {
         "sessions": rows,
@@ -2732,7 +2758,7 @@ def restart_sessions(
             for name, value in sorted(declared_values.forward.items())
         },
         "dryRun": dry_run,
-        "exitCode": 1 if failed or refused else 0,
+        "exitCode": 1 if failed or refused or unconfirmed else 0,
         "messages": messages,
     }
 

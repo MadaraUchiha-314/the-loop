@@ -90,6 +90,7 @@ _EVENT_NAMES: Tuple[str, ...] = (
     "dispatch.failed",
     "dispatch.error",
     "dispatch.abandoned",
+    "dispatch.intake_deferred",
     "reaction.added",
     "reaction.failed",
     # -- execution control (source: any; issue-106) ---------------------------

@@ -69,9 +69,17 @@ branch and has changes or commits that the remote lacks fails, and nothing in it
 committed or pushed: create a branch first, then run `save` again. A checkout on the
 default branch with nothing to commit and nothing to push is listed as it is.
 
+`save` reads the default branch from the checkout's record of the remote
+(`origin/HEAD`). When the checkout has no such record, `save` asks the remote
+(`git ls-remote --symref origin HEAD`). When the remote does not answer either, `save`
+does not assume a name: a checkout with changes or commits that the remote lacks fails
+with the reason "could not determine the default branch". Make the remote reachable, or
+run `git remote set-head origin --auto` in the checkout, then run `save` again.
+
 **When a checkout fails,** `save` names it and the reason, leaves the ownership comment
 as it was, and exits `1`. The reasons are: the checkout is not on a branch, it is on
-the default branch with work to publish, the push was rejected, a git command reached
+the default branch with work to publish, the default branch could not be determined,
+the push was rejected, a git command reached
 its time limit, or the checkout changed after the push because the harness was still
 writing. The item stays paused on this machine. Fix
 the cause and run `save` again, or run `resume` to go back to work here. A second `save`

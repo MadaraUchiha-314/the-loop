@@ -19,11 +19,14 @@ the most recently updated one is the lease and the rest are reported as
 duplicates.
 
 **Which comment is ignored.** A comment by anyone else, and a comment that
-carries the marker without being the form — a reply that quotes the ownership
-comment in a code fence must not become a newer ownership comment, and must not
-make ownership unreadable for every instance either.
+carries the marker without having the ownership comment's skeleton
+(:func:`the_loop.ownership.has_skeleton`) — a reply that quotes the ownership
+comment in a code fence, in a block quote or inside a longer message must not
+become a newer ownership comment, and must not make ownership unreadable for
+every instance either. It is ignored on purpose, also when it is newer than
+the real one.
 
-**Which comment makes ownership unreadable.** Two, and each only when it is
+**Which comment makes ownership unreadable.** Three, and each only when it is
 newer than every comment that counts:
 
 * a marked comment by a trusted author that somebody who is *not* trusted
@@ -33,9 +36,19 @@ newer than every comment that counts:
   and the instance holding the item would post a second comment while another
   instance felt free to start. So nobody acts until a trusted account edits the
   comment back or deletes it;
+* a comment by a trusted author that has the skeleton — the heading on the
+  first line, the closing markers on the last lines, where
+  :func:`the_loop.ownership.render` puts them — and is not the form: the real
+  ownership comment, damaged (a note added under its fields, a value changed by
+  hand). **This is decided from the comment alone, never from who reads it**:
+  the instance that owns the item, another instance that has never read it and
+  a ``checkpoint`` verb in a new process all read it as unreadable. Were it
+  ignored by a reader that does not know the comment's id, that reader would
+  see "no owner", start the item and post a second comment, and the real owner
+  would then stand down;
 * the comment this process last read as the lease (its id is passed in, or
   remembered from this store's last read) when it still carries the marker and
-  is no longer the form: that is the real comment damaged, not a mention of it.
+  is no longer the form, whatever is left of its skeleton.
 
 **Failing closed (R4.9, R7.8).** No method here raises for a provider failure.
 A read answers ``found``, ``absent`` or ``unreadable``, and "could not look" is
@@ -52,7 +65,8 @@ instance that wrote it.
 **What a read costs.** The own-account answer and each comment's last editor
 are remembered per client for the life of the process (the editor per comment
 id and change time), so a check that finds nothing new makes no request beyond
-the comments themselves.
+the comments themselves. The one exception is a comment whose change time
+moved while the ticket system records no edit of it: that is asked again.
 
 **A write is read, write, read again.** Neither provider edits a comment on a
 condition, so :meth:`LeaseStore.write` reads the lease, refuses when the owner is
@@ -69,7 +83,7 @@ from __future__ import annotations
 import logging
 import threading
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import (
     Any,
     Callable,
@@ -278,10 +292,11 @@ class LeaseProvider(Protocol):
     # posted: a comment whose author could not be recognised afterwards is
     # never created.
     #
-    # ``last_editor(ref, comment) -> str`` — who last edited ``comment``, for a
-    # ticket system whose listing does not say (``LeaseComment.editor`` is
-    # ``None``); ``""`` for nobody it can name; raises when it cannot be
-    # looked up. A provider with neither is trusted on the author alone.
+    # ``last_editor(ref, comment) -> Optional[str]`` — who made the latest edit
+    # of ``comment``, for a ticket system whose listing does not say
+    # (``LeaseComment.editor`` is ``None``); ``""`` for an edit by nobody it
+    # can name; ``None`` when it records no edit at all; raises when it cannot
+    # be looked up. A provider with neither is trusted on the author alone.
 
 
 # -- what a read and a write answer ----------------------------------------------------
@@ -581,13 +596,18 @@ class LeaseStore:
         if comment.editor is not None:
             return comment.editor
         lookup = getattr(self.provider, "last_editor", None)
-        return None if lookup is None else str(lookup(item, comment) or "")
+        if lookup is None:
+            return None
+        # ``None`` from the provider: it records no edit of the comment, so
+        # the author's trust decides, as for a comment never edited.
+        found = lookup(item, comment)
+        return None if found is None else str(found)
 
     def _candidate(
         self, item: WorkItemRef, comment: LeaseComment, known: str
     ) -> Optional[_Candidate]:
         """What ``comment`` is to the lease; ``None`` for a comment that is
-        ignored (the module docstring gives the three rules). The provider is
+        ignored (the module docstring gives the rules). The provider is
         asked about the author and the editor only for a comment that carries
         the marker or is the known one. May raise."""
         parsed = ownership.parse(comment.body, self.provider.name)
@@ -605,7 +625,11 @@ class LeaseStore:
             )
         if parsed.lease is not None:
             return _Candidate(comment, lease=parsed.lease)
-        if is_known and parsed.marked:
+        if not parsed.marked:
+            return None
+        # Damaged, or only a mention? The body answers, the same for every
+        # reader; the known id adds the comment whose skeleton is gone too.
+        if is_known or ownership.has_skeleton(comment.body, self.provider.name):
             return _Candidate(comment, code=MALFORMED, reason=parsed.reason)
         return None
 
@@ -784,9 +808,6 @@ class LeaseStore:
 
 # -- what is remembered about a client -------------------------------------------------
 
-#: How far a comment's change time and its last edit's time may differ and
-#: still be the same change (the two come from different GitHub APIs).
-_EDIT_SKEW = timedelta(seconds=5)
 #: How many comments' last editors one client remembers.
 _EDITORS_KEPT = 2048
 
@@ -987,14 +1008,23 @@ class GitHubLeaseProvider:
             return True
         return author == self.own_account(ref)
 
-    def last_editor(self, ref: WorkItemRef, comment: LeaseComment) -> str:
-        """The login that last edited ``comment``; ``""`` when GitHub names
-        nobody (a deleted account).
+    def last_editor(self, ref: WorkItemRef, comment: LeaseComment) -> Optional[str]:
+        """The login that made the latest edit of ``comment``; ``""`` when
+        GitHub names nobody for it (a deleted account); ``None`` when GitHub
+        records no edit of the comment at all.
 
-        The REST listing does not say, so the comment's GraphQL node is asked —
-        once per comment and change time, then remembered. An answer that is not
-        about this change (no edit recorded yet, or one at another time) is
-        not believed and raises: the edit may not have reached that API yet.
+        The REST listing does not say, so the comment's GraphQL node is asked.
+        The rule is about *who*, never about *when*: no edit recorded, and the
+        author's trust decides; an edit recorded, and the editor of the latest
+        one must be trusted. The edit's time is not compared with the
+        comment's change time — the two come from different GitHub APIs, and a
+        change time that moves without an edit of the body would otherwise
+        leave the item unreadable for good. A lookup that fails raises, which
+        the store reads as unreadable and a worker tries again.
+
+        A recorded edit is remembered per comment and change time, so a check
+        that finds nothing new asks nothing. "No edit recorded" is not
+        remembered: it is the one answer that a later look may correct.
         """
         item = self._coordinates(ref)
         known = _memory(self.client, "editors")
@@ -1006,8 +1036,8 @@ class GitHubLeaseProvider:
         editor, edited_at = self._do(
             lambda: self.client.comment_last_editor(comment.node_id, host=item.host)
         )
-        if not edited_at or abs(_when(edited_at) - _when(comment.updated)) > _EDIT_SKEW:
-            raise LeaseProviderError(code=EDITOR_UNKNOWN)
+        if not edited_at:
+            return None
         if len(known) >= _EDITORS_KEPT:
             known.clear()
         known[key] = str(editor or "")

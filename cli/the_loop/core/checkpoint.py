@@ -488,21 +488,51 @@ class ShowReport:
         }
 
 
-def _read_lease(
+def _open_store(
     item: WorkItemRef, config: Optional[Mapping[str, Any]], store: Optional[LeaseStore]
-) -> LeaseRead:
+) -> Tuple[Optional[LeaseStore], Optional[LeaseRead]]:
+    """The one lease store of a verb's run: ``(store, None)``, or ``(None,
+    read)`` with the unreadable read that stands for "no store could be built".
+
+    One store for the whole run: a store remembers which comment it last read
+    as the item's lease, and a provider remembers the-loop's own account.
+    """
+    if store is not None:
+        return store, None
     try:
-        store = store or lease_module.store_for(item, config)
+        return lease_module.store_for(item, config), None
     except Exception as exc:  # noqa: BLE001 — no store is "could not look"
         logger.debug("no lease store for %s: %s", item.ref, exc)
-        return LeaseRead(
+        return None, LeaseRead(
             LEASE_UNREADABLE,
             # The exception's own text is in the log; the report names its kind.
             reason=strings.t(
                 "core.lease.read-failed", ref=item.ref, error=exc.__class__.__name__
             ),
         )
-    return store.read(item, full=True)
+
+
+def _known_comment(registry: SessionRegistry, item: WorkItemRef) -> Optional[str]:
+    """The ownership comment this machine recorded for the item, by id.
+
+    Handed to every read, create and write of a verb. A verb runs in a new
+    process, so its store has read nothing yet; the recorded id is how it
+    still knows the item's own comment when that comment was damaged beyond
+    its skeleton (:mod:`the_loop.core.lease`).
+    """
+    return ownership_local.load(registry, item).comment_id or None
+
+
+def _read_lease(
+    item: WorkItemRef,
+    store: Optional[LeaseStore],
+    no_store: Optional[LeaseRead],
+    registry: SessionRegistry,
+) -> LeaseRead:
+    """The lease in full, through the run's store (:func:`_open_store`)."""
+    if store is None:
+        return no_store or LeaseRead(LEASE_UNREADABLE)
+    return store.read(item, full=True, known_comment_id=_known_comment(registry, item))
 
 
 def _probe(runner: SessionProbe, target: str) -> str:
@@ -535,8 +565,8 @@ def show(
     """
     item = _item(ref)
     name = this_instance(config) if instance is None else instance
-    read = _read_lease(item, config, store)
     registry = registry or registry_for(config)
+    read = _read_lease(item, *_open_store(item, config, store), registry)
     record = _record(item, registry, include_closed=True)
 
     sessions: List[SessionReport] = []
@@ -752,6 +782,9 @@ CHECKOUT_GIT_FAILED = "git-failed"
 CHECKOUT_INVALID_NAME = "invalid-name"
 #: The checkout is on the remote's default branch and has work to publish.
 CHECKOUT_DEFAULT_BRANCH = "default-branch"
+#: The checkout has work to publish and the remote's default branch could not
+#: be determined, so it cannot be told whether that work would go there.
+CHECKOUT_DEFAULT_UNKNOWN = "default-branch-unknown"
 
 
 def _invalid_value(exc: checkpoint_git.InvalidValueError) -> str:
@@ -961,16 +994,28 @@ def _save_one(
         if before.branch is None:
             raise checkpoint_git.NotOnBranchError(path)
         row = replace(row, branch=checkpoint_git.validate_ref_name(before.branch))
-        if before.branch == checkpoint_git.default_branch(path):
+        default = checkpoint_git.default_branch(path)
+        if default is None or before.branch == default:
             # A fresh clone, or the shared spawn directory, sits on the default
             # branch. Unfinished work is never published there: the checkpoint
-            # commit of one item would become everybody's history.
+            # commit of one item would become everybody's history. A default
+            # branch nobody could name is treated the same way (fail closed):
+            # this branch may be it.
             unpublished = (
                 before.dirty
                 or before.head is None
                 or before.remote_head is None
                 or bool(before.ahead)
             )
+            if unpublished and default is None:
+                return replace(
+                    row,
+                    reason=CHECKOUT_DEFAULT_UNKNOWN,
+                    error=strings.t(
+                        "checkpoint.failure.default-branch-unknown",
+                        branch=row.branch,
+                    ),
+                )
             if unpublished:
                 return replace(
                     row,
@@ -1060,10 +1105,11 @@ def _write_saved(
     read: LeaseRead,
     name: str,
     checkouts: Tuple[Checkout, ...],
+    known: Optional[str] = None,
 ) -> Tuple[Optional[WriteResult], bool]:
     """Set the lease to ``saved`` by this instance. ``(result, already)``:
     ``result`` is ``None`` when the comment already says so and nothing was
-    written (R2.11)."""
+    written (R2.11). ``known`` is the comment this machine recorded."""
     if (
         read.found
         and read.owner == name
@@ -1072,16 +1118,16 @@ def _write_saved(
     ):
         # Nothing to change — unless another instance resumed the item since
         # the read at the start. Read again; the write below refuses that owner.
-        again = store.read(item, full=True)
+        again = store.read(item, full=True, known_comment_id=known)
         if again.found and again.owner == name and again.state == STATE_SAVED:
             return None, True
     lease = Lease(name, STATE_SAVED, ownership.now(), checkouts)
     if read.absent:
-        result = store.create(item, lease)
+        result = store.create(item, lease, known_comment_id=known)
         if not result.refused:
             return result, False
         # One appeared meanwhile: the write below refuses it unless it is ours.
-    return store.write(item, lease, expect_owner=name), False
+    return store.write(item, lease, expect_owner=name, known_comment_id=known), False
 
 
 def save(
@@ -1130,9 +1176,12 @@ def save(
     registry = registry or registry_for(config)
     # Judged once before the lock, so that a refusal changes no file at all —
     # not even the lock's own — and again under it, where the answer is acted on.
-    refusal = _save_refusal(item, name, _read_lease(item, config, store), registry)
-    if refusal is not None:
-        return refusal
+    store, no_store = _open_store(item, config, store)
+    refusal = _save_refusal(
+        item, name, _read_lease(item, store, no_store, registry), registry
+    )
+    if refusal is not None or store is None:
+        return refusal or _refused_save(item, name, UNREADABLE, "")
     try:
         with ownership_local.item_lock(registry, item, timeout=lock_seconds):
             return _save_locked(
@@ -1190,7 +1239,7 @@ def _save_locked(
     *,
     config: Optional[Mapping[str, Any]],
     wait_seconds: float,
-    store: Optional[LeaseStore],
+    store: LeaseStore,
     registry: SessionRegistry,
     runner: Optional[SessionProbe],
     turn_running: Optional[Callable[[str], bool]],
@@ -1198,8 +1247,9 @@ def _save_locked(
     sleep: Callable[[float], None],
     clock: Callable[[], float],
 ) -> SaveReport:
-    """:func:`save`, with the item's lock held by the caller for all of it."""
-    read = _read_lease(item, config, store)
+    """:func:`save`, with the item's lock held by the caller for all of it.
+    ``store`` is the run's one lease store."""
+    read = _read_lease(item, store, None, registry)
     refusal = _save_refusal(item, name, read, registry)
     record = _record(item, registry, include_closed=False)
     if refusal is not None or record is None:
@@ -1209,7 +1259,6 @@ def _save_locked(
             REASON_NO_SESSION,
             strings.t("checkpoint.save.refused.no-session", ref=item.ref),
         )
-    store = store or lease_module.store_for(item, config)
     next_step = strings.t("checkpoint.save.next", ref=item.ref)
 
     # From here the item is silent on this machine: the guard drops every event
@@ -1268,7 +1317,9 @@ def _save_locked(
             )
             for row, endpoint in zip(rows, endpoints)
         )
-        result, already = _write_saved(item, store, read, name, checkouts)
+        result, already = _write_saved(
+            item, store, read, name, checkouts, _known_comment(registry, item)
+        )
         if result is not None and not result.ok:
             return report(
                 OUTCOME_FAILED,
@@ -1744,6 +1795,8 @@ class _Resume:
         self.created = False
         #: The pushed state file, once it was read and found to be one.
         self.pushed_state: Optional[Any] = None
+        #: The run's one lease store, once it was built.
+        self._store: Optional[LeaseStore] = store
 
     # -- collaborators -------------------------------------------------------------
 
@@ -1772,7 +1825,14 @@ class _Resume:
 
     @property
     def store(self) -> LeaseStore:
-        return self.given_store or lease_module.store_for(self.item, self.config)
+        """The run's one lease store, built on first use. May raise."""
+        if self._store is None:
+            self._store = lease_module.store_for(self.item, self.config)
+        return self._store
+
+    def _known(self) -> Optional[str]:
+        """The comment this machine recorded: named on every read and write."""
+        return _known_comment(self.registry, self.item)
 
     # -- reports -------------------------------------------------------------------
 
@@ -1829,7 +1889,8 @@ class _Resume:
         ownership comment and no checkout here, and is to be started from its
         ticket instead."""
         item, name = self.item, self.name
-        read = _read_lease(item, self.config, self.given_store)
+        self._store, no_store = _open_store(item, self.config, self._store)
+        read = _read_lease(item, self._store, no_store, self.registry)
         self.decision = decision = decide_resume(
             read, this_instance=name, take_over=self.take_over
         )
@@ -2636,15 +2697,20 @@ class _Resume:
             ):
                 # Nothing to change — unless another instance wrote since the
                 # decision. Read again; the write below refuses another owner.
-                again = self.store.read(item, full=True)
+                again = self.store.read(item, full=True, known_comment_id=self._known())
                 if again.found and again.owner == name and again.state == STATE_WORKING:
                     self.comment_id = again.comment_id
                     return None
             store = self.store
             if read.absent:
-                result = store.create(item, lease)
+                result = store.create(item, lease, known_comment_id=self._known())
             else:
-                result = store.write(item, lease, expect_owner=read.owner)
+                result = store.write(
+                    item,
+                    lease,
+                    expect_owner=read.owner,
+                    known_comment_id=self._known(),
+                )
         except Exception as exc:  # noqa: BLE001 — unwritable is a failure (R4.9)
             logger.warning("could not write the lease of %s: %s", item.ref, exc)
             return REASON_LEASE_WRITE, strings.t(
@@ -3099,9 +3165,13 @@ class _Resume:
         gate has no session, so it is created here."""
         item, name = self.item, self.name
         store = self.store
-        after = store.read(item, full=True)
+        after = store.read(item, full=True, known_comment_id=self._known())
         if after.absent:
-            result = store.create(item, Lease(name, STATE_WORKING, ownership.now(), ()))
+            result = store.create(
+                item,
+                Lease(name, STATE_WORKING, ownership.now(), ()),
+                known_comment_id=self._known(),
+            )
             if not result.ok:
                 return strings.t("checkpoint.failed.lease-write", reason=result.reason)
             after = result.read or after

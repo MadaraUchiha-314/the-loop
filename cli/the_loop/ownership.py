@@ -44,11 +44,17 @@ ownership comment**: :func:`parse` answers ``marked`` with no lease, and the
 lease store ignores it. Otherwise an authorized person who quotes the comment in
 a reply, or a session that pastes its source, would post a newer "ownership
 comment" and change the owner, or make ownership unreadable for every instance,
-without meaning to. There is one exception, and it is the store's
-(:mod:`the_loop.core.lease`): the comment an instance last read as the lease,
-known by its id, is **unreadable** when it stops being the form, because that is
-the real comment damaged and not a mention of it. Nothing is ever guessed from a
-body that is not the form.
+without meaning to. Nothing is ever guessed from a body that is not the form.
+
+**A damaged ownership comment** is told from a mention of one by the body
+itself (:func:`has_skeleton`), so every reader tells it the same way: the
+heading on the first line and the closing markers on the last lines, where
+:func:`render` puts them, with something between them that is not the form — a
+note added under the fields, a field changed by hand. The lease store
+(:mod:`the_loop.core.lease`) reads such a comment as **unreadable**, because it
+is the real comment damaged. A body that carries the marker anywhere else — in
+a code fence, in a block quote, in a longer message — has no skeleton and is
+ignored.
 
 Work is bounded: a body longer than :data:`MAX_BODY` characters is never split
 or matched, only searched for the marker.
@@ -88,6 +94,7 @@ __all__ = [
     "STATES",
     "STATE_SAVED",
     "STATE_WORKING",
+    "has_skeleton",
     "is_marked",
     "now",
     "parse",
@@ -282,6 +289,30 @@ def _endings(provider: str) -> Tuple[Tuple[str, ...], ...]:
             ("", marker, "", JIRA_SELF_ATTRIBUTION) for marker in _markers(provider)
         )
     return (("", SELF_COMMENT_ATTRIBUTION, SELF_COMMENT_MARKER, OWNERSHIP_MARKER),)
+
+
+def has_skeleton(body: Optional[str], provider: str = "github") -> bool:
+    """Whether ``body`` has the ownership comment's skeleton: the heading on
+    its first line, as :func:`render` writes it, and the ownership marker on a
+    line of its own anywhere below. What else the body holds is not looked at.
+
+    This is the lease store's test for "the real comment, damaged": a body
+    that has the skeleton and that :func:`parse` reads no lease from. It must
+    hold wherever a person typed into the comment — between the fields, or
+    after the markers — because a damaged comment that one reader ignored
+    would read as "no owner" to it. A body that only quotes the comment —
+    after a sentence, in a code fence, in a block quote — fails the test,
+    because its first line is then not the heading. A body longer than
+    :data:`MAX_BODY` has no skeleton.
+    """
+    text = body or ""
+    if len(text) > MAX_BODY:
+        return False
+    lines = _lines(text)
+    if len(lines) < 2 or lines[0] != strings.t("ownership.comment.heading"):
+        return False
+    markers = _markers(provider)
+    return any(line.strip() in markers for line in lines[1:])
 
 
 def parse(body: Optional[str], provider: str = "github") -> Parsed:

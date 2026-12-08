@@ -10,6 +10,7 @@ Spec: docs/specs/issue-15/design.md §4 (requirements R3.2/R3.3, R5).
 
 from __future__ import annotations
 
+import collections
 import copy
 import dataclasses
 from contextlib import ExitStack
@@ -28,6 +29,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Callable,
+    Deque,
     Dict,
     List,
     Mapping,
@@ -241,10 +243,15 @@ SETTLED_CI = (REASON_NOT_ACTIONABLE, REASON_EXHAUSTED, REASON_REVIEW_LOOP)
 # is final too: released, the poller would forward the comment again until its
 # retries are spent and then post its give-up comment, a write on a ticket this
 # instance could not confirm it owns. The worker's read is retried first
-# instead (`_if_owned`). Kept beside
+# instead (`_if_owned`), and so is the intake's (`_defer_intake`). Kept beside
 # SETTLED_OUTCOMES rather than in it: that tuple is the vocabulary of what the
 # dispatcher itself decided, and these are the guard's reasons.
-SETTLED_OWNERSHIP = ("item-saved", "not-owner", "ownership-unreadable")
+#
+# "item-busy" is the fourth, and it is not an answer about ownership: the
+# item's lock on this machine stayed held by another operation for the whole of
+# OWNERSHIP_LOCK_SECONDS, so the event was given up without the ticket being
+# read. Final for the same reason as the others.
+SETTLED_OWNERSHIP = ("item-saved", "not-owner", "ownership-unreadable", "item-busy")
 #: How long a worker trusts the ownership check the intake made for the event it
 #: is about to dispatch. Past it — a queue that backed up — the worker reads
 #: the ticket again.
@@ -252,6 +259,43 @@ OWNERSHIP_FRESH_SECONDS = 15.0
 #: The most the intake's own ownership read may take. The intake runs on the
 #: thread that answers the webhook, and GitHub gives a delivery ten seconds.
 OWNERSHIP_INTAKE_SECONDS = 5.0
+#: The most a worker waits for its item's lock before it gives the event up.
+#: Sized to the longest legitimate holder, a `checkpoint` verb, by that verb's
+#: own limits: `core.checkpoint.SERVICE_SECONDS` (900 s: the pushes, the clones
+#: and the session starts of one operation) plus `DEFAULT_WAIT_SECONDS` (120 s:
+#: its wait for a running turn). The other holder, another worker's delivery,
+#: is bounded far lower by `dispatch_timeout_seconds`. Kept as a number here,
+#: because `core.checkpoint` imports this module; a test holds the two equal.
+OWNERSHIP_LOCK_SECONDS = 1020.0
+#: How long one try for the lock lasts. Between two tries the worker looks at
+#: the item's standing again (a save that began meanwhile ends the wait at
+#: once) and at whether the daemon is stopping.
+OWNERSHIP_LOCK_SLICE_SECONDS = 2.0
+
+
+class _IntakeDeferred(Exception):
+    """The intake's ownership check could not be completed on the thread that
+    answers the webhook: the read ran past its deadline, or the ticket system
+    failed it. Not an answer, so nothing is settled — the rest of the event's
+    intake is handed to the item's intake thread
+    (:meth:`Dispatcher._defer_intake`)."""
+
+    def __init__(self, ref: str, reason: str) -> None:
+        super().__init__(f"{ref}: {reason}")
+        self.ref = ref
+        self.reason = reason
+
+
+class _IntakeAbandoned(Exception):
+    """A deferred intake found the dispatcher stopped before its check was
+    done: :meth:`Dispatcher.stop` has reported the event, so nothing is done
+    for it."""
+
+
+#: Why an event's intake was deferred (``dispatch.intake_deferred``).
+INTAKE_SLOW = "ownership-read-pending"
+INTAKE_BEHIND = "behind-deferred-event"
+
 SETTLED_OUTCOMES = (
     SETTLED_SUPPRESSED
     + (
@@ -984,6 +1028,21 @@ class Dispatcher:
         self._queues: Dict[str, "queue.Queue"] = {}
         self._workers: Dict[str, threading.Thread] = {}
         self._lock = threading.Lock()
+        # Deferred intake (issue-566): the events whose ownership check could
+        # not be finished on the ingress thread, per work item and in arrival
+        # order, with the thread that finishes each item's. A key stays here
+        # for as long as its thread runs, so a later event for the item goes
+        # behind the ones already waiting. Guarded by `_lock`.
+        self._intake: Dict[str, Deque[RoutedEvent]] = {}
+        self._intake_threads: Dict[str, threading.Thread] = {}
+        # The events whose worker is waiting for its item's lock, by item.
+        self._lock_waiting: Dict[str, RoutedEvent] = {}
+        # Set by `stop()`, under `_lock`, at the moment it reports what was
+        # not finished: whatever was reported is not done afterwards.
+        self._stopping = threading.Event()
+        # The events turned away while `stop()` was still joining, for its
+        # report; `None` once it has made it.
+        self._turned_away: Optional[List[RoutedEvent]] = []
         # Closures held for a session at its endgame (issue-405 P2), by the work
         # item's ref, and the sweeper thread that finishes them.
         self._closing: Dict[str, _PendingClose] = {}
@@ -1202,7 +1261,12 @@ class Dispatcher:
         return routed.event in _CLOSE_EVENTS and routed.action in ("closed", "reopened")
 
     def _admit(
-        self, routed: RoutedEvent, locks: ExitStack, untracked: bool = False
+        self,
+        routed: RoutedEvent,
+        locks: ExitStack,
+        untracked: bool = False,
+        deferred: bool = False,
+        gate: Optional[Callable[[], bool]] = None,
     ) -> Optional[RoutedEvent]:
         """Decide, for every work item ``routed`` is for, whether the intake
         goes on with it.
@@ -1221,19 +1285,34 @@ class Dispatcher:
         **One bounded read when the intake itself acts** (:meth:`_acts_at_intake`,
         or ``untracked`` for a control command, which is asked about every
         item, held here or not). The read is given
-        :data:`OWNERSHIP_INTAKE_SECONDS` and fails closed: no answer in time is
-        a refusal. An item this instance has nothing of is still not asked
-        about unless ``untracked``.
+        :data:`OWNERSHIP_INTAKE_SECONDS`. An item this instance has nothing of
+        is still not asked about unless ``untracked``.
+
+        **Only a completed check settles the event.** "Another instance owns
+        it", "saved here" and "the comment is damaged" are answers. A read that
+        ran out of time or that the ticket system failed is not one — an item
+        after a daemon restart, or one this instance has no record of, needs a
+        full paginated read, which may never fit the deadline. For that this
+        raises :class:`_IntakeDeferred`, and :meth:`handle` hands the event to
+        the item's intake thread.
+
+        ``deferred`` is that thread's call: the read has the normal timeout and
+        the normal retry, and the lock of the first item is waited for
+        (:attr:`OwnershipGuard.lock_timeout`). ``gate`` is asked once the
+        checks are done and before anything is settled; ``False`` raises
+        :class:`_IntakeAbandoned` (the dispatcher stopped meanwhile).
 
         The lock of each item read this way is entered into ``locks`` when it
-        is free, and never waited for: while a worker is mid-delivery for the
-        same item the decision is made without it, which is allowed here and
-        nowhere else — what the intake then does that pastes or writes under
-        the guard asks for the lock again.
+        is free. On the ingress thread it is not waited for: while a worker is
+        mid-delivery for the same item the decision is made without it, which
+        is allowed here and nowhere else — what the intake then does that
+        pastes or writes under the guard takes the lock itself, with a bounded
+        wait (:meth:`OwnershipGuard.acting`).
         """
         acts = untracked or self._acts_at_intake(routed)
         decisions: Dict[str, Optional[OwnershipDecision]] = {}
         kept: List[WorkItemRef] = []
+        waited = False
         for item in routed.work_items:
             owner = self.registry.record_owning(item)
             subject = owner.work_item if owner is not None else item
@@ -1242,21 +1321,31 @@ class Dispatcher:
                 if refusal is not None or not acts:
                     decisions[subject.ref] = refusal
                 elif untracked or owner is not None or self.ownership.tracks(subject):
-                    decisions[subject.ref] = locks.enter_context(
+                    # Only the first lock is waited for: two intake threads
+                    # that each wait for the other's item would both stall.
+                    wait = None if deferred and not waited else 0
+                    waited = True
+                    decision = locks.enter_context(
                         self.ownership.acting(
                             subject,
-                            wait=0,
+                            wait=wait,
                             settle=False,
                             decide_only=True,
-                            deadline=OWNERSHIP_INTAKE_SECONDS,
+                            deadline=None if deferred else OWNERSHIP_INTAKE_SECONDS,
+                            retry=deferred,
                             token=routed.delivery_id or "",
                         )
                     )
+                    if not deferred and self._check_pending(decision):
+                        raise _IntakeDeferred(subject.ref, INTAKE_SLOW)
+                    decisions[subject.ref] = decision
                 else:
                     decisions[subject.ref] = None
             decision = decisions[subject.ref]
             if decision is None or decision.act:
                 kept.append(item)
+        if gate is not None and not gate():
+            raise _IntakeAbandoned()
         refused = [d for d in decisions.values() if d is not None and not d.act]
         for decision in refused:
             self._record_unowned(routed, decision)
@@ -1266,6 +1355,16 @@ class Dispatcher:
         if len(kept) == len(routed.work_items):
             return routed
         return replace(routed, work_items=kept)
+
+    @staticmethod
+    def _check_pending(decision: OwnershipDecision) -> bool:
+        """Whether the intake's check of one item is not an answer yet: its
+        read failed or ran out of time, and may answer when asked again. A
+        damaged comment, another owner and "saved" are answers."""
+        read = decision.read
+        return (
+            not decision.act and read is not None and read.unreadable and read.transient
+        )
 
     def _record_unowned(self, routed: RoutedEvent, decision: OwnershipDecision) -> None:
         """The record of an event the ownership guard refused (R5.2, R7.4).
@@ -1306,29 +1405,144 @@ class Dispatcher:
         queue: it reads the ticket unless the intake read it for this very
         delivery a moment ago, and a provider that fails is asked again a few
         times before the event is dropped as unreadable — a dropped event is
-        final, so one 5xx must not cost a person's comment.
+        final, so one 5xx must not cost a person's comment. Neither must a
+        lock another operation holds: the worker waits for it
+        (:meth:`_event_if_owned`).
+
+        Nothing here pastes or writes without the lock.
         """
-        token = (routed.delivery_id or "") if routed is not None else ""
+        if for_event and routed is not None:
+            return self._event_if_owned(work_item, routed, act, refused)
         with self.ownership.acting(
-            work_item,
-            # Without a delivery id there is nothing to tell the intake's read
-            # of this event from an older one: read again.
-            fresh_for=0.0 if for_event and not token else OWNERSHIP_FRESH_SECONDS,
-            retry=for_event,
-            token=token if for_event else "",
+            work_item, fresh_for=OWNERSHIP_FRESH_SECONDS
         ) as decision:
             if decision.act:
                 return act()
-            if routed is not None:
-                self._record_unowned(routed, decision)
-                self._settle(routed, decision.reason, acknowledge=False)
-            else:
-                logger.info(
-                    "not typing into a session of %s: %s",
-                    decision.ref,
-                    decision.reason,
-                )
+            self._not_owned(routed, decision)
             return refused
+
+    def _not_owned(
+        self, routed: Optional[RoutedEvent], decision: OwnershipDecision
+    ) -> None:
+        """Record a refusal of the guard; for an event, settle it too."""
+        if routed is not None:
+            self._record_unowned(routed, decision)
+            self._settle(routed, decision.reason, acknowledge=False)
+        else:
+            logger.info(
+                "not typing into a session of %s: %s",
+                decision.ref,
+                decision.reason,
+            )
+
+    def _event_if_owned(
+        self,
+        work_item: WorkItemRef,
+        routed: RoutedEvent,
+        act: Callable[[], Any],
+        refused: Any,
+    ) -> Any:
+        """The worker's check of one event, waiting for the item's lock.
+
+        A lock that is held is not an answer about ownership: a ``checkpoint
+        resume`` of an item this instance already owns holds it for minutes,
+        and so does a pull request's worker through a long delivery (the lock
+        is the work item's). The worker therefore tries again, a slice at a
+        time, for up to :data:`OWNERSHIP_LOCK_SECONDS`, and says once that it
+        waits. Each try reads the item's standing first, so a save that began
+        meanwhile ends the wait with "saved". Only when the bound passes is
+        the event given up — recorded and settled as ``item-busy``, with a
+        warning that names the item.
+
+        A worker still waiting when the daemon stops is reported by
+        :meth:`stop` and does nothing afterwards.
+        """
+        token = routed.delivery_id or ""
+        key = work_item.ref
+        started = time.monotonic()
+        waiting = False
+        try:
+            while True:
+                left = OWNERSHIP_LOCK_SECONDS - (time.monotonic() - started)
+                with self.ownership.acting(
+                    work_item,
+                    # Without a delivery id there is nothing to tell the
+                    # intake's read of this event from an older one: read again.
+                    fresh_for=OWNERSHIP_FRESH_SECONDS if token else 0.0,
+                    retry=True,
+                    token=token,
+                    wait=max(0.0, min(OWNERSHIP_LOCK_SLICE_SECONDS, left)),
+                ) as decision:
+                    if not decision.busy:
+                        if waiting and not self._waited(key):
+                            return refused  # reported by `stop()`
+                        waiting = False
+                        if decision.act:
+                            return act()
+                        self._not_owned(routed, decision)
+                        return refused
+                if left <= 0:
+                    logger.warning(
+                        "giving up on %s for %s: the item's lock on this "
+                        "instance was held by another operation for more than "
+                        "%gs; the event is dropped",
+                        routed.event,
+                        key,
+                        OWNERSHIP_LOCK_SECONDS,
+                    )
+                    self._not_owned(routed, decision)
+                    return refused
+                if not waiting:
+                    if not self._wait_registered(key, routed):
+                        return refused
+                    waiting = True
+                    logger.info(
+                        "waiting for the lock of %s before %s is acted on: "
+                        "another operation on the item is running on this "
+                        "instance (for at most %gs)",
+                        key,
+                        routed.event,
+                        OWNERSHIP_LOCK_SECONDS,
+                    )
+                elif self._stopping.is_set():
+                    return refused  # reported by `stop()`
+        finally:
+            if waiting:
+                with self._lock:
+                    self._lock_waiting.pop(key, None)
+
+    def _wait_registered(self, key: str, routed: RoutedEvent) -> bool:
+        """Note that ``key``'s worker waits for the lock with ``routed``.
+        ``False`` when the dispatcher has stopped: nothing waits any more."""
+        with self._lock:
+            if not self._stopping.is_set():
+                self._lock_waiting[key] = routed
+                return True
+        self._turn_away(routed)
+        return False
+
+    def _turn_away(self, routed: RoutedEvent) -> None:
+        """Leave ``routed`` undone because the dispatcher has stopped.
+
+        While `stop()` is still joining, the event goes into its report. After
+        that nobody reads a report, so the delivery id is handed back and a
+        redelivery, or the next start, tries again.
+        """
+        with self._lock:
+            if self._turned_away is not None:
+                self._turned_away.append(routed)
+                return
+        if routed.delivery_id:
+            self._release_delivery(routed.delivery_id)
+
+    def _waited(self, key: str) -> bool:
+        """The wait for ``key``'s lock is over. ``False`` when `stop()`
+        reported the event meanwhile: it is then not acted on."""
+        with self._lock:
+            if self._stopping.is_set():
+                return False
+            self._lock_waiting.pop(key, None)
+            return True
 
     def _owner_ref(self, session: Session) -> WorkItemRef:
         """The work item ``session`` belongs to: itself, or — for a pull
@@ -1437,16 +1651,158 @@ class Dispatcher:
         # reply, no session — on the local record alone; the ticket is read
         # here only when the intake itself is about to act (`_admit`). The
         # locks it took are held until this call returns.
-        with ExitStack() as locks:
-            admitted = self._admit(routed, locks)
-            if admitted is not None:
-                self._handle_owned(admitted, locks)
+        #
+        # An event for an item that has deferred events waiting goes behind
+        # them: the item's events keep the order they arrived in.
+        key = self._intake_key(routed)
+        if self._defer_intake(key, routed, INTAKE_BEHIND, only_behind=True):
+            return
+        try:
+            self._intake_now(routed)
+        except _IntakeDeferred as pending:
+            self._defer_intake(key, routed, pending.reason)
 
-    def _handle_owned(self, routed: RoutedEvent, locks: ExitStack) -> None:
+    def _intake_now(
+        self,
+        routed: RoutedEvent,
+        untracked: bool = False,
+        gate: Optional[Callable[[], bool]] = None,
+    ) -> None:
+        """Admit ``routed`` and do the rest of its intake. On the ingress
+        thread (no ``gate``) this may raise :class:`_IntakeDeferred`; on an
+        intake thread it does the checks with the normal timeout and retry,
+        and ``untracked`` asks about every item at once, as the command the
+        event carries will — so that every read is made before ``gate``."""
+        deferred = gate is not None
+        with ExitStack() as locks:
+            admitted = self._admit(
+                routed, locks, untracked=untracked, deferred=deferred, gate=gate
+            )
+            if admitted is not None:
+                self._handle_owned(admitted, locks, deferred=deferred)
+
+    def _intake_key(self, routed: RoutedEvent) -> str:
+        """The work item whose intake thread ``routed`` belongs to: the record
+        that owns its first item, as the worker queues are keyed."""
+        item = routed.work_items[0]
+        owner = self.registry.record_owning(item)
+        return (owner.work_item if owner is not None else item).ref
+
+    def _names_command(self, routed: RoutedEvent) -> bool:
+        """Whether ``routed`` carries a control command, which is asked about
+        every item it names (:meth:`_handle_owned`)."""
+        if routed.event in (QUIZ_ATTESTATION_EVENT, QUIZ_TAKEN_EVENT):
+            return False
+        body = event_body(routed.event, routed.payload)
+        return bool(parse_control_command(body, self.config.control).command)
+
+    def _defer_intake(
+        self,
+        key: str,
+        routed: RoutedEvent,
+        reason: str,
+        only_behind: bool = False,
+    ) -> bool:
+        """Hand the rest of ``routed``'s intake to ``key``'s intake thread and
+        return at once; ``True`` when it was handed over.
+
+        The thread repeats the admission with the normal timeout and the
+        normal retry, and only what that completed check says settles the
+        event. One thread per work item takes its events in arrival order, and
+        every later event for the item goes behind them (``only_behind``: hand
+        over only when the item already has events waiting), so the order the
+        worker queue keeps for one item is kept here too. The thread ends when
+        nothing is left for its item.
+        """
+        thread: Optional[threading.Thread] = None
+        with self._lock:
+            backlog = self._intake.get(key)
+            if backlog is None and only_behind:
+                return False
+            stopped = self._stopping.is_set()
+            if not stopped:
+                if backlog is None:
+                    backlog = self._intake[key] = collections.deque()
+                    thread = self._intake_threads[key] = threading.Thread(
+                        target=self._intake_worker,
+                        args=(key,),
+                        daemon=True,
+                        name=f"intake-{key}",
+                    )
+                backlog.append(routed)
+        if stopped:
+            logger.warning(
+                "not finishing the intake of %s for %s: the dispatcher has "
+                "stopped; the event is left for a retry",
+                routed.event,
+                key,
+            )
+            self._turn_away(routed)
+            return True
+        logger.info(
+            "the intake of %s for %s goes on off the ingress thread (%s)",
+            routed.event,
+            key,
+            reason,
+        )
+        eventlog.emit(
+            "dispatch.intake_deferred",
+            work_item=key,
+            gh_event=routed.event,
+            delivery_id=routed.delivery_id or None,
+            reason=reason,
+        )
+        if thread is not None:
+            thread.start()
+        return True
+
+    def _intake_worker(self, key: str) -> None:
+        """Finish the deferred intake of ``key``'s events, oldest first."""
+        while True:
+            with self._lock:
+                backlog = self._intake.get(key)
+                if not backlog:
+                    self._intake.pop(key, None)
+                    self._intake_threads.pop(key, None)
+                    return
+                routed = backlog[0]
+            try:
+                self._intake_now(
+                    routed,
+                    untracked=self._names_command(routed),
+                    gate=lambda: self._intake_checked(key, routed),
+                )
+            except _IntakeAbandoned:
+                pass
+            except Exception:  # noqa: BLE001 — an intake thread never dies on one event
+                logger.exception("the deferred intake of an event for %s failed", key)
+                if routed.delivery_id:
+                    self._release_delivery(routed.delivery_id)
+            finally:
+                self._intake_checked(key, routed)
+
+    def _intake_checked(self, key: str, routed: RoutedEvent) -> bool:
+        """The checks of ``routed``'s deferred intake are done: take it off
+        ``key``'s backlog. From here it is in flight, as a worker's event is.
+        ``False`` when `stop()` reported it while the checks ran — it is then
+        not acted on."""
+        with self._lock:
+            if self._stopping.is_set():
+                return False
+            waiting = self._intake.get(key)
+            if waiting and waiting[0] is routed:
+                waiting.popleft()
+            return True
+
+    def _handle_owned(
+        self, routed: RoutedEvent, locks: ExitStack, deferred: bool = False
+    ) -> None:
         """The rest of the intake, for an event the ownership guard let through.
 
         ``locks`` keeps the locks the guard took for the event's work items; an
         explicit command adds the items this instance has no record of.
+        ``deferred`` says this runs on the item's intake thread, where a check
+        may take its normal time.
         """
         # A quiz box was ticked (issue-488): a doorbell for a gate that is
         # already waiting, never input for a session and never a reason to spawn
@@ -1518,7 +1874,7 @@ class Dispatcher:
             # ownership is confirmed even for a work item this instance holds
             # nothing of yet (issue-566): `the-loop start` on an item another
             # instance works leaves no mark here.
-            admitted = self._admit(routed, locks, untracked=True)
+            admitted = self._admit(routed, locks, untracked=True, deferred=deferred)
             if admitted is None:
                 return
             routed = admitted
@@ -6667,7 +7023,9 @@ class Dispatcher:
 
         Returns the delivery ids of events that were still **queued** when the
         join gave up — events this process accepted and will never deliver
-        (issue-159). They used to be dropped on the floor, which mattered on the
+        (issue-159) — together with the events whose deferred intake was not
+        finished and the events whose worker was still waiting for its item's
+        lock (issue-566). They used to be dropped on the floor, which mattered on the
         poll path: the poller counts an attempt when it enqueues and reads the
         outcome on a later cycle, so an abandoned event silently spent one of
         its ``polling.maxRetries``. Reporting them lets the poller hand that
@@ -6683,13 +7041,36 @@ class Dispatcher:
         sweeper = self._sweeper
         if sweeper is not None and sweeper.is_alive():
             sweeper.join(timeout=timeout)
+        # The deferred intakes (issue-566) go first: what they let through is
+        # queued for the workers below, so a graceful stop finishes them too.
         with self._lock:
+            intakes = list(self._intake_threads.values())
+        for intake in intakes:
+            intake.join(timeout=timeout)
+        abandoned: List[str] = []
+        with self._lock:
+            # From here nothing that is reported is done: an intake thread
+            # still checking, and a worker still waiting for its item's lock,
+            # both look at `_stopping` before they act.
+            self._stopping.set()
+            unfinished = [
+                routed for backlog in self._intake.values() for routed in backlog
+            ] + list(self._lock_waiting.values())
+            for backlog in self._intake.values():
+                backlog.clear()
             items = list(self._workers.items())
         for key, _ in items:
             self._queues[key].put(None)
         for _, worker in items:
             worker.join(timeout=timeout)
-        abandoned: List[str] = []
+        with self._lock:
+            # Events a worker turned away while it was joined: it met a held
+            # lock after `_stopping` was set.
+            unfinished += self._turned_away or []
+            self._turned_away = None
+        for routed in unfinished:
+            if routed.delivery_id and routed.delivery_id not in abandoned:
+                abandoned.append(routed.delivery_id)
         for key, _ in items:
             queue_ = self._queues[key]
             while True:

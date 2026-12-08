@@ -636,10 +636,18 @@ stateDiagram-v2
   `Checkout` line per checkout (`work item` or `PR #<n>`, the repository, the branch).
 - A comment SHALL be an ownership comment only when its whole body is that form: the
   heading, the fields in order, the attribution and the two markers, and nothing else
-  but trailing white space. A comment that carries the marker and is not the form (a
-  reply that quotes the comment, prose added to it) SHALL be ignored. One exception:
-  WHEN the comment that an instance last read as the lease stops being the form THEN
-  ownership SHALL be unreadable for that instance.
+  but trailing white space.
+- A comment that carries the marker and is not the form SHALL be judged from its own
+  text, the same way for every reader. WHEN it has the comment's skeleton (the heading on
+  its first line and the two markers on its last lines) THEN it is the ownership comment
+  damaged, for example by a note added under its fields, and ownership SHALL be unreadable
+  for every instance and every `checkpoint` verb. WHEN it does not (a reply that quotes the
+  comment in a code fence, in a block quote or inside a longer message) THEN it SHALL be
+  ignored, also when it is the newest marked comment.
+- WHEN the comment that an instance recorded as the lease still carries the marker and is
+  no longer the form THEN ownership SHALL be unreadable for that instance, whatever is left
+  of the skeleton. The `checkpoint` verbs SHALL name the recorded comment on every read
+  and write.
 - An ownership comment SHALL count only when the provider's own metadata names the-loop's
   account or an authorized user as its author and, when the comment was edited, as its
   last editor. The text of a comment SHALL NOT decide who wrote it.
@@ -647,6 +655,10 @@ stateDiagram-v2
   trusted, and no ownership comment is newer, THEN ownership SHALL be unreadable until a
   trusted account edits the comment or deletes it. The edited text SHALL NOT be believed,
   and the comment SHALL NOT be treated as absent.
+- On GitHub the last editor SHALL be the editor of the latest edit that GitHub records.
+  WHEN GitHub records no edit of the comment THEN the author alone SHALL decide. The time
+  of the edit SHALL NOT be compared with the time the comment changed. WHEN the editor
+  cannot be looked up THEN ownership SHALL be unreadable, and the next check asks again.
 - WHEN the provider cannot say which account is the-loop's own, and a comment's author is
   not an authorized user, THEN ownership SHALL be unreadable, and the instance SHALL NOT
   post an ownership comment. The instance SHALL log this once, not once per event.
@@ -670,8 +682,15 @@ stateDiagram-v2
 - The event intake SHALL make no provider call for an ordinary event: it drops an event
   for a saved or stood-down item from the local record and queues every other one.
   WHEN the intake itself acts for the event (a control command, a quiz event, a close or
-  a reopen) THEN it SHALL read ownership first, within five seconds, and SHALL NOT act
-  when the read does not answer in that time.
+  a reopen) THEN it SHALL read ownership first, within five seconds.
+- WHEN that read does not answer in time, or fails at the provider, THEN the intake SHALL
+  NOT act and SHALL NOT drop the event. It SHALL hand the rest of the event's intake to a
+  thread of its work item (`dispatch.intake_deferred`) and return at once. That thread
+  SHALL repeat the check with the normal timeout and the normal retries. Only the answer
+  of a completed check (another owner, saved, or unreadable after the retries) SHALL
+  settle the event.
+- The events of one work item SHALL keep their order: WHILE an item has deferred events
+  waiting, a later event for that item SHALL go behind them.
 - The check at daemon start, and the check in every `checkpoint` verb, SHALL read every
   comment of the item. The check for an event SHALL read the known ownership comment and
   the comments changed since the last check, and SHALL fall back to a full read when the
@@ -689,6 +708,18 @@ stateDiagram-v2
   and `resume` SHALL hold it while they change the local standing or a session.
 - WHEN the lock is not free in time THEN the instance SHALL NOT paste or write for the
   item. The watcher SHALL NOT wait for the lock: it skips the item for that cycle.
+- A held lock SHALL NOT be read as an answer about ownership. The worker that holds an
+  event SHALL wait for the item's lock for up to 1020 seconds, which is the longest that
+  a `checkpoint` verb may hold it (900 seconds for one operation and 120 seconds of
+  waiting for a turn), and SHALL log once that it waits. WHEN that time passes THEN the
+  event SHALL be dropped as `dispatch.dropped` with reason `item-busy`, with a warning
+  that names the item.
+- WHEN the intake acted without the lock and then pastes or writes THEN that paste SHALL
+  wait for the lock itself. It SHALL be refused only when the item is saved, owned by
+  another instance or unreadable, or when the lock stays held for the whole wait.
+- WHEN the daemon stops THEN it SHALL report, with the events still queued, each event
+  whose deferred intake is not finished and each event whose worker still waits for the
+  lock, and SHALL NOT act on a reported event afterwards.
 
 #### The saved state
 
@@ -705,6 +736,9 @@ stateDiagram-v2
   `sessions reply` SHALL refuse, change nothing, and name `checkpoint resume`. For every
   other item those verbs SHALL first read the ownership comment: they stand down and
   refuse when it names another instance, and refuse when it cannot be read.
+  `sessions restart --dry-run` SHALL NOT read the ticket and SHALL NOT stand the instance
+  down. WHEN `sessions restart` leaves a session alone because ownership could not be
+  confirmed THEN it SHALL exit non-zero, under `--all` too.
 - `sessions list` SHALL show `saved <time>` or `owned by <instance>` for such an item.
 
 #### Standing down

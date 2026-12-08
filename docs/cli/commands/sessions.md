@@ -302,7 +302,7 @@ relaunches each one without it.
 |------|---------|---------|
 | `--work-item` | — | Which work item's session to relaunch. **Repeatable.** |
 | `--all` | off | Every running session this machine manages. Mutually exclusive with `--work-item`. |
-| `--dry-run` | off | Report what would be relaunched, and why the rest would not; touch no pane. |
+| `--dry-run` | off | Report what would be relaunched, and why the rest would not; touch no pane. It reads no ticket and changes no ownership standing. |
 | `--format` | `text` | `json` prints the per-session rows, the forwarded variables' fingerprints and the names kept out. |
 
 ```console
@@ -332,6 +332,7 @@ the session so far.
 | replace an unresumable conversation with a blank one | `skipped`, and the pane is left running: losing twenty conversations is a worse outcome than a stale value |
 | run with neither `env.file` nor `env.sessionPassthrough` configured | refuses — there is no declared environment to roll onto, and a respawn for nothing still costs you every pane |
 | relaunch a saved or stood-down work item | a named item is `refused` and the command exits non-zero; `--all` reports it as `skipped` and restarts the rest. [`checkpoint resume`](/cli/commands/checkpoint) is the way back |
+| relaunch a work item whose ownership could not be confirmed (the ticket could not be read, or another operation holds the item) | a named item is `refused`; `--all` reports it as `skipped` and restarts the rest. Either way the command exits non-zero: run it again when the ticket system can be read |
 | guess at a fleet-wide relaunch | a bare `restart` is a usage error, exactly as [`reset`](#reset) is |
 | re-derive the harness launch flags | out of scope and filed separately — this refreshes the *environment*, and a session comes back on the command line it went down on |
 
