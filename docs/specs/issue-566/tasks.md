@@ -34,7 +34,7 @@ that keeps a failed `resume` from leaving sessions at work.
 
 Each task starts with its test, which must fail before the code is written.
 
-- [ ] 1. The ownership comment's format
+- [x] 1. The ownership comment's format
   - Render and parse the comment: the two invisible markers and the visible
     `Field: value` lines, in the GitHub form and the Jira form. A marked comment that
     does not parse is unreadable. Instance names and states are checked against their
@@ -42,7 +42,7 @@ Each task starts with its test, which must fail before the code is written.
   - _Depends on:_ none
   - _Requirements:_ R4.2, R4.3, R4.6, R4.8
   - _Test:_ T1 — `tests/test_checkpoint_ownership.py` (red→green)
-- [ ] 2. Reading and writing the lease on both providers
+- [x] 2. Reading and writing the lease on both providers
   - GitHub: comments listed with stable ids, authors and change times, and listed by
     change time. Jira: comment editing, and the same facts per comment.
   - The lease store: find the marked comments, keep only those whose author is
@@ -53,7 +53,7 @@ Each task starts with its test, which must fail before the code is written.
   - _Requirements:_ R4.4, R4.7, R4.8, R4.9, abuse case 1
   - _Test:_ T1 — `tests/test_checkpoint_ownership.py`; T8 —
     `tests/test_checkpoint_security.py` abuse case 1 and the duplicate rule
-- [ ] 3. The local ownership record and the per-item lock
+- [x] 3. The local ownership record and the per-item lock
   - A new section of the item's machine-local state file: the standing (`owner`,
     `saved`, `stood-down`) and what was last read from the lease. A file without the
     section reads as "owner unknown". Classify it as local in the state module and in
@@ -97,7 +97,7 @@ Each task starts with its test, which must fail before the code is written.
   - _Requirements:_ R7.3, R7.4, the review comment on R7
   - _Test:_ T2 — `tests/test_ownership_guard_integration.py`: "take-over, then the old
     machine starts its daemon and stands down"
-- [ ] 7. Checkpoint git
+- [x] 7. Checkpoint git
   - Ref-name validation, and every name passed after an end-of-options marker. The
     checkpoint commit with its two trailers, recognised by the first trailer alone. The
     fixed list of the-loop's own machine-local files that a commit leaves out. Push
