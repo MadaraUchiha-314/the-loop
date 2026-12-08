@@ -20,4 +20,4 @@ mental model, so the quiz has five questions.
 
 Re-checked on 2026-12-08, each time the verification node wrote its results into
 `testing-plan.md`. That edit changes no requirement and no design decision, so the five
-questions stand unchanged.
+questions stand unchanged. Last re-check: after the evidence refresh at `66650a97`.
