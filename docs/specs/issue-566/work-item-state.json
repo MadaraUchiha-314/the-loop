@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-566",
-  "currentNode": "critic-review",
+  "currentNode": "security-review",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -141,8 +141,16 @@
     },
     "critic-review": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-08T11:25:45+00:00",
+      "exitedAt": "2026-12-08T11:44:18+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "security-review": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-08T11:44:18+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -420,6 +428,10 @@
     },
     "self-review": {
       "at": "2026-12-08T11:25:45+00:00",
+      "by": "cli"
+    },
+    "critic-review": {
+      "at": "2026-12-08T11:44:18+00:00",
       "by": "cli"
     }
   },
