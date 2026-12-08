@@ -1201,7 +1201,7 @@ class Dispatcher:
             if subject.ref not in decisions:
                 if untracked or owner is not None or self.ownership.tracks(subject):
                     decisions[subject.ref] = locks.enter_context(
-                        self.ownership.acting(subject, wait=0)
+                        self.ownership.acting(subject, wait=0, settle=False)
                     )
                 else:
                     decisions[subject.ref] = None

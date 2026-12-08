@@ -301,6 +301,7 @@ class OwnershipGuard:
         fresh_for: float = 0.0,
         refresh: bool = False,
         wait: Optional[float] = None,
+        settle: bool = True,
     ) -> Iterator[Decision]:
         """Check ``ref`` and hold its lock for the body of the ``with``.
 
@@ -313,7 +314,11 @@ class OwnershipGuard:
         checks again inside a body that already holds an admission. ``wait`` is
         how long to wait for the lock (default :attr:`lock_timeout`); when it
         is not free in time the decision is made without it and
-        :attr:`Decision.locked` is false.
+        :attr:`Decision.locked` is false. ``settle=False`` decides only: it
+        neither creates a missing ownership comment nor compares the checkout
+        list, both of which run git. The event intake passes it, because it
+        runs on the ingress thread and the worker settles the same item a
+        moment later (:meth:`after_act`).
 
         Never raises for a failed check: that is ``UNREADABLE``.
         """
@@ -326,7 +331,11 @@ class OwnershipGuard:
             # when that admission does.
             if refresh:
                 held[key] = self._decide(
-                    item, locked=outer.locked, full=full, fresh_for=0.0
+                    item,
+                    locked=outer.locked,
+                    full=full,
+                    fresh_for=0.0,
+                    settle=settle,
                 )
             yield held[key]
             return
@@ -342,7 +351,9 @@ class OwnershipGuard:
                 )
             except ownership_local.ItemLockTimeout:
                 locked = False
-            decision = self._decide(item, locked=locked, full=full, fresh_for=fresh_for)
+            decision = self._decide(
+                item, locked=locked, full=full, fresh_for=fresh_for, settle=settle
+            )
             if decision.act:
                 # Also without the lock: what the body calls must not wait for
                 # a lock its own caller decided not to wait for.
@@ -438,16 +449,27 @@ class OwnershipGuard:
         )
 
     def _decide(
-        self, item: WorkItemRef, *, locked: bool, full: bool, fresh_for: float
+        self,
+        item: WorkItemRef,
+        *,
+        locked: bool,
+        full: bool,
+        fresh_for: float,
+        settle: bool = True,
     ) -> Decision:
         try:
-            return self._decide_unsafe(item, locked, full, fresh_for)
+            return self._decide_unsafe(item, locked, full, fresh_for, settle)
         except Exception as exc:  # noqa: BLE001 — a failed check is "do not act"
             logger.exception("the ownership check of %s failed", item.ref)
             return self._unreadable(item, str(exc) or exc.__class__.__name__, locked)
 
     def _decide_unsafe(
-        self, item: WorkItemRef, locked: bool, full: bool, fresh_for: float
+        self,
+        item: WorkItemRef,
+        locked: bool,
+        full: bool,
+        fresh_for: float,
+        settle: bool = True,
     ) -> Decision:
         me = self.instance
         if item.provider not in LEASE_PROVIDERS:
@@ -488,7 +510,7 @@ class OwnershipGuard:
             known_comment_id=record.comment_id if cheap else None,
             since=memo.cursor if cheap else None,
         )
-        return self._from_read(item, read, record, session, locked)
+        return self._from_read(item, read, record, session, locked, sync=settle)
 
     def _from_read(
         self,
@@ -512,7 +534,7 @@ class OwnershipGuard:
         memo.checkouts = read.checkouts
         tracked = session is not None or record.known
         if read.absent:
-            if session is not None and locked:
+            if session is not None and locked and sync:
                 # An item from before issue-566, or one whose first session
                 # start could not post: the instance that holds its session
                 # says so on the ticket.
