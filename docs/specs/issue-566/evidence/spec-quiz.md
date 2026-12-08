@@ -17,3 +17,7 @@ mental model, so the quiz has five questions.
 | Questions | 5 |
 | Location | https://github.com/MadaraUchiha-314/the-loop/blob/the-loop/issue-566-checkpoint-save-resume/docs/specs/issue-566/quiz/spec-quiz.html |
 | Artifact | https://claude.ai/artifact/LrCYvjUMdYVAMyV3s8SUUM |
+
+Re-checked on 2026-12-08, after the verification node wrote its results into
+`testing-plan.md`. That edit changes no requirement and no design decision, so the five
+questions stand unchanged.
