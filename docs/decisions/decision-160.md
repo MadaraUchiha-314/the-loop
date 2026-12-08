@@ -30,7 +30,7 @@ flowchart LR
     T -- "every check" --> A
 ```
 
-The cost is one accepted risk: two instances that resume the same saved item in the
+The main cost is one accepted risk: two instances that resume the same saved item in the
 same second can both start. The first writer stands down at its next check.
 
 Check first that the rules of decision-046 still hold as stated under
@@ -59,6 +59,20 @@ machine left behind to stay silent without being told.
    `the-loop:ownership` and states, as visible lines, the owner, the state (`working` or
    `saved`), the time of the last change and each checkout's repository and branch. It is
    created when an item's first session starts and is edited in place.
+   - **Only the whole form counts.** A comment is the ownership comment only when its
+     whole body is the text the-loop writes. A reply that quotes the comment is ignored,
+     so a quote can neither change the owner nor block the item.
+   - **Metadata decides who wrote it.** The provider must name the-loop's account or an
+     authorized user as the author and, when the comment was edited, as the last editor.
+     A collaborator can edit any comment, so the author alone proves nothing about the
+     text.
+   - **A damaged comment blocks every reader.** A comment that has the heading and the
+     marker and is not the form is the real comment, damaged. Ownership is then
+     unreadable for every instance and every verb. If one reader ignored it, that reader
+     would see "no owner" and start the item.
+   - **The-loop's own account must be identifiable.** When the provider cannot say which
+     account the token belongs to, a comment by an account that is not an authorized user
+     cannot be judged. The read is unreadable, and no comment is posted.
 3. **Every parsed comment carries a marker that names its purpose.** This is the author's
    rule, set on PR #567: every comment the-loop expects on a work item and parses for
    its logic carries an invisible marker naming what it is for. The ownership comment
@@ -66,17 +80,35 @@ machine left behind to stay silent without being told.
 4. **The lease has no expiry and no heartbeat.** An instance holds the item until a
    `checkpoint` verb writes another state. A machine that sleeps for a week keeps its
    item unless someone takes it.
-5. **The check runs at three moments:** at daemon start, at event intake before the
-   acknowledging reaction, and before each paste that is not an event.
+5. **The check runs at three moments:** at daemon start, for each event in the work
+   item's worker before the acknowledging reaction, and before each start, respawn or
+   paste that is not that event.
+   - **The intake reads the ticket only when it acts itself:** for a control command, a
+     quiz event, a close or a reopen. That read has five seconds. When it is slow or
+     fails, the intake finishes on a thread of the work item and the event is not
+     dropped. The intake answers the webhook, so a paginated read does not belong on it.
+   - **An answer serves one act.** The worker may use the read that the intake made for
+     the same delivery. Every other start, respawn or paste reads the ticket itself,
+     because another instance may have taken the item since the last answer.
+   - **A saved or stood-down item costs no read per event.** The instance refuses it
+     from its own record. It reads the ticket of a saved item once at each daemon start,
+     and stands down when another instance owns the item by then.
 6. **The check fails closed.** When ownership cannot be read, the instance does not act
    for the item. A verb that cannot read or write the comment fails and reports no
    success.
 7. **A write is read, write, read again.** Neither provider edits a comment on a
-   condition. An instance that does not find its own name after its write has lost; it
-   undoes what it started and stands down.
+   condition. The read before the write checks the owner and the state that the caller
+   decided on, because the same owner in another state is another answer: anyone may
+   resume an item its owner saved, and nobody may resume one it works. `save` and
+   `resume` check the time of the last change too. When the comment moved, `resume`
+   decides again from the comment as it is now. An instance that does not find its own
+   name after its write has lost; it undoes what it started and stands down.
 8. **One lock per work item is shared by the CLI and the daemon** on a machine, so an
    event the daemon admitted before `save` finishes before the item is marked saved, and
-   none is admitted after.
+   none is admitted after. `save` holds the lock for its whole run, and `resume` from
+   its read of the comment to its last paste. A held lock is not an answer about
+   ownership. A worker waits for it for at most 1020 seconds and then drops the event
+   with a reason of its own, `item-busy`, not `ownership-unreadable`.
 9. **An unnamed instance is called `default` in the lease and cannot `save` or
    `resume`.** Two unnamed machines would read as one owner. `show` works there, and a
    named instance can take an item from `default`.
@@ -85,7 +117,9 @@ machine left behind to stay silent without being told.
     refuse it, and the item could then never be saved.
 11. **The MCP tool `checkpoint_resume` cannot take an item over.** A take-over gives up
     what the other machine did not push, so it stays an act of a person at the CLI or
-    the HTTP route. The tool has no such input, and a call that carries one is refused.
+    the HTTP route. The tool has no such input, and a call that carries any input the
+   tool does not declare is refused. A dropped argument would turn "take it over" into
+   a plain resume without a word.
 12. **`resume` is stricter than a normal start about the harness, the model and the
     effort.** The pushed `work-item-state.json` names them, and it is a file anyone with
     push access can write. `resume` refuses to start a session with a choice this
@@ -103,18 +137,55 @@ machine left behind to stay silent without being told.
     secrets. It lists every untracked file it pushed.
 15. **The wait for a running turn is at most 30 minutes.** The item's lock is held for
     the wait, so a caller cannot hold it without limit.
+16. **`save` never pushes to the remote's default branch.** A checkout on it that has
+    work to publish fails, and the operator creates a branch first. A checkpoint commit
+    there would become everybody's history. `save` asks the remote for the default
+    branch when the checkout has no record of it, and does not assume a name when the
+    remote does not answer.
+17. **The pushed state file proposes pull requests and decides nothing.** `resume` uses
+    a pull request it lists only on the work item's host and in a repository this
+    instance already ties to the item: its own repository, a configured repository, or
+    one in this instance's own records. A pull request whose branch lives in a fork gets
+    no checkout and no session, and `resume` names it.
+18. **`resume` never moves a branch backwards or sideways.** A checkout or a local
+    branch with commits the remote lacks is named and left alone. `resume` creates no
+    branch from a name read on the ticket.
+19. **No harness turn starts before the comment names this instance.** `resume` starts a
+    harness with no prompt and sends the first prompt after the write. On any failure
+    before that, an error or an interrupt included, it closes the sessions it started.
+20. **`resume --all` never selects a stood-down item.** Another instance holds it. After
+    a reboot no session runs, so selecting such items would make `--all --take-over`
+    take each one back. A stood-down item is resumed by its ref.
+21. **The session verbs confirm ownership on the ticket.** `sessions reply`, `restart`,
+    `start` and `resume` refuse a saved or stood-down item from the local record. For
+    every other item they read the comment first, because the local record still says
+    "owner" when another instance took the item and no event came by. `sessions restart
+    --dry-run` changes nothing, so it reads nothing.
+22. **The HTTP status says what the exit code says.** `200` when every selected item
+    succeeded, `409` with the same per-item document when one did not, `400` for a
+    request the verb refuses (and for `show` on a host the instance is not configured
+    for), `422` for a wait above the limit.
 
 ## The accepted risk
 
 Two instances that resume one saved item within the same second can both pass the read
 before the write, and both can find their own name for a moment. Both then start work.
-The instance whose write came first reads the other's name at its next check, which is
-its next event or its next daemon start. It pauses its sessions and stands down.
+The instance whose write came first reads the other's name at its next check: its next
+event, its next start, respawn or paste, an operator's session verb, or its next daemon
+start. It pauses its sessions and stands down.
 
 Closing the window needs a second lock object: a lock comment, or a lock branch. Either
 is a second source of truth beside the ownership comment, which the author ruled out.
 The window needs two operators acting on one item in one second, and its outcome is
-duplicate work for the time until the next event, not lost work.
+duplicate work for the time until the next check, not lost work.
+
+Three smaller risks are accepted with it:
+
+- `save` does not look for secrets in project files. It lists every untracked file it
+  pushed, so the operator can check.
+- A checkpoint commit skips the repository's hooks (decision 10).
+- A take-over gives up what the other instance did not push. That is why only a person
+  can ask for one (decision 11).
 
 ## How this relates to decision-046
 
@@ -132,7 +203,10 @@ A checkpoint commit does not break the third rule, for three reasons. An explici
 request creates it: `the-loop checkpoint save` at the CLI, `POST /checkpoint/save` or
 the `checkpoint_save` tool. The request names the work item, or says `all`. And the
 commit goes into the work item's own checkout and branch, where the agent's commits
-already go, not into the operator's state repository. What decision-046 refused was a
+already go, not into the operator's state repository. It never goes to the default
+branch (decision 16), and it leaves out the instance's own files (decision 14), so
+`local/` reaches no remote through it. The ownership check, at daemon start and for
+events, reads and edits a comment and creates no commit. What decision-046 refused was a
 daemon that writes commits into an operator's repository as a side effect of running.
 A service that runs `save` for a caller does what the caller asked, once.
 
@@ -150,6 +224,11 @@ Ownership is a second, separate question. Registration says whether this instanc
 run a lifecycle act for an item. Ownership says whether it acts for the item now. A
 saved or stood-down instance keeps its registration and its session records, and stays
 silent.
+
+`resume` registers the item where it runs. It records the start under this instance's
+name when the item is not started here yet, so the instance that resumed an item is
+also registered for it. The scope decision still comes first (decision-110): `resume`
+refuses an item outside the instance's scope before it reads the ticket.
 
 ## Alternatives considered
 
@@ -172,11 +251,19 @@ silent.
   saved with unfinished work shows a checkpoint commit in its history.
 - A machine that comes back after a take-over stays silent for the item without being
   told. Its sessions are paused, not ended, and its checkouts are kept.
-- Every event now costs one read of the known comment and of the comments changed since
-  the last check. A provider that cannot list by change time is read in full.
+- Every event for an item the instance works now costs one read of the known comment
+  and of the comments changed since the last check. A provider that cannot list by
+  change time is read in full. An event for a saved or stood-down item costs none.
+- An event that arrives while a `checkpoint` verb holds the item waits, for at most 1020
+  seconds. Past that it is dropped as `item-busy`.
 - An instance needs a name to save or resume. A deployment of one unnamed instance works
   as before and gains `show` only.
 - `checkpoint resume` is the one way out of the saved and the stood-down state. The
-  session verbs that used to restart an item refuse there and name it.
+  session verbs that used to restart an item refuse there and name it. For every other
+  item they need a readable ticket, so they fail when the ticket system is down.
+- A person who edits the ownership comment by hand blocks the item on every instance
+  until an authorized user repairs or deletes the comment.
+- A token that cannot say which account it belongs to (a GitHub App installation token)
+  works only when the comment's author is an authorized user.
 - A repository whose hooks must run on every commit gets checkpoint commits that
   skipped them. The commit is marked, so a later hook or a reviewer can find it.

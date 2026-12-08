@@ -777,10 +777,10 @@ repository.
 
 | Field | Meaning |
 |---|---|
-| `standing` | `owner` (this instance may act), `saved` (it saved the item and is silent for it) or `stood-down` (a check found another instance in the lease) |
+| `standing` | `owner` (the last check confirmed this instance; the next act checks the ticket again), `saved` (it saved the item and is silent for it) or `stood-down` (a check found another instance in the lease) |
 | `owner` | the instance named in the lease when it was last read |
 | `leaseState` | the lease's state when it was last read |
-| `commentId` | the ownership comment's id, so the next check reads that comment alone |
+| `commentId` | the ownership comment's id. The next check reads that comment and the comments changed since, not the whole thread. A read also treats this comment as the lease when it is damaged |
 | `checkedAt` | when the lease was last read |
 | `changedAt` | when `standing` last changed — the time `sessions list` shows as `saved <time>` |
 
@@ -789,10 +789,17 @@ section forward unchanged. The section can stand alone, with an empty `sessions`
 work item that is saved or resumed here before any session exists. Such a file is not a
 session. Deleting the file returns the item to "unknown".
 
+A `saved` or `stood-down` standing is decided from this section alone: an event for
+such an item is dropped with no read of the ticket. Only
+[`checkpoint resume`](/cli/commands/checkpoint) on this machine ends either standing.
+The daemon reads the ticket of a `saved` item once at each start, and changes the
+standing to `stood-down` when the comment names another instance.
+
 Beside the record sits `<slug>.lock`, an empty file. It is the work item's lock on this
 machine: the daemon and a CLI process `flock` it, so an operation that the daemon admitted
-before `checkpoint save` finishes before the item is marked saved. It is never removed and
-never tracked.
+before `checkpoint save` finishes before the item is marked saved. `checkpoint save` holds
+it for its whole run, and `checkpoint resume` from its read of the ticket to its last
+paste. It is never removed and never tracked.
 
 **Why the PRs are in here.** Which work item a PR delivers used to be recomputed from
 GitHub's `closingIssuesReferences` on every single event — so unlinking the PR in GitHub's
@@ -1213,7 +1220,8 @@ To move **a work item**, use the [`checkpoint`](/cli/commands/checkpoint) verbs
 ([issue-566](https://github.com/MadaraUchiha-314/the-loop/issues/566)). Run
 `the-loop checkpoint save <ref>` on the machine you are leaving and
 `the-loop checkpoint resume <ref>` on the machine you are moving to. `--all` moves every
-item.
+item. Both machines need an [`instance.name`](/config/cli/instance-options), and the
+two names must differ: the ownership comment states its owner by name.
 
 ```bash
 # on the machine you are leaving
@@ -1227,6 +1235,8 @@ The verbs copy no state file. Two things carry the item, and both are already sh
 
 - **Git carries the work.** `save` commits unfinished work in each checkout as a
   checkpoint commit and pushes every branch. `resume` checks those branches out again.
+  `save` never pushes to the remote's default branch: a checkout that sits on it with
+  work to publish fails, and you create a branch first.
   The process node and the linked pull requests travel in `work-item-state.json`, which
   is a file on the branch.
 - **The ticket carries the owner.** One ownership comment on the work item names the
@@ -1250,7 +1260,7 @@ only by the recipe below, or not at all:
 | [Standing sessions](/cli/commands/standing) | They do not move. They belong to no work item; declare them in the CLI config of the new machine |
 | Harness transcripts and conversations | They do not move. A session on another machine starts a new conversation and reads the thread |
 | Files that git ignores in a checkout, such as build output and `.env` files | They do not move. A checkpoint commit holds tracked changes and untracked files that git does not ignore |
-| The event log and the-loop's own files in a checkout (`.the-loop/local/`, an env file, the CLI config, a state root you placed in the checkout) | They do not move. They describe one machine, and a checkpoint commit leaves them out whether or not git ignores them ([the list](/cli/commands/checkpoint#save)) |
+| The-loop's own files in a checkout: the state root except `portable/`, the session registry, the event log, the env file and the CLI config, wherever the configuration puts them, and everything in `.the-loop/` that is not project configuration | They do not move. They describe one machine, and a checkpoint commit leaves them out whether or not git ignores them ([the list](/cli/commands/checkpoint#save)) |
 
 ### The manual recipe
 

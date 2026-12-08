@@ -187,16 +187,27 @@ self-learning/ML capabilities.
   select every work item it holds a session record for that it saved or that has no
   running session. Under `--all` one item's failure SHALL NOT stop the rest, each item
   SHALL get its own block and result line, and the exit code SHALL be zero only when every
-  step for every selected item succeeded. `save` SHALL pause the item's sessions, wait at
-  most `--wait` (default two minutes) for a running turn, record unfinished work in one
+  step for every selected item succeeded. `resume --all` SHALL NOT select an item the
+  instance stood down from. `save` SHALL pause the item's sessions, wait at
+  most `--wait` (default two minutes, at most 30 minutes; a larger value is a usage
+  error) for a running turn, record unfinished work in one
   checkpoint commit per checkout, push every branch without force, and then set the
   ownership comment to `saved`; a checkout that fails SHALL leave the comment unchanged
-  and the item paused. `resume` SHALL act on the ownership comment, refuse an item
+  and the item paused. `save` SHALL hold the item's lock for its whole run. It SHALL
+  refuse a checkout on the remote's default branch that has work to publish, and SHALL
+  ask the remote for the default branch when the checkout has no record of it. A
+  checkpoint commit SHALL leave out the instance's own files by where its configuration
+  puts them, and `save` SHALL list each untracked file that a pushed commit added.
+  `resume` SHALL act on the ownership comment, refuse an item
   outside the instance's scope, prepare the checkouts and bring every session up in a
   held state, write the comment `working` for this instance, and only then un-pause the
   sessions and send each the resumed message; `--take-over` SHALL be needed to take an
-  item from an instance still marked `working`. Both SHALL refuse on an instance with
-  no `instance.name`. `show [--json]` SHALL print the ownership comment, this
+  item from an instance still marked `working`. `resume` SHALL start no harness turn
+  before the comment names this instance, SHALL close the sessions it started when it
+  fails, and SHALL NOT move a local branch that has commits the remote lacks. Both SHALL
+  refuse on an instance with no `instance.name`, and all three verbs SHALL refuse a ref
+  on a host the instance is not configured for (`show` with exit `2`). `show [--json]`
+  SHALL print the ownership comment, this
   instance's sessions and checkouts and what `resume` would do, and SHALL change nothing.
   Each verb SHALL run through the control-plane service when one is running and
   in-process otherwise, SHALL never start a service, and SHALL print the same text and
@@ -204,7 +215,10 @@ self-learning/ML capabilities.
 - For a work item this instance saved or stood down from (issue-566), `sessions start`,
   `sessions resume`, `sessions restart` and `sessions reply` SHALL refuse, change
   nothing, and name `checkpoint resume`. `sessions list` SHALL show `saved <time>` or
-  `owned by <instance>` for it. For every other item these verbs are unchanged. The
+  `owned by <instance>` for it. For every other item these verbs SHALL first confirm on
+  the ticket that this instance owns the item: they stand down and refuse when another
+  instance owns it, and refuse when ownership cannot be read or another operation holds
+  the item. `sessions restart --dry-run` SHALL read no ticket. The
   ownership comment, the saved state and the stand-down rule are in
   [interactive-sessions](interactive-sessions.md#ownership-the-saved-state-and-standing-down-issue-566).
 - `the-loop sessions reset --work-item <ref> [--work-item …] | --all [--dry-run]` SHALL
@@ -645,7 +659,7 @@ self-learning/ML capabilities.
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
-| issue-566 | The `checkpoint` command group (2026-12-07): `save`, `resume` and `show`, with `--all`, `--wait` and `--take-over`; the checkpoint commit and the ownership comment they act on; the verbs run through a running service and in-process without one; `sessions start`, `resume`, `restart` and `reply` refuse a saved or stood-down item, and `sessions list` shows its ownership | [spec](../specs/issue-566/), [decision-160](../decisions/decision-160.md), [`checkpoint`](../cli/commands/checkpoint.md) |
+| issue-566 | The `checkpoint` command group (2026-12-07): `save`, `resume` and `show`, with `--all`, `--wait` and `--take-over`; the checkpoint commit and the ownership comment they act on; the verbs run through a running service and in-process without one; `sessions start`, `resume`, `restart` and `reply` refuse a saved or stood-down item and confirm ownership on the ticket for every other one, and `sessions list` shows its ownership | [spec](../specs/issue-566/), [decision-160](../decisions/decision-160.md), [`checkpoint`](../cli/commands/checkpoint.md) |
 | issue-551 | A session's state on the CLI (2026-11-20): `the-loop wait` declares a wait; `ask --after` gives a default a deadline; `sessions stop-check` and `sessions turn-start` serve the harness hooks; `check` prints a `session:` line and `sessions list` a State column | [spec](../specs/issue-551/), [decision-155](../decisions/decision-155.md), [interactive-sessions](interactive-sessions.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/551) |
 | issue-517 | Conversation handoff (2026-10-21): the `handoff` command (`post`, `show`, `import [--from-dir]`, `note`); `ticket create --issue-type --parent` for a Jira ticket, mirrored in `POST /work-items/tickets` and the MCP tool as `issueType` and `parent`; the read-only `ticket projects` | [spec](../specs/issue-517/), [`handoff`](../cli/commands/handoff.md), [ticket](../cli/commands/ticket.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/517) |
 | issue-496 | The gateway (2026-10-19): the `gateway` command family; the `status`/`start` wording for an instance behind a gateway; the doctor's gateway section | [spec](../specs/issue-496/), [`gateway`](../cli/commands/gateway.md) |

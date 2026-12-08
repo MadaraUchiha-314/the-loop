@@ -1026,7 +1026,11 @@ paths:
       description: Apply one control verb to a work item. 400 on an unknown verb
         or a malformed ref. Since issue-566, `start` and `resume` also answer 400,
         and change nothing, for a work item this instance saved or stood down
-        from; the detail says why and names `the-loop checkpoint resume`.
+        from; the detail says why and names `the-loop checkpoint resume`. For
+        every other item they first read the ownership comment on the ticket,
+        and answer 400 when it names another instance (this instance then
+        stands down for the item), when it cannot be read, or when another
+        operation holds the item on this instance.
       requestBody:
         content:
           application/json:
@@ -1097,7 +1101,10 @@ paths:
         a reply never spawns, respawns or resumes a session — 404 when the work item
         has no registered session or its pane is gone; 400 when the session is paused
         or the text is empty, and (issue-566) when this instance saved the work item
-        or stood down from it.
+        or stood down from it. For every other item the ownership comment on the
+        ticket is read first, and the answer is 400 when it names another instance
+        (this instance then stands down for the item), when it cannot be read, or
+        when another operation holds the item on this instance.
       requestBody:
         content:
           application/json:
@@ -1335,10 +1342,12 @@ paths:
         sessions, waits at most `waitSeconds` for a running turn, commits unfinished
         work in each checkout as a checkpoint commit, pushes every branch without
         force, and only then sets the ownership comment on the ticket to `saved`.
+        The work item is locked on the instance for the whole run.
 
-        Give `workItem` or `all: true`, never both and never neither (400). `all`
-        selects every work item this instance owns and has a session for. One
-        item's failure does not stop the others.
+        Give `workItem` or `all: true`, never both and never neither (400). A ref
+        that does not parse is 400 too. `all` selects every work item this
+        instance owns and has a session for. One item's failure does not stop the
+        others.
 
         `waitSeconds` is at most 1800 (30 minutes): the work item is locked on the
         instance for the whole wait. A larger value is refused (422) and nothing
@@ -1347,7 +1356,15 @@ paths:
         A work item on a host this instance is not configured for is refused as an
         item (`reason: untrusted-host`), and nothing is sent to that host. The
         configured hosts are github.com, the instance's own GitHub host, and its
-        Jira site.
+        Jira site. An instance with no `instance.name` refuses every item
+        (`reason: unnamed`).
+
+        The remote's default branch is never pushed to. A checkout that is on it
+        and has changes or commits the remote lacks fails (checkout `reason:
+        default-branch`), and nothing in it is committed or pushed. The default
+        branch is read from the checkout's record of the remote, and asked of the
+        remote when there is none; when neither answers, such a checkout fails
+        with `default-branch-unknown`.
 
         A checkpoint commit leaves out the files the instance itself keeps in the
         checkout: its state root except `portable/`, its session registry, its
@@ -1379,9 +1396,10 @@ paths:
             `checkouts`. Each checkout has `label` (`work item` or `PR #<n>`),
             `path`, `repository`, `branch`, `pushedHead`, `checkpointCommit`
             (whether this run made one), `headIsCheckpoint`, `untrackedAdded` (the
-            untracked files the checkpoint commit added), `ok`, `reason` and
-            `error`. `outcome: error` means the verb raised for that item; `detail`
-            is the error.
+            untracked files the checkpoint commit added; they are on the remote
+            whenever `pushedHead` is set, also for a checkout that failed after
+            its push), `ok`, `reason` and `error`. `outcome: error` means the verb
+            raised for that item; `detail` names the kind of error.
           content:
             application/json:
               schema:
@@ -1416,11 +1434,36 @@ paths:
         this instance. For each selected item it reads the ownership comment,
         prepares the checkouts at the pushed branch heads, starts or un-pauses
         every session, sets the ownership comment to `working` for this instance,
-        and tells each session that it was resumed.
+        and tells each session that it was resumed. No harness turn starts before
+        the comment names this instance. When a step before that fails, the
+        sessions this run started are closed, the others stay paused and the
+        comment is as it was.
 
         Give `workItem` or `all: true`, never both and never neither (400). `all`
         selects every work item this instance holds a session record for that it
-        saved, or that has no running session.
+        saved, or that has no running session. It never selects an item this
+        instance stood down from; name such an item.
+
+        An item is refused before the ticket is read when it is on a host this
+        instance is not configured for (`reason: untrusted-host`), when the
+        instance has no `instance.name` (`unnamed`), or when the instance's scope
+        does not allow it (`out-of-scope`). `takeOver` changes none of these.
+
+        The write of the comment goes over the comment as it was read. When the
+        comment changed in between, the operation decides again from the comment
+        as it is now, and an owner that went back to work is refused as
+        `needs-take-over`.
+
+        The pushed `work-item-state.json` proposes pull requests and decides
+        nothing. One it lists is used only when it is on the work item's GitHub
+        host and in the work item's own repository, a repository this instance
+        declares, or the repository of a pull request this instance already holds
+        a record of for the item. A pull request whose branch lives in a fork
+        gets no checkout and no session, and is named (`skipped: fork`). A local
+        branch that has commits the remote lacks is never moved. A harness, model
+        or effort from the pushed file that this instance's configuration does
+        not allow fails the session; a normal start would fall back to the
+        default.
 
         `takeOver: true` takes the item from an instance that is still marked
         `working`. Work that instance never pushed cannot be recovered; the item's
@@ -1450,7 +1493,9 @@ paths:
             `previousOwner`, `unrecoverable`, `createdComment`, `noSavedWork`,
             `checkouts` and `sessions`. Each checkout has `label`, `repository`,
             `branch`, `path`, `head`, `headIsCheckpoint`, `prepared` (`cloned` |
-            `updated` | `current` | `local`), `ok`, `reason` and `error`. Each
+            `updated` | `current` | `local`), `ok`, `reason`, `error`, and, for a
+            pull request that got no checkout although nothing failed, `skipped`
+            (`fork` | `repository-not-allowed`) and `note`. Each
             session has `ref`, `label`, `checkout`, `action` (`kept` | `continued` |
             `new`), `newConversation`, `headIsCheckpoint`, `tmuxTarget`, `ok`,
             `reason` and `error`.
@@ -2981,7 +3026,7 @@ components:
           type: boolean
           title: All
           default: false
-          description: Resume every work item this instance saved, or holds with no running session.
+          description: Resume every work item this instance saved, or holds with no running session. Never one it stood down from.
         takeOver:
           type: boolean
           title: Takeover

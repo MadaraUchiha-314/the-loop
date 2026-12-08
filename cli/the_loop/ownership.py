@@ -48,9 +48,9 @@ without meaning to. Nothing is ever guessed from a body that is not the form.
 
 **A damaged ownership comment** is told from a mention of one by the body
 itself (:func:`has_skeleton`), so every reader tells it the same way: the
-heading on the first line and the closing markers on the last lines, where
-:func:`render` puts them, with something between them that is not the form — a
-note added under the fields, a field changed by hand. The lease store
+heading on the first line, as :func:`render` writes it, and the ownership
+marker on a line of its own below, in a body that is not the form — a note added
+under the fields or after the markers, a field changed by hand. The lease store
 (:mod:`the_loop.core.lease`) reads such a comment as **unreadable**, because it
 is the real comment damaged. A body that carries the marker anywhere else — in
 a code fence, in a block quote, in a longer message — has no skeleton and is

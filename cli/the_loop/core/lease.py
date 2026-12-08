@@ -37,10 +37,10 @@ newer than every comment that counts:
   instance felt free to start. So nobody acts until a trusted account edits the
   comment back or deletes it;
 * a comment by a trusted author that has the skeleton — the heading on the
-  first line, the closing markers on the last lines, where
-  :func:`the_loop.ownership.render` puts them — and is not the form: the real
-  ownership comment, damaged (a note added under its fields, a value changed by
-  hand). **This is decided from the comment alone, never from who reads it**:
+  first line, as :func:`the_loop.ownership.render` writes it, and the
+  ownership marker on a line of its own below — and is not the form: the real
+  ownership comment, damaged (a note added under its fields or after its
+  markers, a value changed by hand). **This is decided from the comment alone, never from who reads it**:
   the instance that owns the item, another instance that has never read it and
   a ``checkpoint`` verb in a new process all read it as unreadable. Were it
   ignored by a reader that does not know the comment's id, that reader would

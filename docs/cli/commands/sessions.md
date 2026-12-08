@@ -332,6 +332,7 @@ the session so far.
 | replace an unresumable conversation with a blank one | `skipped`, and the pane is left running: losing twenty conversations is a worse outcome than a stale value |
 | run with neither `env.file` nor `env.sessionPassthrough` configured | refuses — there is no declared environment to roll onto, and a respawn for nothing still costs you every pane |
 | relaunch a saved or stood-down work item | a named item is `refused` and the command exits non-zero; `--all` reports it as `skipped` and restarts the rest. [`checkpoint resume`](/cli/commands/checkpoint) is the way back |
+| relaunch a work item that the ticket says another instance owns | this instance stands down for it and pauses its sessions; a named item is `refused`, and `--all` reports it as `skipped` and restarts the rest |
 | relaunch a work item whose ownership could not be confirmed (the ticket could not be read, or another operation holds the item) | a named item is `refused`; `--all` reports it as `skipped` and restarts the rest. Either way the command exits non-zero: run it again when the ticket system can be read |
 | guess at a fleet-wide relaunch | a bare `restart` is a usage error, exactly as [`reset`](#reset) is |
 | re-derive the harness launch flags | out of scope and filed separately — this refreshes the *environment*, and a session comes back on the command line it went down on |
@@ -418,6 +419,22 @@ action back and re-applies it.
 says why (`saved by this instance at <time>` or `owned by instance <name>`); the way back is
 `the-loop checkpoint resume <ref>`. `pause`, `stop`, `cleanup` and [`close`](#close) still
 work, because they are how you remove such an item's sessions.
+
+For every other work item, `start`, `resume`, `restart` and a reply first read the
+ownership comment on the ticket. This instance's own record can still say "owner" after
+another instance took the item, when no event came by in between. The verb then acts
+only when the comment confirms this instance:
+
+| The ticket says | The verb |
+|---|---|
+| this instance owns the item, or the item has no ownership comment | acts |
+| another instance owns the item | stands this instance down, pauses the item's sessions and refuses |
+| nothing readable: the ticket system failed, or the comment is damaged | refuses and changes nothing |
+
+The verb also refuses when another operation holds the item on this machine for more
+than 10 seconds: a `checkpoint` verb, or a delivery in progress. Run it again when that
+operation is done. A work item on a ticket system that keeps no ownership comment is
+not checked.
 
 Posting is best-effort: `--no-comment` skips it, and a missing token or a failing post only warns —
 it never undoes the local action.

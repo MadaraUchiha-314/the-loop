@@ -41,9 +41,10 @@ its owner by name. `show` works there.
    there is any, and pushes the branch. The push is never forced.
 5. When every checkout is pushed, it sets the ownership comment to `saved`.
 
-`save` holds the item's lock on this machine for all of these steps. A `resume` of the
-same item that runs here at the same time waits for it, and refuses when the lock is
-still held at its time limit: another checkpoint command is running for the item.
+`save` holds the item's lock on this machine for all of these steps. A second
+`checkpoint` command for the same item on this machine waits up to 120 seconds for that
+lock. When the lock is still held then, the command refuses and changes nothing:
+another checkpoint command is running for the item.
 
 ```text
 github:octo/repo#15: save on instance laptop
@@ -98,17 +99,21 @@ with the reason "could not determine the default branch". Make the remote reacha
 run `git remote set-head origin --auto` in the checkout, then run `save` again.
 
 **When a checkout fails,** `save` names it and the reason, leaves the ownership comment
-as it was, and exits `1`. The reasons are: the checkout is not on a branch, it is on
-the default branch with work to publish, the default branch could not be determined,
-the push was rejected, a git command reached
-its time limit, or the checkout changed after the push because the harness was still
-writing. The item stays paused on this machine. Fix
-the cause and run `save` again, or run `resume` to go back to work here. A second `save`
-repeats only the steps that are not done.
+as it was, and exits `1`. The reasons are: the directory is gone, the checkout is not
+on a branch, it is on the default branch with work to publish, the default branch could
+not be determined, the push was rejected, a git command failed or reached its time
+limit, or the checkout changed after the push because the harness was still writing.
+`save` fails the same way when every checkout is pushed and the ownership comment
+cannot be written, or was changed by another instance after `save` read it. The item
+stays paused on this machine. Fix the cause and run `save` again, or run `resume` to go
+back to work here. A second `save` repeats only the steps that are not done.
 
 ## `resume`
 
-`resume` reads the ownership comment first and decides from it:
+`resume` first refuses a work item on a host this instance is not configured for, an
+instance with no name, and a work item that this instance's [scope](/cli/instances)
+does not allow. `--take-over` changes none of the three. Then it takes the item's lock
+on this machine, reads the ownership comment and decides from it:
 
 | The comment | `resume` |
 |---|---|
@@ -117,9 +122,6 @@ repeats only the steps that are not done.
 | names another instance, `working` | refuses; `--take-over` proceeds |
 | does not exist | proceeds, and creates it |
 | cannot be read | fails |
-
-It refuses a work item that this instance's [scope](/cli/instances) does not allow,
-with or without `--take-over`.
 
 When it proceeds, it builds everything in a held state and lets no session work until
 the comment names this instance:
@@ -139,7 +141,11 @@ the comment names this instance:
    process is gone is started again with its conversation. With no record of one, or
    when the conversation cannot be resumed, a new session is started. A harness that
    `resume` starts receives no prompt yet.
-4. It sets the ownership comment to `working` on this instance.
+4. It sets the ownership comment to `working` on this instance. The write goes over
+   the comment exactly as `resume` read it: the same owner, state and time. When the
+   comment changed in between, nothing is written and `resume` decides again from the
+   comment as it is now. An owner that went back to work then needs `--take-over`, as
+   in the table.
 5. It un-pauses the sessions and sends each one the **resumed message**. A new
    conversation gets the normal start prompt first.
 
@@ -158,8 +164,17 @@ comment, a commit message or a file in the repository.
 
 **When a step fails,** `resume` names the checkout or the session, closes the sessions
 this run started, leaves the others paused, leaves the ownership comment as it was, and
-exits `1`. No session has received a prompt. The same happens when another instance
-writes the comment at the same moment and wins: this instance then stands down.
+exits `1`. No session has received a prompt. This holds for every way the run can end
+before the comment names this instance, an error or an interrupt included. The same
+happens when another instance writes the comment at the same moment and wins: this
+instance then stands down.
+
+A message that cannot be pasted in step 5 is different. The comment already names this
+instance, so the item is resumed and its sessions stay. `resume` names each session
+that did not get its message and exits `1`.
+
+`resume` holds the item's lock on this machine from its read of the comment to the last
+paste, so a `save` of the same item cannot run in the middle.
 
 **Which hosts the verbs talk to.** A ref names its own host, and every request to a
 ticket carries this instance's token. The three verbs therefore refuse a work item on
@@ -187,14 +202,19 @@ repository is one of these:
 - the repository of a pull request that this instance already holds a record of for
   the item.
 
-`resume` refuses any other pull request by name, and clones nothing, fetches nothing
-and asks GitHub nothing for it. A pushed state file that is not a state document, or
-that is larger than one can be, fails the run before any session starts.
+`resume` names any other pull request, and clones nothing, fetches nothing and asks
+GitHub nothing for it. On an instance that gives pull requests sessions of their own
+([`routing.tmux.sessionPerPr`](/config/cli/routing-options)), the run fails, because that pull request
+would have had a checkout and a session. On any other instance the pull request is
+reported and the rest of the item goes on. A pushed state file that is not a state
+document, or that is larger than 4 MB, fails the run before any session starts.
 
 **With no ownership comment,** `resume` uses the checkouts this instance holds for the
 item. When it holds none, it starts the item from its ticket, as
 [`sessions start`](/cli/commands/sessions) does, and says that it found no saved work.
-In both cases it creates the comment.
+In both cases it creates the comment. A start from the ticket that does not end with
+the comment naming this instance is undone: the session it started is closed, and the
+item is not armed here.
 
 **`--take-over`** takes an item from an instance that the comment says is still
 working it: the machine that died without a `save`. The item continues from what is
@@ -255,15 +275,27 @@ The same three verbs are operations of the HTTP API and tools of the MCP endpoin
 `save` and `resume` answer `{items, ok}` with one entry per item, holding the facts the
 CLI prints. The HTTP status is `200` when every item succeeded and `409` when one did
 not; the `409` body is the same document. `waitSeconds` can be at most `1800`; a larger
-value is refused with `422`, and as a tool error over MCP. The MCP tool `checkpoint_resume` cannot take
-an item over. It has no take-over input, and a call that carries one is refused. A
-take-over is an act of a person, at the CLI or over HTTP.
+value is refused with `422`, and as a tool error over MCP. A request with both
+`workItem` and `all`, with neither, or with a ref that does not parse is `400`. So is
+`show` for a ref on a host this instance is not configured for; `save` and `resume`
+report such an item as refused, with the reason `untrusted-host`.
+
+The MCP tool `checkpoint_resume` cannot take an item over. It has no take-over input,
+and a call that carries any input the tool does not declare is refused before the tool
+runs. A take-over is an act of a person, at the CLI or over HTTP.
 
 ## While an item is saved
 
 On the machine that saved it, the item is silent: the daemon delivers no event to its
-sessions, posts no reaction and no reply, and starts no session for it. Only
-`checkpoint resume` on that machine ends this. A daemon restart does not.
+sessions, posts no reaction and no reply, and starts no session for it. It decides
+this from its own record, so an event for a saved item costs no read of the ticket.
+Only `checkpoint resume` on that machine ends this. A daemon restart does not.
+
+At each start the daemon reads the ticket of a saved item once. When the comment then
+names another instance, this instance stands down for the item: `sessions list` shows
+`owned by <instance>` in place of `saved <time>`, and `resume --all` no longer selects
+it. The [session verbs](/cli/commands/sessions#execution-control) `start`, `resume`,
+`restart` and `reply` refuse a saved or stood-down item and name `checkpoint resume`.
 
 ## Next
 
