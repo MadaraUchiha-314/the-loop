@@ -107,7 +107,7 @@ Each task starts with its test, which must fail before the code is written.
   - _Requirements:_ R2.4–R2.7, R2.9, R3.1–R3.6, R6.15, R6.16, abuse cases 4 and 6,
     non-functional (bounded waits)
   - _Test:_ T1 — `tests/test_checkpoint_git.py`; T8 — abuse cases 4 and 6
-- [ ] 8. `save`
+- [x] 8. `save`
   - The order of the design: full read and refusals, lock, standing `saved` and pause,
     bounded wait for running turns from the turn events, commit and push per checkout,
     the comparison, the lease write, the per-checkout result. Repeatable. Event type
@@ -117,7 +117,7 @@ Each task starts with its test, which must fail before the code is written.
   - _Test:_ T2 — `tests/test_checkpoint_integration.py`: "save is repeated after a
     rejected push", "the harness writes after the turn wait ran out, and save reports
     the checkout"
-- [ ] 9. `resume`
+- [x] 9. `resume`
   - The decision table. The scope check first. Repository allow-list and branch
     existence. The item's checkout, then the pushed state file: pull requests, and
     harness, model and effort through the existing start validation. One checkout per
@@ -146,7 +146,7 @@ Each task starts with its test, which must fail before the code is written.
   - _Requirements:_ R8, R3.8
   - _Test:_ T2 — `tests/test_checkpoint_integration.py`: "show reports the lease and the
     local state and changes nothing"
-- [ ] 11. The `checkpoint` command group
+- [x] 11. The `checkpoint` command group
   - The three verbs, `--all` with its two selection rules, the usage errors, per-item
     blocks, exit codes. Every printed text from the strings catalogue. The command's
     reference page and its place in the command index and the sidebar.
@@ -154,7 +154,7 @@ Each task starts with its test, which must fail before the code is written.
   - _Requirements:_ R1, R2.14, R9.1, non-functional (strings and prompts)
   - _Test:_ T1 — `tests/test_checkpoint_command.py`; T12 — `tests/test_docs_parity.py`,
     `tests/test_strings_catalog.py`
-- [ ] 12. The existing session verbs and `sessions list`
+- [x] 12. The existing session verbs and `sessions list`
   - For a saved or stood-down item, `sessions resume`, `restart`, `start` and `reply`
     refuse and name `checkpoint resume`. `sessions list` shows `saved <time>` or
     `owned by <instance>`. Nothing changes for any other item.

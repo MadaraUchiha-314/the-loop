@@ -51,7 +51,7 @@ condition. The words live in the files.
 
 **Areas today:** `webhook/`, `interaction/`, `graph-context/`, `assignment/`,
 `prnotice/`, `cimonitor/`, `attachments/`, `sessions/`, `standing/`, `selfdiagnosis/`,
-`mcp/`, `modelprobe/`, `codex/`.
+`mcp/`, `modelprobe/`, `codex/`, `checkpoint/`.
 
 - MCP tool descriptions SHALL be `prompts/mcp/tools/<tool>.md`, passed explicitly to the
   MCP SDK's `add_tool`.

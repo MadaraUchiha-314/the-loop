@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .. import cli_config, durations, envstate, eventlog, lifecycle, prompts
-from .. import strings
+from .. import ownership_local, strings
 from ..authz import mark_self_authored
 from ..cleanup import SESSION, TMUX, WORKSPACE
 from ..comments import post_issue_comment, post_issue_comment_with_url
@@ -151,6 +151,80 @@ def _dispatcher_for(config: Optional[dict], registry_dir: str, portable_dir: str
     return dispatcher, resolved
 
 
+# -- a saved or stood-down item (issue-566) ---------------------------------------
+
+
+class OwnershipRefusal(ValueError):
+    """A verb refused because this instance saved the item, or stood down from it.
+
+    A ``ValueError`` on purpose: it travels the road the other refusals travel
+    — a 400 from the API, an error from the MCP tool, a non-zero exit from the
+    CLI — and ``checkpoint resume`` on this instance is the one way to end it
+    (R5.4, R5.5, R7.6).
+    """
+
+    def __init__(self, message: str, record: ownership_local.OwnershipRecord) -> None:
+        super().__init__(message)
+        self.standing = record.standing
+        self.owner = record.owner
+        self.since = record.changed_at
+
+
+def _ownership_hold(
+    registry: SessionRegistry, work_item: WorkItemRef
+) -> Optional[Tuple[WorkItemRef, ownership_local.OwnershipRecord]]:
+    """The item and its local record when this instance is silent for it.
+
+    Decided from the local record alone, as the guard decides it: no ticket is
+    read. A pull request's ref is held with the work item whose record carries
+    it, because the standing is the item's.
+    """
+    owning = registry.record_owning(work_item)
+    item = owning.work_item if owning is not None else work_item
+    record = ownership_local.load(registry, item)
+    if record.standing in (ownership_local.SAVED, ownership_local.STOOD_DOWN):
+        return (item, record)
+    return None
+
+
+def _hold_reason(item: WorkItemRef, record: ownership_local.OwnershipRecord) -> str:
+    """Why the item is held, and the verb that takes it up again."""
+    if record.standing == ownership_local.SAVED:
+        return strings.t(
+            "core.sessions.ownership.saved", ref=item.ref, time=record.changed_at
+        )
+    return strings.t(
+        "core.sessions.ownership.stood-down", ref=item.ref, owner=record.owner
+    )
+
+
+def _refuse_held(registry: SessionRegistry, work_item: WorkItemRef) -> None:
+    """Raise :class:`OwnershipRefusal` for a saved or stood-down item."""
+    hold = _ownership_hold(registry, work_item)
+    if hold is not None:
+        raise OwnershipRefusal(_hold_reason(*hold), hold[1])
+
+
+def _ownership_view(
+    registry: SessionRegistry, work_item: WorkItemRef
+) -> Dict[str, Any]:
+    """``{"ownership": …}`` for a held item's listing row; nothing for any other."""
+    try:
+        record = ownership_local.load(registry, work_item)
+    except Exception:  # noqa: BLE001 — a listing never fails on this decoration
+        logger.debug("could not read the ownership of %s", work_item, exc_info=True)
+        return {}
+    if record.standing not in (ownership_local.SAVED, ownership_local.STOOD_DOWN):
+        return {}
+    return {
+        "ownership": {
+            "standing": record.standing,
+            "owner": record.owner,
+            "since": record.changed_at,
+        }
+    }
+
+
 # -- reads ---------------------------------------------------------------------
 
 
@@ -173,6 +247,10 @@ def list_sessions(
     object `the-loop check` reports, `not-watched` for a session with no turn
     record. The event log is read once for the whole listing; a caller that
     has read it already passes its ``states``.
+
+    An item this instance saved or stood down from also carries ``ownership``
+    (issue-566): the ``standing``, the ``owner`` last read from the ticket and
+    ``since``, when the standing was taken. Any other item carries no such key.
     """
     registry = SessionRegistry(_registry_dir(config, registry_dir))
     control = _control_store(config, portable_dir)
@@ -204,6 +282,7 @@ def list_sessions(
                     if boundary is not None and target
                     else {}
                 ),
+                **_ownership_view(registry, session.work_item),
             }
         )
     return sessions
@@ -1245,6 +1324,9 @@ def reply_session(
     if not text or not text.strip():
         raise ValueError("the reply text is empty; nothing to deliver")
     registry = SessionRegistry(_registry_dir(config, registry_dir))
+    # A saved or stood-down item is silent here, to an operator's reply too
+    # (issue-566 R5.4, R7.6) — said before "paused", which names the wrong way back.
+    _refuse_held(registry, work_item)
     record = registry.record_owning(work_item)
     if record is None:
         raise LookupError(
@@ -1479,6 +1561,25 @@ def control_session(
     actor = _local_actor()
     messages: List[Dict[str, str]] = []
     instance = _instance(config)
+
+    # An item this instance saved or stood down from stays silent until
+    # `checkpoint resume` (issue-566 R5.4, R5.5, R7.6): the arming verbs refuse
+    # before a hook hears them and before anything is recorded or posted. The
+    # disarming ones go on — they are how its sessions are paused or removed.
+    if verb in (START, RESUME):
+        try:
+            _refuse_held(SessionRegistry(registry_dir), work_item)
+        except OwnershipRefusal as refusal:
+            eventlog.emit(
+                "control.rejected",
+                level="warning",
+                work_items=[work_item.ref],
+                command=verb,
+                source="cli",
+                actor=actor,
+                reason=refusal.standing,
+            )
+            raise
 
     # The operator's lifecycle hooks hear the verb first (issue-344,
     # `input_received`): a refusal stops it before anything is recorded or said.
@@ -2092,6 +2193,40 @@ def _restart_selection(
     return (selected, missing)
 
 
+def _restart_held(
+    registry: SessionRegistry, selected: Sequence[Session], all_sessions: bool
+) -> Tuple[List[Session], List[Dict[str, Any]]]:
+    """Take the saved and stood-down items out of a restart, with a row for each.
+
+    A relaunch would make a silent item's session act again (issue-566 R5.4,
+    R7.6). An item the operator named is ``refused``; under ``--all`` it is
+    ``skipped`` and the rest of the fleet still rolls. ``--all`` selects running
+    sessions only, so a held item's paused sessions are looked up here: the
+    operator is told about every item the roll left alone for this reason.
+    """
+    candidates = list(selected)
+    if all_sessions:
+        candidates += registry.list_sessions(status="paused")
+    kept: List[Session] = []
+    rows: List[Dict[str, Any]] = []
+    for session in candidates:
+        hold = _ownership_hold(registry, session.work_item)
+        if hold is None:
+            if session in selected:
+                kept.append(session)
+            continue
+        rows.append(
+            {
+                "ref": session.work_item.ref,
+                "tmuxTarget": session.tmux_target,
+                "outcome": "skipped" if all_sessions else "refused",
+                "detail": _hold_reason(*hold),
+                "stale": [],
+            }
+        )
+    return (kept, rows)
+
+
 def _restart_one(
     session: Session,
     declared_values: envstate.SessionEnvironment,
@@ -2277,6 +2412,8 @@ def restart_sessions(
         )
     registry = SessionRegistry(_registry_dir(config, registry_dir))
     selected, rows = _restart_selection(registry, refs, all_sessions)
+    selected, held = _restart_held(registry, selected, all_sessions)
+    rows.extend(held)
     # The values the respawned panes are handed — the whole point of the verb, and
     # the one parse of the file the whole run uses, so every session in a roll lands
     # on the same bytes even if the file is rewritten underneath it.
@@ -2348,6 +2485,8 @@ def restart_sessions(
                 ),
             }
         )
+    # A held item that was named is a refusal; under --all it is only skipped.
+    refused = any(row["outcome"] == "refused" for row in rows)
     return {
         "sessions": rows,
         "declared": sorted(declared_values.forward),
@@ -2357,7 +2496,7 @@ def restart_sessions(
             for name, value in sorted(declared_values.forward.items())
         },
         "dryRun": dry_run,
-        "exitCode": 1 if failed else 0,
+        "exitCode": 1 if failed or refused else 0,
         "messages": messages,
     }
 

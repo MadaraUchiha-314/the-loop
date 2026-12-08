@@ -179,6 +179,25 @@ self-learning/ML capabilities.
   absent from) the roster SHALL be reported as unchanged and SHALL NOT be announced.
   Like `ask`, they SHALL execute **in-process** rather than through the service: a
   roster must stay fixable when nothing else of the-loop is running.
+- `the-loop checkpoint save|resume|show` SHALL move a work item between instances
+  (issue-566, [`checkpoint`](../cli/commands/checkpoint.md)). `save` and `resume` SHALL
+  take one work-item ref (GitHub or Jira) or `--all`; a ref together with `--all`, or
+  neither, SHALL be a usage error (exit `2`) that changes nothing. `save --all` SHALL
+  select every work item this instance owns and has a session for; `resume --all` SHALL
+  select every work item it holds a session record for that it saved or that has no
+  running session. Under `--all` one item's failure SHALL NOT stop the rest, each item
+  SHALL get its own block and result line, and the exit code SHALL be zero only when every
+  step for every selected item succeeded. `save` SHALL pause the item's sessions, wait at
+  most `--wait` (default two minutes) for a running turn, record unfinished work in one
+  checkpoint commit per checkout, push every branch without force, and then set the
+  ownership comment to `saved`; a checkout that fails SHALL leave the comment unchanged
+  and the item paused. `resume` SHALL act on the ownership comment, refuse an item
+  outside the instance's scope, prepare the checkouts and bring every session up in a
+  held state, write the comment `working` for this instance, and only then un-pause the
+  sessions and send each the resumed message; `--take-over` SHALL be needed to take an
+  item from an instance still marked `working`. Both SHALL refuse on an instance with
+  no `instance.name`. `show [--json]` SHALL print the ownership comment, this
+  instance's sessions and checkouts and what `resume` would do, and SHALL change nothing.
 - `the-loop sessions reset --work-item <ref> [--work-item …] | --all [--dry-run]` SHALL
   remove everything this machine remembers about a work item (issue-137,
   [decision-050](../decisions/decision-050.md)) — the verb for "I fixed a bug in the-loop
@@ -617,6 +636,7 @@ self-learning/ML capabilities.
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
+| issue-566 | The `checkpoint` command group (2026-12-07): `save`, `resume` and `show`, with `--all`, `--wait` and `--take-over`; the checkpoint commit and the ownership comment they act on | [spec](../specs/issue-566/), [`checkpoint`](../cli/commands/checkpoint.md) |
 | issue-551 | A session's state on the CLI (2026-11-20): `the-loop wait` declares a wait; `ask --after` gives a default a deadline; `sessions stop-check` and `sessions turn-start` serve the harness hooks; `check` prints a `session:` line and `sessions list` a State column | [spec](../specs/issue-551/), [decision-155](../decisions/decision-155.md), [interactive-sessions](interactive-sessions.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/551) |
 | issue-517 | Conversation handoff (2026-10-21): the `handoff` command (`post`, `show`, `import [--from-dir]`, `note`); `ticket create --issue-type --parent` for a Jira ticket, mirrored in `POST /work-items/tickets` and the MCP tool as `issueType` and `parent`; the read-only `ticket projects` | [spec](../specs/issue-517/), [`handoff`](../cli/commands/handoff.md), [ticket](../cli/commands/ticket.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/517) |
 | issue-496 | The gateway (2026-10-19): the `gateway` command family; the `status`/`start` wording for an instance behind a gateway; the doctor's gateway section | [spec](../specs/issue-496/), [`gateway`](../cli/commands/gateway.md) |

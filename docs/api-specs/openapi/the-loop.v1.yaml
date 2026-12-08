@@ -892,7 +892,11 @@ paths:
         `credentials`. Since issue-551 each row also carries `session`, the
         object `graphCheck` describes: what the session is doing, derived from
         the event log, with `state` `not-watched` for a session with no turn
-        record. Absent when the state cannot be read.
+        record. Absent when the state cannot be read. Since issue-566 a row for
+        a work item this instance saved or stood down from also carries
+        `ownership`: `standing` (`saved` or `stood-down`), `owner` (the instance
+        last read from the ticket) and `since` (when the standing was taken).
+        Absent for every other item.
       operationId: listSessions
       parameters:
       - name: status
@@ -1019,6 +1023,10 @@ paths:
     post:
       summary: Control Session
       operationId: controlSession
+      description: Apply one control verb to a work item. 400 on an unknown verb
+        or a malformed ref. Since issue-566, `start` and `resume` also answer 400,
+        and change nothing, for a work item this instance saved or stood down
+        from; the detail says why and names `the-loop checkpoint resume`.
       requestBody:
         content:
           application/json:
@@ -1088,7 +1096,8 @@ paths:
         a closed PR endpoint falls back to the work item's own session. Fail-closed —
         a reply never spawns, respawns or resumes a session — 404 when the work item
         has no registered session or its pane is gone; 400 when the session is paused
-        or the text is empty.
+        or the text is empty, and (issue-566) when this instance saved the work item
+        or stood down from it.
       requestBody:
         content:
           application/json:

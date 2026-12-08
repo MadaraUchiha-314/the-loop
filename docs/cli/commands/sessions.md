@@ -171,6 +171,14 @@ carries the same map as `credentials`. Retained
 tmux sessions accumulate after their work items close; `--status closed` is how you find
 them.
 
+When this instance saved a work item with
+[`checkpoint save`](/cli/commands/checkpoint), or stood down from one that another instance
+owns, an **Ownership** column shows `saved <time>` or `owned by <instance>` for it and `-`
+for every other row ([issue-566](https://github.com/MadaraUchiha-314/the-loop/issues/566)).
+JSON output carries the same as an `ownership` object on that row (`standing`, which is
+`saved` or `stood-down`; `owner`; `since`). A row for any other item has no such key, and
+the table has no such column when no item is saved or stood down.
+
 ## `attach`
 
 | Flag | Default | Meaning |
@@ -323,6 +331,7 @@ the session so far.
 | start a stopped session | `skipped` — [`start`](#execution-control) is that verb |
 | replace an unresumable conversation with a blank one | `skipped`, and the pane is left running: losing twenty conversations is a worse outcome than a stale value |
 | run with neither `env.file` nor `env.sessionPassthrough` configured | refuses — there is no declared environment to roll onto, and a respawn for nothing still costs you every pane |
+| relaunch a saved or stood-down work item | a named item is `refused` and the command exits non-zero; `--all` reports it as `skipped` and restarts the rest. [`checkpoint resume`](/cli/commands/checkpoint) is the way back |
 | guess at a fleet-wide relaunch | a bare `restart` is a usage error, exactly as [`reset`](#reset) is |
 | re-derive the harness launch flags | out of scope and filed separately — this refreshes the *environment*, and a session comes back on the command line it went down on |
 
@@ -401,6 +410,13 @@ Each invocation records the command in that work item's portable record
 the **same keyword** back to the work item, so the ticket stays the full record of who asked
 for what. That comment carries the loop-prevention marker, so the daemon never reads its own
 action back and re-applies it.
+
+`start` and `resume` refuse a work item that this instance saved or stood down from
+([issue-566](https://github.com/MadaraUchiha-314/the-loop/issues/566)). So do
+[`restart`](#restart) and a reply to its session. Each changes nothing, exits non-zero, and
+says why (`saved by this instance at <time>` or `owned by instance <name>`); the way back is
+`the-loop checkpoint resume <ref>`. `pause`, `stop`, `cleanup` and [`close`](#close) still
+work, because they are how you remove such an item's sessions.
 
 Posting is best-effort: `--no-comment` skips it, and a missing token or a failing post only warns —
 it never undoes the local action.

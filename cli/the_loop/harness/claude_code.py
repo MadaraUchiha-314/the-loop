@@ -89,7 +89,9 @@ class ClaudeCodeAdapter(HarnessAdapter):
     def interactive_argv(self, prompt: str, session_id: str) -> List[str]:
         # Flags first, positional prompt last — parsers that stop option
         # processing at the first positional must still see extra_args.
-        return ["--session-id", session_id] + self._launch_args() + [prompt]
+        # An empty prompt is no prompt (issue-566): `checkpoint resume` starts
+        # the TUI idle and types into it only once it owns the work item.
+        return ["--session-id", session_id] + self._launch_args() + _positional(prompt)
 
     def interactive_resume_argv(self, prompt: str, session_id: str) -> List[str]:
         # `--resume <id>` without `-p` keeps Claude Code in its TUI and
@@ -97,4 +99,9 @@ class ClaudeCodeAdapter(HarnessAdapter):
         # submitted into it (issue-89). Same flags-first ordering as above.
         # Resume lookup is scoped to the project directory, hence the tmux
         # session being spawned in the registry's recorded cwd.
-        return ["--resume", session_id] + self._launch_args() + [prompt]
+        return ["--resume", session_id] + self._launch_args() + _positional(prompt)
+
+
+def _positional(prompt: str) -> List[str]:
+    """The prompt as the argv's last word, or nothing when there is none."""
+    return [prompt] if prompt else []

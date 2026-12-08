@@ -1,0 +1,182 @@
+# `checkpoint`
+
+Move a work item from one machine to another, or stop it on this one and pick it up
+later ([issue-566](https://github.com/MadaraUchiha-314/the-loop/issues/566)).
+
+```bash
+the-loop checkpoint save   github:OWNER/REPO#N [--wait DURATION]
+the-loop checkpoint save   --all [--wait DURATION]
+the-loop checkpoint resume github:OWNER/REPO#N [--take-over]
+the-loop checkpoint resume --all [--take-over]
+the-loop checkpoint show   github:OWNER/REPO#N [--json]
+```
+
+`save` leaves the work in git and this machine stopped. `resume` rebuilds the checkouts
+and the sessions, here or on another machine. `show` says who owns the item and what
+`resume` would do here, and changes nothing.
+
+Two things carry the item: its git remote, which holds the work, and one **ownership
+comment** on its ticket, which names the instance that owns it. Every verb takes a
+GitHub ref or a Jira ref (`jira:SITE/KEY-N`).
+
+The instance needs a name. `save` and `resume` refuse on an instance with no
+[`instance.name`](/config/cli/instance-options), because the ownership comment states
+its owner by name. `show` works there.
+
+## `save`
+
+`save` does these steps in order:
+
+1. It reads the ownership comment. It refuses, and changes nothing, when this instance
+   has no session for the item, when the comment names another instance, or when the
+   comment cannot be read.
+2. It marks the item as saved on this machine and pauses every session of the item.
+   The tmux sessions and the harness processes keep running. From this moment the
+   daemon drops every event for the item.
+3. It waits for a running turn to end. `--wait` sets the limit (`45s`, `2m`, `1h`; the
+   default is `2m`). When the limit is reached, `save` says so and goes on.
+4. In each checkout it commits the unfinished work as one **checkpoint commit**, when
+   there is any, and pushes the branch. The push is never forced.
+5. When every checkout is pushed, it sets the ownership comment to `saved`.
+
+```text
+github:octo/repo#15: save on instance laptop
+  checkout for work item: octo/repo, branch the-loop/issue-15, pushed head 4f0c…e21, checkpoint commit made: yes
+    added untracked file: notes/new.txt
+saved: github:octo/repo#15 is saved by this instance, and its sessions are paused
+```
+
+**The checkpoint commit** is an ordinary commit by your git identity, visible in the
+branch and in its pull request. Its subject says that it is a the-loop checkpoint of
+unfinished work and names the work item. Two trailers make it machine-readable:
+
+```text
+The-Loop-Checkpoint: github:octo/repo#15
+The-Loop-Instance: laptop
+```
+
+It holds every tracked change and every untracked file that git does not ignore. It
+leaves out ignored files and the files the-loop itself keeps in a worktree for this
+machine, such as `.the-loop/local/`. `save` lists each untracked file it added. The
+repository's commit and push hooks do not run for a checkpoint.
+
+**When a checkout fails,** `save` names it and the reason, leaves the ownership comment
+as it was, and exits `1`. The reasons are: the checkout is not on a branch, the push
+was rejected, a git command reached its time limit, or the checkout changed after the
+push because the harness was still writing. The item stays paused on this machine. Fix
+the cause and run `save` again, or run `resume` to go back to work here. A second `save`
+repeats only the steps that are not done.
+
+## `resume`
+
+`resume` reads the ownership comment first and decides from it:
+
+| The comment | `resume` |
+|---|---|
+| names this instance | proceeds |
+| names another instance, `saved` | proceeds |
+| names another instance, `working` | refuses; `--take-over` proceeds |
+| does not exist | proceeds, and creates it |
+| cannot be read | fails |
+
+It refuses a work item that this instance's [scope](/cli/instances) does not allow,
+with or without `--take-over`.
+
+When it proceeds, it builds everything in a held state and lets no session work until
+the comment names this instance:
+
+1. It prepares the work item's checkout on the branch the comment names, at the head
+   of that branch on the remote. A checkout this machine already holds is
+   fast-forwarded. One with commits or changes that the remote lacks is named and
+   refused; nothing in it is discarded.
+2. It reads `work-item-state.json` from that checkout and prepares a checkout for each
+   open pull request that has a session of its own. A merged or closed pull request
+   gets none. Whether a pull request is open, and its head branch, come from GitHub.
+3. For each checkout: a session that still runs here stays paused. A session whose
+   process is gone is started again with its conversation. With no record of one, or
+   when the conversation cannot be resumed, a new session is started. A harness that
+   `resume` starts receives no prompt yet.
+4. It sets the ownership comment to `working` on this instance.
+5. It un-pauses the sessions and sends each one the **resumed message**. A new
+   conversation gets the normal start prompt first.
+
+```text
+github:octo/repo#15: resume on instance desktop
+  checkout for work item: /srv/ws/.work-items/github-octo-repo-15/github.com/octo/repo, octo/repo, branch the-loop/issue-15, head 4f0c…e21
+  session for work item (github:octo/repo#15): checkout /srv/ws/…/octo/repo; new conversation: yes; branch head is a checkpoint commit: yes
+resumed: github:octo/repo#15 is working on this instance
+```
+
+**The resumed message** says that the item was resumed, on which instance, at which
+process node, whether the conversation is new, and which commits hold unfinished work,
+by commit id. It tells the session to read the thread for what it missed. Events that
+arrived while the item was saved are not replayed. The message carries no text from a
+comment, a commit message or a file in the repository.
+
+**When a step fails,** `resume` names the checkout or the session, closes the sessions
+this run started, leaves the others paused, leaves the ownership comment as it was, and
+exits `1`. No session has received a prompt. The same happens when another instance
+writes the comment at the same moment and wins: this instance then stands down.
+
+`resume` refuses, without cloning or fetching anything, a comment that names a
+repository other than the work item's own (for a Jira ticket, the repository its
+project maps to) or that of a pull request already linked to the item. It refuses a
+branch that does not exist on the remote and never creates one. It refuses to start a
+session with a harness, model or effort from the pushed state file that this
+instance's configuration does not allow.
+
+**With no ownership comment,** `resume` uses the checkouts this instance holds for the
+item. When it holds none, it starts the item from its ticket, as
+[`sessions start`](/cli/commands/sessions) does, and says that it found no saved work.
+In both cases it creates the comment.
+
+**`--take-over`** takes an item from an instance that the comment says is still
+working it: the machine that died without a `save`. The item continues from what is
+pushed, and `resume` says that work the other instance never pushed cannot be
+recovered. When that instance comes back, it reads the comment, pauses its sessions
+for the item and stays silent.
+
+**Already working.** When this instance owns the item as `working` and all its sessions
+run, `resume` changes nothing and says so.
+
+## `--all`
+
+| Verb | Selects |
+|---|---|
+| `save --all` | every work item this instance owns and has a session for |
+| `resume --all` | every work item this instance holds a session record for, that it saved or that has no running session |
+
+Each item gets its own block and its own result line. One item's failure does not stop
+the rest. After a reboot, `the-loop checkpoint resume --all` brings every item back.
+
+## `show`
+
+`show` prints the ownership comment (owner, state, time of the last change, and each
+checkout's repository and branch), a second ownership comment if one exists, this
+instance's sessions and whether each runs, each local checkout and whether it has
+changes that are not pushed, whether its branch head is a checkpoint commit, and what
+`resume` would do here. `--json` prints the same facts as one document. It changes no
+file, no comment, no session and no branch.
+
+## Exit codes
+
+| Exit | Means |
+|------|-------|
+| `0` | every step for every selected item succeeded |
+| `1` | a refusal or a failure for at least one item; for `show`, the ownership comment could not be read |
+| `2` | a usage error: a ref together with `--all`, neither of them, a ref or a `--wait` value that does not parse. Nothing was read or changed |
+
+## While an item is saved
+
+On the machine that saved it, the item is silent: the daemon delivers no event to its
+sessions, posts no reaction and no reply, and starts no session for it. Only
+`checkpoint resume` on that machine ends this. A daemon restart does not.
+
+## Next
+
+- **[`sessions`](/cli/commands/sessions)** — the session registry and the verbs that
+  pause, stop and clean up one item.
+- **[Running several instances](/cli/instances)** — instance names and scope.
+- **[State on disk](/cli/state)** — what stays on a machine and what travels.
+- **[`events`](/cli/commands/events)** — `checkpoint.saved`, `checkpoint.resumed`,
+  `checkpoint.taken_over` and `checkpoint.stood_down`.

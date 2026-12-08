@@ -1,0 +1,1 @@
+This is a new conversation: you do not have the context of the session that worked this item before. The prompt before this message is the normal start for the item. Follow it, and take the state of the branch as work in progress.

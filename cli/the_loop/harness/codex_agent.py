@@ -115,7 +115,14 @@ class CodexAdapter(HarnessAdapter):
 
     def interactive_resume_argv(self, prompt: str, session_id: str) -> List[str]:
         # The caller resolves the launch marker to Codex's own UUID first.
-        return ["resume"] + self._launch_args() + [session_id, prompt]
+        # An empty prompt is no prompt (issue-566): the conversation is opened
+        # and nothing is said in it yet.
+        return (
+            ["resume"]
+            + self._launch_args()
+            + [session_id]
+            + ([prompt] if prompt else [])
+        )
 
     def resolve_session_id(self, cwd: str, session_id: str) -> str:
         path = rollout_path(cwd, session_id)
