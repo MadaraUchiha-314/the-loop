@@ -59,7 +59,7 @@ Publish = Callable[..., Any]
 #: A node's facts from the graph definition, with ``command`` as the session
 #: types it; ``{}`` for a node the graph does not have.
 Resolve = Callable[[Session, str], Mapping[str, Any]]
-#: The ownership guard for one work item (issue-566): a context manager that
+#: The ownership guard for one work item: a context manager that
 #: holds the item's lock and yields a decision with an ``act`` flag.
 Admit = Callable[[Any], Any]
 
@@ -127,7 +127,7 @@ def run_cycle(
 ) -> None:
     """Derive every live session's state and perform what it owes.
 
-    ``admit`` is the ownership guard (issue-566), asked only when a session
+    ``admit`` is the ownership guard, asked only when a session
     owes an act: a nudge, a notice and a default are acts for the work item,
     and an instance that saved the item or lost it to another performs none of
     them. The item's lock is held from the check until the acts are done.
@@ -575,7 +575,7 @@ def _cycle(config: Optional[dict]) -> None:
 
     routing = core_sessions._routing(config)
     registry = SessionRegistry(core_sessions._registry_dir(config))
-    # The ownership guard (issue-566), over the same registry the cycle reads.
+    # The ownership guard, over the same registry the cycle reads.
     guard = ownership_guard.guard_for(config, registry=registry)
     run_cycle(
         now=datetime.now(timezone.utc),

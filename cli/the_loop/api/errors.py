@@ -1,4 +1,4 @@
-"""The error classes the manager adds to the plane's mapping (issue-374, issue-566).
+"""The error classes the manager adds to the plane's mapping.
 
 The route class maps ``ValueError`` → 400, ``LookupError`` → 404 and ``SpliceError``
 → 500 (issue-212). A fleet needs two answers those cannot give: a key that resolves to
@@ -45,10 +45,10 @@ class MemberUnavailable(Exception):
 
 
 class Incomplete(Exception):
-    """A member ran an operation and it did not succeed for every item (issue-566).
+    """A member ran an operation and it did not succeed for every item.
 
     The ``checkpoint`` operations answer ``409`` with the whole per-item document
-    when any item failed (R10.5). A manager that proxied the operation must hand
+    when any item failed. A manager that proxied the operation must hand
     that document on and not only its ``detail``, so the fleet raises this with
     the member's body as ``document`` and the manager's facade returns it.
     """

@@ -1,4 +1,4 @@
-"""The ownership guard: may this instance act on this work item now? (issue-566)
+"""The ownership guard: may this instance act on this work item now?
 
 One decision, asked before every act the daemon makes for a work item — an
 event delivered, a reaction, a session started or respawned, a paste that is
@@ -9,14 +9,14 @@ not an event. It answers with one of four outcomes:
     item has no comment and no session yet, so there is nothing to confirm).
 ``SAVED_HERE``
     This instance saved the item. Known from the local record alone: refusing
-    costs no provider read (R5).
+    costs no provider read.
 ``OWNED_ELSEWHERE``
     The comment names another instance. The first check that finds this
     **stands down**: it records the standing, pauses the item's sessions,
-    writes nothing to the ticket and emits ``checkpoint.stood_down`` (R7.4–R7.7).
+    writes nothing to the ticket and emits ``checkpoint.stood_down``.
     Every later check refuses from the local record, with no provider read.
 ``UNREADABLE``
-    Ownership could not be read. Fail closed (R7.8): nothing is done, and the
+    Ownership could not be read. Fail closed: nothing is done, and the
     next check reads again.
 
 **What a check reads.** The known ownership comment plus the comments changed
@@ -30,10 +30,10 @@ restarted daemon reads every item in full at its start, so nothing is lost by
 not trusting a time written by another process.
 
 **What a check may write.** An item this instance holds a live session for and
-that has no ownership comment gets one, naming this instance ``working`` (R4.1;
-an item from before this change is migrated the same way). When this instance is
+that has no ownership comment gets one, naming this instance ``working`` (an
+item started before the comment existed is migrated the same way). When this instance is
 the owner and the checkouts it holds differ from the comment's list, the list is
-edited in place (R4.5). A saved or stood-down instance never writes.
+edited in place. A saved or stood-down instance never writes.
 
 **The lock.** :meth:`OwnershipGuard.acting` holds the item's lock
 (:func:`the_loop.ownership_local.item_lock`) from the check until the caller's
@@ -73,8 +73,6 @@ whole read and retries nothing.
 and another instance owns has no local record to refuse from. The refusal is
 kept in this process for :data:`REFUSAL_SECONDS`, so a burst of events for it
 costs one read, not one each.
-
-Spec: docs/specs/issue-566/design.md § The ownership check and its lifecycle.
 """
 
 from __future__ import annotations
@@ -93,7 +91,14 @@ from ..cli_config import DEFAULT_INSTANCE_NAME
 from ..ownership import Checkout, Lease
 from ..sessions.refs import origin_repository
 from ..sessions.registry import Session, SessionRegistry, WorkItemRef
-from .lease import TIMED_OUT, LeaseProviderError, LeaseRead, LeaseStore, store_for
+from .lease import (
+    PROVIDER_FAILED,
+    TIMED_OUT,
+    LeaseProviderError,
+    LeaseRead,
+    LeaseStore,
+    store_for,
+)
 from .lease import UNREADABLE as READ_UNREADABLE
 
 logger = logging.getLogger("the-loop.ownership-guard")
@@ -231,7 +236,8 @@ class _Memo:
     has_comment: bool = False
     checkouts: Tuple[Checkout, ...] = ()
     #: The last ``ACT`` made on a provider read, when (``time.monotonic``), and
-    #: what it was made for (an event's delivery id; ``""`` for nothing named).
+    #: the event it was made for (its delivery id). Reused only by a check for
+    #: that same event; one made for no event (``""``) is never reused.
     admitted: Optional[Decision] = None
     admitted_at: float = 0.0
     admitted_for: str = ""
@@ -399,12 +405,16 @@ class OwnershipGuard:
 
         The body acts only when the decision says so (:attr:`Decision.act`).
 
-        ``full`` reads every comment. ``fresh_for`` accepts an ``ACT`` this
-        process made on a provider read at most that many seconds ago; with
-        ``token`` (an event's delivery id), only one made for the same token —
-        the worker's check of the event the intake just checked. The local
-        standing is read again all the same, so a save in between is seen.
-        ``refresh`` checks again inside a body that already holds an admission.
+        ``full`` reads every comment. ``token`` names the event this check is
+        for (its delivery id). ``fresh_for``, together with a ``token``, accepts
+        an ``ACT`` this process made on a provider read for that same token at
+        most that many seconds ago: the worker's check of the event the intake
+        just read the ticket for. Without a token, or for another one, the
+        ticket is read: an answer given for one act says nothing about the
+        next, because another instance may have taken the item in between. The
+        local standing is read again all the same, so a save in between is
+        seen. ``refresh`` checks again inside a body that already holds an
+        admission.
 
         ``wait`` is how long to wait for the lock (default
         :attr:`lock_timeout`). When it is not free in time the answer is
@@ -504,7 +514,6 @@ class OwnershipGuard:
         ref: Ref,
         *,
         full: bool = False,
-        fresh_for: float = 0.0,
         wait: Optional[float] = None,
     ) -> Decision:
         """One check, with the lock held only for the check itself.
@@ -514,16 +523,13 @@ class OwnershipGuard:
         uses :meth:`acting`. An item whose lock is not free in time is
         ``UNREADABLE`` (:attr:`Decision.busy`), as there.
         """
-        with self.acting(
-            ref, full=full, fresh_for=fresh_for, refresh=True, wait=wait
-        ) as decision:
+        with self.acting(ref, full=full, refresh=True, wait=wait) as decision:
             return decision
 
     def check_all(self, *, full: bool = True) -> Dict[str, Decision]:
         """Check every work item this instance holds a live session record for.
 
-        The check at daemon start (R7.3, and the review comment on Requirement
-        7): a full read of each item, before any event is accepted. An item
+        The check at daemon start: a full read of each item, before any event is accepted. An item
         another instance took is stood down here. One item's failure is that
         item's ``UNREADABLE`` and never the caller's exception.
         """
@@ -552,12 +558,14 @@ class OwnershipGuard:
         """Bring the ownership comment up to date with what this instance holds.
 
         Called after an act that may have changed it: a session start (the
-        first one creates the comment, R4.1), a pull request's session, a
-        linked pull request, a branch the session made (R4.5). Costs no provider
-        read when the comment exists and lists the checkouts held.
+        first one creates the comment), a pull request's session, a
+        linked pull request, a branch the session made. Inside the
+        admission the act ran under — the worker's — it costs no provider read
+        when the comment exists and lists the checkouts held. Called by itself
+        it checks first, like any other act.
         """
         item = _as_ref(ref)
-        with self.acting(item, fresh_for=float("inf")) as decision:
+        with self.acting(item) as decision:
             if not decision.act or not decision.locked:
                 return decision
             if item.provider not in LEASE_PROVIDERS:
@@ -626,7 +634,7 @@ class OwnershipGuard:
             if full and locked:
                 # A full read is a daemon start or an on-demand check: the moment
                 # to learn that another instance resumed the item this one
-                # saved, so that it reads as stood down and not as saved (R7.6).
+                # saved, so that it reads as stood down and not as saved.
                 # Either way this instance stays silent, so a read that fails
                 # changes nothing.
                 taken = self._saved_item_taken(item, me, record)
@@ -642,11 +650,15 @@ class OwnershipGuard:
         recent = memo.admitted
         if (
             fresh_for > 0
+            and token
             and recent is not None
             and recent.instance == me
-            and (not token or memo.admitted_for == token)
+            and memo.admitted_for == token
             and now - memo.admitted_at <= fresh_for
         ):
+            # The read the intake made for this very delivery, a moment ago.
+            # Nothing else is reused: an act that is not this delivery reads
+            # the ticket itself, however recent the last answer is.
             return replace(recent, locked=locked)
         session = self.registry.find_by_work_item(item)
         refused = memo.refused
@@ -770,7 +782,7 @@ class OwnershipGuard:
         tracked = session is not None or record.known
         if read.absent:
             if session is not None and locked and sync:
-                # An item from before issue-566, or one whose first session
+                # An item older than the ownership comment, or one whose first session
                 # start could not post: the instance that holds its session
                 # says so on the ticket.
                 return self._claim(item, session, me, token=token)
@@ -863,8 +875,8 @@ class OwnershipGuard:
     def _stand_down(self, item: WorkItemRef, read: LeaseRead, me: str) -> None:
         """Another instance holds the item: be silent for it from now on.
 
-        Nothing is written to the ticket (R7.5), and the checkouts and records
-        stay where they are (R7.7).
+        Nothing is written to the ticket, and the checkouts and records
+        stay where they are.
         """
         ownership_local.mark_stood_down(
             self.registry,
@@ -938,8 +950,13 @@ class OwnershipGuard:
     ) -> Optional[LeaseRead]:
         """Edit the comment's checkout list when it differs from what is held.
 
-        ``None`` when nothing more is to be decided. A read to decide from when
-        the write found another owner: the caller stands down on it.
+        ``None`` in two cases only: there was nothing to update, or the list
+        was updated and read back naming this instance. Otherwise a read for
+        the caller to decide from, which replaces the one it made before the
+        write: the lease as the write found it when that names another owner
+        or another state, and an unreadable one when the write could not be
+        made or confirmed. The write reads the ticket twice, so its answer is
+        newer than the caller's and may not be dropped for it.
         """
         memo = self._memo(item)
         local = self._checkouts(session)
@@ -954,6 +971,7 @@ class OwnershipGuard:
                 checkouts=tuple(local),
             ),
             expect_owner=me,
+            expect_state=ownership.STATE_WORKING,
             known_comment_id=ownership_local.load(self.registry, item).comment_id
             or None,
         )
@@ -965,20 +983,27 @@ class OwnershipGuard:
                 "updated the checkouts in the ownership comment of %s", item.ref
             )
             return None
+        after = result.read
         if (
-            result.read is not None
-            and result.read.found
-            and (
-                result.read.owner != me or result.read.state != ownership.STATE_WORKING
-            )
+            after is not None
+            and after.found
+            and (after.owner != me or after.state != ownership.STATE_WORKING)
         ):
-            return result.read
+            return after
         logger.warning(
-            "could not update the checkouts in the ownership comment of %s: %s",
+            "could not update the checkouts in the ownership comment of %s; not "
+            "acting on it now: %s",
             item.ref,
             result.reason,
         )
-        return None
+        if after is not None and after.unreadable:
+            return after
+        return LeaseRead(
+            READ_UNREADABLE,
+            reason=result.reason,
+            code=PROVIDER_FAILED,
+            transient=True,
+        )
 
     def _checkouts(self, record: Session) -> Optional[List[Checkout]]:
         """The checkouts this instance holds for the item, as the comment lists
@@ -1059,7 +1084,7 @@ def check_at_start(
     registry: Optional[SessionRegistry] = None,
     stores: Union[StoreFactory, LeaseStore, None] = None,
 ) -> Dict[str, Decision]:
-    """The check a daemon makes before it accepts any event (R7.3): every work
+    """The check a daemon makes before it accepts any event: every work
     item this instance holds a live session record for, read in full. Never
     raises."""
     try:

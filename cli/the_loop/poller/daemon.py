@@ -446,7 +446,7 @@ def _run_locked(
     dispatcher, routing = _build_dispatcher(
         cli_config.load_routing_config(_config_path())
     )
-    # Before the first poll (issue-566, R7.3): every work item this instance
+    # Before the first poll: every work item this instance
     # holds a session for is checked against its ownership comment, read in
     # full. An item another instance took while this machine was away is stood
     # down here, before any event can reach it. Never raises: an item whose

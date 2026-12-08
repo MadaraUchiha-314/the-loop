@@ -1,4 +1,4 @@
-"""The git operations of ``checkpoint save`` / ``resume`` / ``show`` (issue-566).
+"""The git operations of ``checkpoint save`` / ``resume`` / ``show``.
 
 ``save`` records a checkout's unfinished work in one ordinary commit and pushes
 the branch; ``resume`` brings a checkout up to the pushed branch and never
@@ -11,7 +11,8 @@ verbs touch git, and it keeps four rules for all of them:
 * **Names are checked before they are used.** A repository, branch, remote or
   revision read from a comment or a pushed file is validated *before* any
   command runs with it, and then reaches git only after an end-of-options
-  marker or inside a fully-qualified ref (design § Security, abuse case 4).
+  marker or inside a fully-qualified ref, so a name that begins with a dash
+  is never read as an option.
 * **Never forced.** Nothing here pushes with force, rewrites a commit, or
   moves a branch anywhere but forward.
 
@@ -72,7 +73,7 @@ __all__ = [
 ]
 
 #: The trailer that makes a commit a checkpoint commit. Recognition reads this
-#: trailer alone, never the subject's wording (R3.4).
+#: trailer alone, never the subject's wording.
 CHECKPOINT_TRAILER = "The-Loop-Checkpoint"
 #: The trailer that names the instance that saved.
 INSTANCE_TRAILER = "The-Loop-Instance"
@@ -100,7 +101,8 @@ class MachineLocalPath(NamedTuple):
 
 #: The files the-loop itself writes into a worktree as machine-local state or
 #: session credentials. A checkpoint commit leaves them out **whether or not
-#: git ignores them** (design § Security, abuse case 6): the ignore rules
+#: git ignores them**, so that no credential or machine-local file is ever
+#: pushed with a checkpoint: the ignore rules
 #: belong to the repository, and a repository that never adopted the-loop has
 #: none of them. This is the one list; nothing else decides what is left out.
 #: ``.the-loop/portable/`` is deliberately absent — it is the half of the state
@@ -122,11 +124,11 @@ MACHINE_LOCAL_PATHS: Tuple[MachineLocalPath, ...] = (
     MachineLocalPath(".the-loop/channels/**", "channels/state.py"),
     # state.py: a half-written portable file; the finished file is committed.
     MachineLocalPath(".the-loop/portable/*.tmp", "state.py (atomic write)"),
-    # The pre-issue-128 layout, still read once on upgrade.
+    # The older layout, still read once on upgrade.
     MachineLocalPath(".the-loop/sessions/**", "sessions registry (old layout)"),
     MachineLocalPath(".the-loop/poll-state.json", "the poller (old layout)"),
-    # The per-work-item advisory lock beside work-item-state.json (issue-148),
-    # and its pre-issue-365 name.
+    # The per-work-item advisory lock beside work-item-state.json,
+    # and its older name.
     MachineLocalPath("**/work-item-state.lock", "the graph runtime (lock)"),
     MachineLocalPath("**/graph-state.lock", "the graph runtime (old lock)"),
     # codex_support.prepare_instructions: the managed block holds this
@@ -288,7 +290,7 @@ class PushRejectedError(CheckpointGitError):
 
 
 class LocalWorkWouldBeLostError(CheckpointGitError):
-    """The checkout holds commits or changes the remote branch lacks (R6.16)."""
+    """The checkout holds commits or changes the remote branch lacks."""
 
     def __init__(self, checkout: Path, branch: str, reason: str):
         super().__init__(
@@ -336,7 +338,7 @@ class CommitResult:
 
     sha: str
     branch: str
-    #: The files the commit added that the branch did not track before (R3.6).
+    #: The files the commit added that the branch did not track before.
     untracked_added: Tuple[str, ...]
 
 
@@ -437,7 +439,8 @@ def is_commit_id(value: object) -> bool:
     """Whether ``value`` is a full hexadecimal commit id (SHA-1 or SHA-256).
 
     The one grammar of a commit id: what a command is given, and what the
-    resumed message names (design § Security, abuse case 5).
+    resumed message names. Nothing else from a commit reaches a prompt: a
+    full id cannot carry text written by whoever pushed.
     """
     return isinstance(value, str) and bool(_FULL_SHA_RE.fullmatch(value))
 
@@ -495,7 +498,7 @@ def _environment() -> dict:
     # Messages are parsed and reported; keep them in one language.
     env["LC_ALL"] = "C"
     # A read must stay a read: without this, `git status` rewrites the index to
-    # refresh its cached file times, and `checkpoint show` changes no file (R8.4).
+    # refresh its cached file times, and `checkpoint show` changes no file.
     env["GIT_OPTIONAL_LOCKS"] = "0"
     return env
 
@@ -701,7 +704,7 @@ def local_branch_unpushed(
     the remote branch lacks; ``0`` when the repository has no such local branch.
 
     Asked before a worktree is built on ``branch``: building one moves the local
-    branch to the remote head, which would drop those commits (R6.16). Fetches
+    branch to the remote head, which would drop those commits. Fetches
     the remote branch, so the answer is about the remote as it is now; a remote
     without the branch raises.
     """
@@ -740,7 +743,7 @@ def is_checkpoint_commit(
 
     Git's own trailer parser decides, so text that merely looks like the
     trailer elsewhere in the message does not count, and the subject's wording
-    never does (R3.4).
+    never does.
     """
     _validate_rev(rev)
     proc = _run(
@@ -807,7 +810,7 @@ def changed_since_push(
     *,
     exclude: Sequence[MachineLocalPath] = MACHINE_LOCAL_PATHS,
 ) -> bool:
-    """Whether the checkout moved on after ``pushed_sha`` was pushed (R2.3).
+    """Whether the checkout moved on after ``pushed_sha`` was pushed.
 
     True when it holds changes a checkpoint commit would record, or when the
     head is no longer ``pushed_sha`` — a harness that wrote or committed after
@@ -866,11 +869,11 @@ def checkpoint_commit(
     """Record the checkout's unfinished work in one commit on its branch.
 
     The commit holds every tracked change and every untracked file git does
-    not ignore (R2.4, R3.5), minus ``exclude``. It is an ordinary commit by the
-    operator's configured git identity (R3.1), with ``message_subject`` as its
+    not ignore, minus ``exclude``. It is an ordinary commit by the
+    operator's configured git identity, with ``message_subject`` as its
     subject and the two trailers. Returns ``None`` and creates nothing when
-    there is nothing to record (R2.5). Raises :class:`NotOnBranchError` on a
-    detached HEAD (R2.9).
+    there is nothing to record. Raises :class:`NotOnBranchError` on a
+    detached HEAD.
 
     The repository's commit hooks are skipped, always: a checkpoint holds
     unfinished work, which those hooks (lint, tests, message format) exist to
@@ -927,7 +930,7 @@ def push(
     """Push the current branch to the same-named branch on ``remote``.
 
     Everything the remote lacks goes with it, including commits the agent made
-    and never pushed (R2.6). The push is never forced (R2.7): when the remote
+    and never pushed. The push is never forced: when the remote
     refuses it, :class:`PushRejectedError` carries git's reason and both sides
     are as they were. The repository's push hooks are skipped, for the reason
     its commit hooks are (:func:`checkpoint_commit`).
@@ -964,11 +967,11 @@ def fetch_and_fast_forward(
     timeout: float = NETWORK_TIMEOUT,
     exclude: Sequence[MachineLocalPath] = MACHINE_LOCAL_PATHS,
 ) -> FastForwardResult:
-    """Bring a checkout that is on ``branch`` up to the remote branch (R6.15).
+    """Bring a checkout that is on ``branch`` up to the remote branch.
 
     The local branch only ever moves forward. If the checkout holds commits or
     changes the remote branch lacks, :class:`LocalWorkWouldBeLostError` names
-    it and the checkout is left exactly as it was (R6.16).
+    it and the checkout is left exactly as it was.
     """
     validate_ref_name(branch)
     validate_ref_name(remote)

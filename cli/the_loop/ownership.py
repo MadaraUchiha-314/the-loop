@@ -1,4 +1,4 @@
-"""The ownership comment's text (issue-566, design § Persisted formats).
+"""The ownership comment's text.
 
 One comment on a work item says which instance works it. This module is that
 comment's format and nothing else: :func:`render` writes it, :func:`parse` reads
@@ -12,8 +12,8 @@ The comment, on GitHub::
     Owner: laptop
     State: working
     Changed: 2026-12-07T18:02:11Z
-    Checkout: work item | octo/repo | the-loop/issue-15
-    Checkout: PR #17 | octo/repo | the-loop/issue-15-impl
+    Checkout: work item | octo/repo | the-loop/add-search
+    Checkout: PR #17 | octo/repo | the-loop/add-search-impl
 
     🤖 _the-loop, autonomous comment_
     <!-- the-loop:agent-comment -->
@@ -59,7 +59,7 @@ ignored.
 Work is bounded: a body longer than :data:`MAX_BODY` characters is never split
 or matched, only searched for the marker.
 
-The data model is the whole of what the comment may hold (R4.6): there is no
+The data model is the whole of what the comment may hold: there is no
 field for a filesystem path, a host name, a harness conversation id, a tmux
 target or a credential, and :func:`render` refuses a value that would add a line.
 """
@@ -168,7 +168,7 @@ class Checkout:
 
 @dataclass(frozen=True)
 class Lease:
-    """What the ownership comment states — all of it (R4.2, R4.6)."""
+    """What the ownership comment states — all of it."""
 
     owner: str  # an instance name
     state: str  # STATE_WORKING | STATE_SAVED

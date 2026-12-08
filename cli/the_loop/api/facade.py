@@ -634,10 +634,10 @@ class CoreFacade:
         self._self(instance)
         return core_sessions.close_session(ref, keep_tmux=keep_tmux, config=self.config)
 
-    # -- checkpoint: move a work item between machines (issue-566) -----------------
+    # -- checkpoint: move a work item between machines ----------------------------
     #
     # One entry per verb, and the only way any surface reaches the verb: the
-    # routes, the MCP tools and the CLI's routed path all call these (R10.4).
+    # routes, the MCP tools and the CLI's routed path all call these.
     # Each answers `{items, ok}` with one document per selected item; a failed
     # item is in the document, never an exception.
 

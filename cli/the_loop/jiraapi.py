@@ -406,7 +406,7 @@ class JiraComment:
     created: str = ""
     url: str = ""
     #: When it last changed, as Jira states it; equal to ``created`` until an
-    #: edit (issue-566: which of two ownership comments is the newer).
+    #: edit. It tells which of two ownership comments is the newer.
     updated: str = ""
     #: Who changed it last (Jira's ``updateAuthor``), in the form ``author_id``
     #: takes; ``""`` when Jira names nobody. The author proves nothing about a
@@ -770,8 +770,8 @@ class JiraClient:
 
     def edit_comment(self, key: str, comment_id: str, markdown: str) -> None:
         """Replace one comment's body in place (``PUT issue/{key}/comment/{id}``),
-        in this deployment's format, as :meth:`add_comment` sends a new one
-        (issue-566). A comment Jira no longer has is a 404 :class:`JiraApiError`.
+        in this deployment's format, as :meth:`add_comment` sends a new one.
+        A comment Jira no longer has is a 404 :class:`JiraApiError`.
         """
         key = self._key(key)
         if not str(comment_id).isdigit():

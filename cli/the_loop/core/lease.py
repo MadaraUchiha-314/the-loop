@@ -1,5 +1,5 @@
 """The ownership lease: one comment on the ticket, found, created and edited
-in place (issue-566, design § The ownership check and its lifecycle).
+in place.
 
 :mod:`the_loop.ownership` is the comment's text. This module is the comment on a
 ticket:
@@ -10,7 +10,7 @@ ticket:
 * :class:`LeaseStore` — :meth:`~LeaseStore.read`, :meth:`~LeaseStore.create` and
   :meth:`~LeaseStore.write`, the same on every provider.
 
-**Which comment counts (R4.7, abuse case 1).** A comment whose whole body is
+**Which comment counts.** A comment whose whole body is
 the ownership comment's form (:func:`the_loop.ownership.parse`) *and* whose
 author *and last editor*, by the provider's own metadata, are the-loop's account
 or an authorized user. The text of a comment is never evidence of who wrote it:
@@ -50,7 +50,7 @@ newer than every comment that counts:
   remembered from this store's last read) when it still carries the marker and
   is no longer the form, whatever is left of its skeleton.
 
-**Failing closed (R4.9, R7.8).** No method here raises for a provider failure.
+**Failing closed.** No method here raises for a provider failure.
 A read answers ``found``, ``absent`` or ``unreadable``, and "could not look" is
 always the last, never ``absent``: a caller that cannot read ownership must not
 act. That includes the question "which account is the-loop's own?": when a
@@ -69,10 +69,11 @@ the comments themselves. The one exception is a comment whose change time
 moved while the ticket system records no edit of it: that is asked again.
 
 **A write is read, write, read again.** Neither provider edits a comment on a
-condition, so :meth:`LeaseStore.write` reads the lease, refuses when the owner is
-no longer the one the caller decided on, edits the comment in place, and reads
+condition, so :meth:`LeaseStore.write` reads the lease, refuses when it is no
+longer the one the caller decided on — its owner, and its state and change
+stamp when the caller states them — edits the comment in place, and reads
 again. Not finding its own name there, it reports ``lost``. This narrows the
-window between two writers and does not close it (design § Open questions).
+window between two writers and does not close it.
 
 Every provider call is bounded: a provider is built on a client that has a
 request timeout (``timeout=``, 30 seconds by default).
@@ -389,8 +390,9 @@ class WriteResult:
     """What a create or a write did.
 
     * :data:`WRITE_OK` — written, and read back naming the writer.
-    * :data:`WRITE_REFUSED` — nothing written: the owner is not the expected one
-      (``write``), or a comment already exists (``create``).
+    * :data:`WRITE_REFUSED` — nothing written: the lease is not the expected one
+      — its owner, its state or its change stamp — (``write``), or a comment
+      already exists (``create``).
     * :data:`WRITE_ABSENT` — nothing written: ``write`` found no comment to edit.
     * :data:`WRITE_LOST` — written, and the read after it names another
       instance. The caller undoes what it started.
@@ -721,15 +723,27 @@ class LeaseStore:
         lease: Lease,
         *,
         expect_owner: str,
+        expect_state: Optional[str] = None,
+        expect_changed: Optional[str] = None,
         known_comment_id: Optional[str] = None,
     ) -> WriteResult:
         """Edit the ownership comment in place to state ``lease``.
 
-        ``expect_owner`` is the owner the caller's decision was made on: its own
-        name for a change of state or checkouts, the previous owner's for a
-        resume or a take-over. Read, refuse when the owner is another, edit, read
-        again (see the module docstring). Never posts a comment: with none to
-        edit the result is :data:`WRITE_ABSENT`, and :meth:`create` is the call.
+        The ``expect_*`` arguments are the lease the caller's decision was made
+        on. ``expect_owner`` is its owner: the caller's own name for a change of
+        state or checkouts, the previous owner's for a resume or a take-over.
+        ``expect_state`` is the state it had; a caller that decided on the
+        state passes it, because the same owner in another state is another
+        answer — an item its owner saved may be resumed by anyone, and one it
+        works may not. ``expect_changed`` is its change stamp, for a caller
+        that must write over exactly the lease it read. ``None`` leaves a
+        field unchecked.
+
+        Read, refuse when the lease is no longer that one, edit, read again
+        (see the module docstring). A refusal carries the lease as it is in
+        ``read``, for the caller to decide on again. Never posts a comment:
+        with none to edit the result is :data:`WRITE_ABSENT`, and
+        :meth:`create` is the call.
         """
         item = _item(ref)
         before = self.read(item, full=True, known_comment_id=known_comment_id)
@@ -750,6 +764,32 @@ class LeaseStore:
                     ref=item.ref,
                     owner=before.owner,
                     expected=expect_owner,
+                ),
+                comment_id=before.comment_id,
+            )
+        if expect_state is not None and before.state != expect_state:
+            return WriteResult(
+                WRITE_REFUSED,
+                before,
+                reason=strings.t(
+                    "core.lease.refused-state",
+                    ref=item.ref,
+                    owner=before.owner,
+                    state=before.state,
+                    expected=expect_state,
+                ),
+                comment_id=before.comment_id,
+            )
+        if expect_changed is not None and before.changed != expect_changed:
+            return WriteResult(
+                WRITE_REFUSED,
+                before,
+                reason=strings.t(
+                    "core.lease.refused-changed",
+                    ref=item.ref,
+                    owner=before.owner,
+                    changed=before.changed,
+                    expected=expect_changed,
                 ),
                 comment_id=before.comment_id,
             )

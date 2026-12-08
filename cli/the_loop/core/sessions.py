@@ -166,8 +166,7 @@ class OwnershipRefusal(ValueError):
 
     A ``ValueError`` on purpose: it travels the road the other refusals travel
     — a 400 from the API, an error from the MCP tool, a non-zero exit from the
-    CLI — and ``checkpoint resume`` on this instance is the one way to end it
-    (R5.4, R5.5, R7.6).
+    CLI — and ``checkpoint resume`` on this instance is the one way to end it.
     """
 
     def __init__(
@@ -363,8 +362,8 @@ def list_sessions(
     record. The event log is read once for the whole listing; a caller that
     has read it already passes its ``states``.
 
-    An item this instance saved or stood down from also carries ``ownership``
-    (issue-566): the ``standing``, the ``owner`` last read from the ticket and
+    An item this instance saved or stood down from also carries ``ownership``:
+    the ``standing``, the ``owner`` last read from the ticket and
     ``since``, when the standing was taken. Any other item carries no such key.
     """
     registry = SessionRegistry(_registry_dir(config, registry_dir))
@@ -789,7 +788,7 @@ def _record_pull_request_in_state(
 def _refresh_ownership(
     work_item: WorkItemRef, config: Optional[dict], registry: SessionRegistry
 ) -> None:
-    """Bring the ownership comment's checkout list up to date (issue-566, R4.5).
+    """Bring the ownership comment's checkout list up to date.
 
     A pull request is linked by the session that just opened it, which is also
     the moment its branch exists. Only the owner writes: the guard checks first,
@@ -1440,7 +1439,7 @@ def reply_session(
         raise ValueError("the reply text is empty; nothing to deliver")
     registry = SessionRegistry(_registry_dir(config, registry_dir))
     # A saved or stood-down item is silent here, to an operator's reply too
-    # (issue-566 R5.4, R7.6) — said before "paused", which names the wrong way back.
+    # — said before "paused", which names the wrong way back.
     _refuse_held(registry, work_item)
     if registry.record_owning(work_item) is None:
         raise _no_session_to_reply_to(work_item)  # before the ticket is asked
@@ -1712,7 +1711,7 @@ def control_session(
     instance = _instance(config)
 
     # An item this instance saved or stood down from stays silent until
-    # `checkpoint resume` (issue-566 R5.4, R5.5, R7.6): the arming verbs refuse
+    # `checkpoint resume`: the arming verbs refuse
     # before a hook hears them and before anything is recorded or posted. The
     # disarming ones go on — they are how its sessions are paused or removed.
     # The local record is not enough for them: the ticket is asked too, and the
@@ -2393,8 +2392,7 @@ def _restart_held(
 ) -> Tuple[List[Session], List[Dict[str, Any]]]:
     """Take the saved and stood-down items out of a restart, with a row for each.
 
-    A relaunch would make a silent item's session act again (issue-566 R5.4,
-    R7.6). An item the operator named is ``refused``; under ``--all`` it is
+    A relaunch would make a silent item's session act again. An item the operator named is ``refused``; under ``--all`` it is
     ``skipped`` and the rest of the fleet still rolls. ``--all`` selects running
     sessions only, so a held item's paused sessions are looked up here: the
     operator is told about every item the roll left alone for this reason.

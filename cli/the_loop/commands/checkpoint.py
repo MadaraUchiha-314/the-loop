@@ -15,12 +15,10 @@ What is here is the argument rules (one ref or ``--all``, never both and never
 neither), one block per item, and the exit code: zero only when every step for
 every selected item succeeded.
 
-**Routing** is :func:`~the_loop.client.routing.running_routed` (R10.7): through
+**Routing** is :func:`~the_loop.client.routing.running_routed`: through
 the control-plane service when one is running, and in-process otherwise. Both
 paths return the same document and this module prints from the document, so
 the text and the exit code are the same on both.
-
-Spec: docs/specs/issue-566/design.md § CLI.
 """
 
 from __future__ import annotations
@@ -125,8 +123,8 @@ class CheckpointCommand(Command):
             return _usage(strings.t("cli.checkpoint.no-verb"))
         if verb == "show":
             return self._show(args)
-        # The arguments are judged in full before anything is read or changed
-        # (R1.5): a ref with --all, neither, a ref that does not parse, and a
+        # The arguments are judged in full before anything is read or changed:
+        # a ref with --all, neither, a ref that does not parse, and a
         # wait that is not a duration are all usage errors.
         named = getattr(args, "work_item", None)
         if bool(named) == bool(args.all_items):
@@ -183,8 +181,8 @@ class CheckpointCommand(Command):
     @staticmethod
     def _print(document: Dict[str, Any], render: Callable[[Any], str]) -> int:
         """One block per item, then the count under ``--all``. One item's
-        failure does not stop the rest (R1.6); zero only when every item
-        succeeded (R1.7)."""
+        failure does not stop the rest; zero only when every item
+        succeeded."""
         items = document["items"]
         if not items:
             print(strings.t("cli.checkpoint.nothing-selected"))
@@ -238,7 +236,7 @@ class CheckpointCommand(Command):
             print(json.dumps(document, indent=2))
         else:
             print(core_checkpoint.render_show(document))
-        # A lease that cannot be read is a step that did not succeed (R1.7).
+        # A lease that cannot be read is a step that did not succeed.
         return 1 if document["lease"]["status"] == core_checkpoint.UNREADABLE else 0
 
 

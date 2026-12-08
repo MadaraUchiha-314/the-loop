@@ -1,4 +1,4 @@
-"""Core capability: the ``checkpoint`` verbs (issue-566, design § save, resume, show).
+"""Core capability: the ``checkpoint`` verbs ``save``, ``resume`` and ``show``.
 
 A work item moves between instances through two shared things: its ticket, where
 one comment names the owning instance (:mod:`the_loop.core.lease`), and its git
@@ -11,7 +11,7 @@ What is here:
 * :func:`decide_resume` — the decision ``resume`` acts on and ``show`` reports.
   Pure: a lease read in, a :class:`ResumeDecision` out.
 * :func:`show` — the lease, this instance's standing, sessions and checkouts,
-  and that decision. It changes nothing (R8.4): it reads the ticket in full,
+  and that decision. It changes nothing: it reads the ticket in full,
   reads the local record and asks git and tmux questions. It never records that
   it looked, so the local state file keeps its bytes.
 * :func:`save` — pause the item here, commit and push every checkout, then set
@@ -118,7 +118,7 @@ PROCEED = "proceed"
 REFUSE = "refuse"
 #: Another instance is working the item; ``resume`` refuses without ``--take-over``.
 NEEDS_TAKE_OVER = "needs-take-over"
-#: Ownership could not be read, so nothing may act (R4.9).
+#: Ownership could not be read, so nothing may act.
 UNREADABLE = "unreadable"
 
 
@@ -131,16 +131,16 @@ class ResumeDecision:
     """
 
     action: str
-    #: The run takes the item from an instance that never saved it (R7.1).
+    #: The run takes the item from an instance that never saved it.
     take_over: bool = False
     #: The lease already names this instance.
     already_owner: bool = False
-    #: The item has no ownership comment; a run that proceeds creates one (R6.4).
+    #: The item has no ownership comment; a run that proceeds creates one.
     creates_comment: bool = False
     #: The other instance the lease names; empty when it names this one or none.
     previous_owner: str = ""
     #: That instance was ``working``: what it never pushed cannot be recovered,
-    #: and a caller that proceeds says so (R7.2).
+    #: and a caller that proceeds says so.
     previous_owner_working: bool = False
     #: The lease's state as read (``working`` | ``saved``); empty with no lease.
     lease_state: str = ""
@@ -166,7 +166,7 @@ class ResumeDecision:
 def decide_resume(
     read: LeaseRead, *, this_instance: str, take_over: bool
 ) -> ResumeDecision:
-    """The decision table of ``resume`` (R6.1–R6.4, R7.1, R4.9).
+    """The decision table of ``resume``.
 
     ========================================  ==================================
     The lease                                 The decision
@@ -400,7 +400,7 @@ class CheckoutReport:
 
     @property
     def unpushed(self) -> Optional[bool]:
-        """Whether the checkout holds work its remote branch lacks (R8.2): a
+        """Whether the checkout holds work its remote branch lacks: a
         change in the worktree, a commit ahead of the remote branch, or a branch
         the remote is not known to have. From what this checkout last fetched or
         pushed; ``show`` contacts no remote."""
@@ -444,7 +444,7 @@ class ShowReport:
     resume: ResumeDecision
 
     def to_dict(self) -> Dict[str, Any]:
-        """The one document ``show --json``, the route and the tool return (R8.5)."""
+        """The one document ``show --json``, the route and the tool return."""
         read = self.lease
         return {
             "workItem": self.work_item,
@@ -556,7 +556,7 @@ def show(
 ) -> ShowReport:
     """The lease, this instance's state for the item, and what ``resume`` would do.
 
-    Changes no file, no comment, no session and no branch (R8.4). The lease is
+    Changes no file, no comment, no session and no branch. The lease is
     read in full, so a second ownership comment is seen and reported. A lease
     that cannot be read is reported as such and the local facts still are.
 
@@ -717,7 +717,7 @@ def _resume_line(decision: Mapping[str, Any]) -> str:
 def render_show(report: Union[ShowReport, Mapping[str, Any]]) -> str:
     """``report`` as the text ``checkpoint show`` prints: the same facts as
     :meth:`ShowReport.to_dict`, one per line. Takes the report or that
-    document, so the text is the same on both sides of the service (R10.7)."""
+    document, so the text is the same on both sides of the service."""
     doc = report if isinstance(report, Mapping) else report.to_dict()
     local = doc["local"]
     processes = strings.section("checkpoint.show.process")
@@ -753,7 +753,7 @@ def render_show(report: Union[ShowReport, Mapping[str, Any]]) -> str:
 
 # -- what save and resume share ------------------------------------------------------
 
-#: How long ``save`` waits for a running turn to end, by default (R2.3).
+#: How long ``save`` waits for a running turn to end, by default.
 DEFAULT_WAIT_SECONDS = 120.0
 #: How long a verb waits for the item's lock on this machine.
 DEFAULT_LOCK_SECONDS = 120.0
@@ -857,7 +857,7 @@ def _event_log_path(config: Optional[Mapping[str, Any]]) -> str:
 
 
 def turn_running(ref: Ref, config: Optional[Mapping[str, Any]] = None) -> bool:
-    """Whether the session of ``ref`` is in the middle of a turn (R2.3).
+    """Whether the session of ``ref`` is in the middle of a turn.
 
     Read from the turn records the harness hooks write to the event log, by the
     one derivation every reader shares (:func:`sessionstate.derive`): a session
@@ -894,7 +894,7 @@ def _lease_checkout(label: str, number: int, repository: str, branch: str) -> Ch
 
 @dataclass(frozen=True)
 class SavedCheckout:
-    """What ``save`` did with one checkout (R2.14)."""
+    """What ``save`` did with one checkout."""
 
     label: str
     path: str
@@ -906,7 +906,7 @@ class SavedCheckout:
     checkpoint_commit: bool = False
     #: Whether the pushed head is a checkpoint commit, made now or earlier.
     head_is_checkpoint: bool = False
-    #: The untracked files this run's checkpoint commit added (R3.6).
+    #: The untracked files this run's checkpoint commit added.
     untracked_added: Tuple[str, ...] = ()
     #: Why the checkout failed: the machine word, and the sentence. Both empty
     #: when it was saved.
@@ -947,11 +947,11 @@ class SaveReport:
     detail: str = ""
     #: The ownership comment already said ``saved`` by this instance.
     already_saved: bool = False
-    #: The turn wait reached its bound and the save went on (R2.3).
+    #: The turn wait reached its bound and the save went on.
     wait_limit_reached: bool = False
     wait_seconds: float = 0.0
     checkouts: Tuple[SavedCheckout, ...] = ()
-    #: What to run next after a failure that left the item paused (R2.10).
+    #: What to run next after a failure that left the item paused.
     next_step: str = ""
 
     @property
@@ -1048,7 +1048,7 @@ def _save_one(
         )
         if checkpoint_git.changed_since_push(path, pushed.sha):
             # The turn wait ran out and the harness went on writing: what was
-            # pushed is not what the checkout holds (design § save).
+            # pushed is not what the checkout holds.
             return replace(
                 row,
                 reason=CHECKOUT_STILL_WRITTEN,
@@ -1109,7 +1109,7 @@ def _write_saved(
 ) -> Tuple[Optional[WriteResult], bool]:
     """Set the lease to ``saved`` by this instance. ``(result, already)``:
     ``result`` is ``None`` when the comment already says so and nothing was
-    written (R2.11). ``known`` is the comment this machine recorded."""
+    written. ``known`` is the comment this machine recorded."""
     if (
         read.found
         and read.owner == name
@@ -1122,12 +1122,25 @@ def _write_saved(
         if again.found and again.owner == name and again.state == STATE_SAVED:
             return None, True
     lease = Lease(name, STATE_SAVED, ownership.now(), checkouts)
+    decided = read
     if read.absent:
         result = store.create(item, lease, known_comment_id=known)
         if not result.refused:
             return result, False
-        # One appeared meanwhile: the write below refuses it unless it is ours.
-    return store.write(item, lease, expect_owner=name, known_comment_id=known), False
+        # One appeared meanwhile: the write below refuses it unless it is ours,
+        # and still the one the refused create read.
+        decided = result.read or read
+    # Written over exactly the lease this run decided on: its own, in the state
+    # and with the change stamp that was read.
+    written = store.write(
+        item,
+        lease,
+        expect_owner=name,
+        expect_state=decided.state if decided.found else None,
+        expect_changed=decided.changed if decided.found else None,
+        known_comment_id=known,
+    )
+    return written, False
 
 
 def save(
@@ -1145,15 +1158,15 @@ def save(
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
 ) -> SaveReport:
-    """Stop this machine for the item, then publish its work (design § save).
+    """Stop this machine for the item, then publish its work.
 
     In order: read the lease in full and refuse an item this instance may not
     save; mark the item saved here and pause its sessions, which leaves tmux and
-    the harness running (R2.1, R2.2); wait, at most ``wait_seconds``, for
-    running turns to end (R2.3); commit, push and verify each checkout; and only
-    when every checkout succeeded set the lease to ``saved`` (R2.8). Any failure
-    after the pause leaves the item paused and the lease as it was (R2.9, R2.10).
-    A second run repeats only what is not done (R2.11).
+    the harness running; wait, at most ``wait_seconds``, for
+    running turns to end; commit, push and verify each checkout; and only
+    when every checkout succeeded set the lease to ``saved``. Any failure
+    after the pause leaves the item paused and the lease as it was.
+    A second run repeats only what is not done.
 
     A checkout on the remote's default branch is never committed to or pushed:
     with anything to commit or to push it fails as a checkout, and clean and
@@ -1205,8 +1218,8 @@ def _save_refusal(
     item: WorkItemRef, name: str, read: LeaseRead, registry: SessionRegistry
 ) -> Optional[SaveReport]:
     """Why this instance may not save the item, or ``None`` when it may: the
-    lease cannot be read (R4.9), this instance holds no session of the item
-    (R2.13), or the lease names another instance (R2.12)."""
+    lease cannot be read, this instance holds no session of the item, or the
+    lease names another instance."""
     if read.unreadable:
         return _refused_save(
             item,
@@ -1262,7 +1275,7 @@ def _save_locked(
     next_step = strings.t("checkpoint.save.next", ref=item.ref)
 
     # From here the item is silent on this machine: the guard drops every event
-    # for a saved item, so whatever fails below leaves it paused (R2.10).
+    # for a saved item, so whatever fails below leaves it paused.
     ownership_local.mark_saved(
         registry,
         item,
@@ -1364,13 +1377,13 @@ def _yes_no(value: bool) -> str:
 def _document(report: Any) -> Mapping[str, Any]:
     """``report`` as its document. The renderers work from the document and not
     from the report object, so a report that crossed the service prints the same
-    text as one made in this process (R10.4, R10.7)."""
+    text as one made in this process."""
     return report if isinstance(report, Mapping) else report.to_dict()
 
 
 def render_save(report: Union[SaveReport, Mapping[str, Any]]) -> str:
     """``report`` as the block ``checkpoint save`` prints for one item: one row
-    per checkout, then the result line (R2.14, R3.6). Takes the report or its
+    per checkout, then the result line. Takes the report or its
     :meth:`SaveReport.to_dict` document."""
     doc = _document(report)
     ref = doc["workItem"]
@@ -1497,14 +1510,14 @@ def render_resumed_message(
     new_conversation: bool = False,
     commits: Sequence[str] = (),
 ) -> str:
-    """The message a resumed session is sent (R6.11, R3.7).
+    """The message a resumed session is sent.
 
     Fixed text from ``prompts/checkpoint/`` with four values, each of a closed
     form: the instance name (the instance grammar; anything else raises), the
     process node (a node id, else the line is left out), whether the
     conversation is new, and the commits that hold unfinished work (full
     hexadecimal commit ids; anything else is dropped). No free text from a
-    comment, a commit message or a pushed file can reach it (abuse case 5): the
+    comment, a commit message or a pushed file can reach it: the
     caller has nothing else to pass. The caller also checks that ``node`` is a
     node of the item's graph.
     """
@@ -1624,13 +1637,13 @@ class ResumeReport:
     outcome: str
     reason: str = ""
     detail: str = ""
-    #: The item was taken from an instance that never saved it (R7.1).
+    #: The item was taken from an instance that never saved it.
     take_over: bool = False
     #: The other instance the lease named before; empty when none.
     previous_owner: str = ""
-    #: Work the previous instance never pushed cannot be recovered (R7.2).
+    #: Work the previous instance never pushed cannot be recovered.
     unrecoverable: bool = False
-    #: The item had no ownership comment and this run created it (R6.4).
+    #: The item had no ownership comment and this run created it.
     created_comment: bool = False
     #: No comment and no local checkout: the item was started from the ticket.
     no_saved_work: bool = False
@@ -1661,7 +1674,7 @@ class ResumeReport:
 
 class PullState(NamedTuple):
     """What the provider says of one pull request: the only source of whether
-    it is open and of its head branch (design § resume)."""
+    it is open and of its head branch."""
 
     open: bool
     head_branch: str
@@ -1720,7 +1733,7 @@ def _scope_refusal(
     item: WorkItemRef, config: Optional[Mapping[str, Any]], registry: SessionRegistry
 ) -> str:
     """Why this instance may not work ``item``, as the scope decision's word;
-    ``""`` when it may (abuse case 7).
+    ``""`` when it may.
 
     The decision is the dispatcher's own (:func:`the_loop.instance.decide`) over
     the same managed set. A verb typed on an instance is addressed to it, as
@@ -1737,6 +1750,11 @@ def _scope_refusal(
     )
     decision = decide(scope, Address(name=scope.name), managed)
     return "" if decision.accepted else decision.outcome
+
+
+#: How many times one ``resume`` writes the lease: once, and again each time
+#: the lease was changed under it and the run may still proceed.
+_LEASE_WRITE_TRIES = 3
 
 
 @dataclass
@@ -1786,7 +1804,7 @@ class _Resume:
         self.lock_seconds = lock_seconds
         self.git_seconds = git_seconds
         self.session_seconds = session_seconds
-        #: tmux targets this run started, to end again if it fails (R6.13).
+        #: tmux targets this run started, to end again if it fails.
         self.started: List[str] = []
         self.decision = ResumeDecision(REFUSE)
         #: The ownership comment once it names this instance, and whether this
@@ -1859,7 +1877,8 @@ class _Resume:
         if not NAME_RE.fullmatch(name or ""):
             return self.refused(REASON_UNNAMED, strings.t("checkpoint.refused.unnamed"))
         # The scope check comes first: before the ticket is read, and before
-        # anything is prepared (design § Security, abuse case 7).
+        # anything is prepared, so that no flag and nothing written on the
+        # ticket widens what this instance may work.
         scope = _scope_refusal(item, self.config, self.registry)
         if scope:
             return self.refused(
@@ -1921,7 +1940,7 @@ class _Resume:
         return self._held_run(read, record)
 
     def _already_working(self, read: LeaseRead, record: Optional[Session]) -> bool:
-        """This instance owns the item ``working`` and all its sessions run (R6.14)."""
+        """This instance owns the item ``working`` and all its sessions run."""
         if not (self.decision.already_owner and read.state == STATE_WORKING):
             return False
         if record is None or record.is_paused:
@@ -1950,7 +1969,7 @@ class _Resume:
 
         Whatever way the run leaves before its sessions are registered — a
         refusal, an error, an interrupt — the sessions it started are ended and
-        the ones that were running stay paused (R6.13). Nothing is left in a
+        the ones that were running stay paused. Nothing is left in a
         tmux target that a later ``resume`` would find occupied.
         """
         try:
@@ -1997,6 +2016,12 @@ class _Resume:
         failure = self._write_lease(read, rows, endpoints)
         if failure is not None:
             reason, detail = failure
+            if reason == NEEDS_TAKE_OVER:
+                # The owner went back to work while this run prepared: the
+                # same refusal as when the first read says so, with nothing
+                # this run started left running.
+                self._end_started()
+                return self.refused(reason, detail)
             return self._fail(reason, rows, [h.report for h in held], detail)
         return self._release(read, record, rows, held)
 
@@ -2007,7 +2032,7 @@ class _Resume:
         sessions: Sequence[ResumedSession],
         detail: str = "",
     ) -> ResumeReport:
-        """End the sessions this run started and leave the rest paused (R6.13)."""
+        """End the sessions this run started and leave the rest paused."""
         self._end_started()
         if not detail:
             failed = sum(1 for row in rows if not row.ok)
@@ -2086,7 +2111,7 @@ class _Resume:
         self, read: LeaseRead, record: Optional[Session]
     ) -> ResumedCheckout:
         """The work item's checkout, on the branch the lease names, at the head of
-        that branch on the remote (R6.5). With no lease, the local one as it is."""
+        that branch on the remote. With no lease, the local one as it is."""
         item = self.item
         local = record.cwd if self._has_local_checkout(record) and record else ""
         named = next((c for c in read.checkouts if c.label == LABEL_WORK_ITEM), None)
@@ -2106,7 +2131,7 @@ class _Resume:
             origin = ""
         if not origin or repository.lower() != origin.lower():
             # Not the work item's own repository: nothing is cloned or fetched
-            # for it (abuse case 2).
+            # for it.
             return replace(
                 row,
                 reason=CHECKOUT_REPOSITORY,
@@ -2153,9 +2178,9 @@ class _Resume:
     ) -> ResumedCheckout:
         """Bring ``ref``'s checkout to the remote head of ``row.branch``.
 
-        The branch must exist on the remote and is never created (abuse case
-        3). A checkout this machine holds only ever moves forward; one with
-        commits or changes the remote lacks is named and left alone (R6.16).
+        The branch must exist on the remote and is never created: a branch
+        name read from the ticket never makes a new branch. A checkout this machine holds only ever moves forward; one with
+        commits or changes the remote lacks is named and left alone.
         The same holds for a local branch that has no checkout: where a new
         worktree would be built on a branch of this machine's clone that has
         commits the remote lacks, the clone is named and nothing is built,
@@ -2264,7 +2289,7 @@ class _Resume:
     ) -> str:
         """The directory of this machine's clone when a worktree on ``branch``
         would be built over a local branch that has commits the remote lacks;
-        ``""`` otherwise (R6.16).
+        ``""`` otherwise.
 
         Only the worktree strategy shares one clone between work items, so only
         there can a local branch outlive its worktree: cleanup removes the
@@ -2390,10 +2415,11 @@ class _Resume:
         self, read: LeaseRead, record: Optional[Session], own: ResumedCheckout
     ) -> List[Tuple[Optional[WorkItemRef], ResumedCheckout]]:
         """A checkout for each open pull request that has a session of its own
-        (R6.6), and a refusal for each checkout line of the lease, and each pull
+        and a refusal for each checkout line of the lease, and each pull
         request of the pushed state file, that is outside the repositories this
-        instance associates with the item (abuse case 2;
-        :meth:`_linked_pull_requests` states the rule).
+        instance associates with the item: what the ticket or a pushed file
+        says never makes this instance clone or act on another repository
+        (:meth:`_linked_pull_requests` states the rule).
 
         A row with no ref has no session. It is a refusal when it has a reason,
         and otherwise a pull request that is only reported: one whose branch
@@ -2505,7 +2531,7 @@ class _Resume:
                 continue
             row = self._prepare(ref, row, local)
             if row.ok and _same_path(row.path, own.path):
-                # Two harness sessions never share a working tree (issue-253).
+                # Two harness sessions never share a working tree.
                 row = replace(
                     row,
                     reason=CHECKOUT_SHARED,
@@ -2518,7 +2544,7 @@ class _Resume:
 
     def _choice_refusal(self, existing: Optional[Session], own_path: str) -> str:
         """Why the harness, model or effort the pushed state names may not be
-        launched here, or ``""`` (abuse case 8).
+        launched here, or ``""``.
 
         The validation is the one every session start applies
         (``Dispatcher._harness_for`` and ``_resolved_choice``). A normal start
@@ -2547,7 +2573,7 @@ class _Resume:
         own_path: str,
     ) -> _Held:
         """One session, in the held state: a running one stays paused, and a
-        harness this run starts receives no prompt (design § resume)."""
+        harness this run starts receives no prompt."""
         dispatcher = self.dispatcher
         item = self.item
         existing = record.endpoint_for(ref) if record is not None else None
@@ -2564,7 +2590,7 @@ class _Resume:
             return _Held(ref, row, replace(report, reason=reason, error=error))
 
         if existing is not None and self._running(existing):
-            # Still running here: un-paused later, and never doubled (R6.8).
+            # Still running here: un-paused later, and never doubled.
             kept = replace(
                 report, action=SESSION_KEPT, tmux_target=existing.tmux_target
             )
@@ -2606,7 +2632,7 @@ class _Resume:
         session_id = ""
         if existing is not None and existing.harness_session_id:
             # The conversation this machine recorded, by the path a respawn
-            # uses — with an empty prompt, so nothing is said yet (R6.9).
+            # uses — with an empty prompt, so nothing is said yet.
             try:
                 session_id = (
                     dispatcher._try_resume(replace(existing, cwd=row.path), adapter, "")
@@ -2680,42 +2706,41 @@ class _Resume:
     ) -> Optional[Tuple[str, str]]:
         """Set the lease to ``working`` on this instance; ``(reason, detail)``
         when that did not happen. Read, write, read again: a write that was
-        refused or lost to another instance means this one does not hold the
-        item, and what it started is undone (design § The ownership check)."""
+        lost to another instance means this one does not hold the item, and
+        what it started is undone.
+
+        The write goes over exactly the lease this run decided on — its owner,
+        its state and its change stamp. When the lease is another by then, the
+        write is refused and the run decides again from the lease as it is
+        (:func:`decide_resume`): an owner that went back to work needs a
+        take-over like any other working owner, and a run that may still
+        proceed writes over the newer lease.
+        """
         item, name = self.item, self.name
+        result: Optional[WriteResult] = None
         try:
             checkouts = tuple(
                 _lease_checkout(row.label, ref.number, row.repository, row.branch)
                 for ref, row in endpoints
             )
-            lease = Lease(name, STATE_WORKING, ownership.now(), checkouts)
-            if (
-                read.found
-                and read.owner == name
-                and read.state == STATE_WORKING
-                and set(read.checkouts) == set(checkouts)
-            ):
-                # Nothing to change — unless another instance wrote since the
-                # decision. Read again; the write below refuses another owner.
-                again = self.store.read(item, full=True, known_comment_id=self._known())
-                if again.found and again.owner == name and again.state == STATE_WORKING:
-                    self.comment_id = again.comment_id
+            for _ in range(_LEASE_WRITE_TRIES):
+                result = self._write_lease_once(read, checkouts)
+                if result is None:
                     return None
-            store = self.store
-            if read.absent:
-                result = store.create(item, lease, known_comment_id=self._known())
-            else:
-                result = store.write(
-                    item,
-                    lease,
-                    expect_owner=read.owner,
-                    known_comment_id=self._known(),
-                )
-        except Exception as exc:  # noqa: BLE001 — unwritable is a failure (R4.9)
+                changed = result.read
+                if not result.refused or changed is None:
+                    break
+                failure = self._decide_again(changed, result.reason)
+                if failure is not None:
+                    return failure
+                read = changed
+        except Exception as exc:  # noqa: BLE001 — unwritable is a failure
             logger.warning("could not write the lease of %s: %s", item.ref, exc)
             return REASON_LEASE_WRITE, strings.t(
                 "checkpoint.failed.lease-write", reason=exc.__class__.__name__
             )
+        if result is None:
+            return None
         if result.ok:
             self.comment_id = result.comment_id
             self.created = read.absent
@@ -2737,6 +2762,58 @@ class _Resume:
             "checkpoint.failed.lease-write", reason=result.reason
         )
 
+    def _write_lease_once(
+        self, read: LeaseRead, checkouts: Tuple[Checkout, ...]
+    ) -> Optional[WriteResult]:
+        """One write of the lease, decided on ``read``; ``None`` when the
+        comment already says what would be written."""
+        item, name = self.item, self.name
+        store = self.store
+        if (
+            read.found
+            and read.owner == name
+            and read.state == STATE_WORKING
+            and set(read.checkouts) == set(checkouts)
+        ):
+            # Nothing to change — unless another instance wrote since the
+            # decision. Read again; the write below refuses another lease.
+            again = store.read(item, full=True, known_comment_id=self._known())
+            if again.found and again.owner == name and again.state == STATE_WORKING:
+                self.comment_id = again.comment_id
+                return None
+        lease = Lease(name, STATE_WORKING, ownership.now(), checkouts)
+        if read.absent:
+            return store.create(item, lease, known_comment_id=self._known())
+        return store.write(
+            item,
+            lease,
+            expect_owner=read.owner,
+            expect_state=read.state,
+            expect_changed=read.changed,
+            known_comment_id=self._known(),
+        )
+
+    def _decide_again(self, read: LeaseRead, reason: str) -> Optional[Tuple[str, str]]:
+        """Decide on the lease a refused write found; ``(reason, detail)`` when
+        the run may not go on, ``None`` when it may. The run's decision becomes
+        the new one, so the report says what was done in the end."""
+        decision = decide_resume(
+            read, this_instance=self.name, take_over=self.take_over
+        )
+        if decision.action == NEEDS_TAKE_OVER:
+            self.decision = decision
+            return NEEDS_TAKE_OVER, strings.t(
+                "checkpoint.resume.refused.needs-take-over",
+                ref=self.item.ref,
+                owner=decision.previous_owner,
+            )
+        if not decision.proceeds:
+            return REASON_LEASE_WRITE, strings.t(
+                "checkpoint.failed.lease-write", reason=decision.detail or reason
+            )
+        self.decision = decision
+        return None
+
     # -- after the lease names this instance ---------------------------------------
 
     def _release(
@@ -2752,7 +2829,7 @@ class _Resume:
 
         item, name = self.item, self.name
         dispatcher = self.dispatcher
-        # This is what ends a saved or stood-down standing here (R5.5).
+        # This is what ends a saved or stood-down standing here.
         ownership_local.mark_owner(
             self.registry,
             item,
@@ -2827,7 +2904,7 @@ class _Resume:
         The graph is told only when the item already walks it: the binding of
         a ``session: inherit`` gate is then re-recorded in the state file the
         branch carries. An item that has not entered the graph is not entered
-        here, so a resumed checkout gains no file (R6.15).
+        here, so a resumed checkout gains no file.
         """
         dispatcher = self.dispatcher
         session = one.session
@@ -2958,7 +3035,7 @@ class _Resume:
     ) -> ResumedSession:
         """Paste into one session, in the order a spawn has: the start prompt
         when its conversation is new, then what follows a launch, then the
-        resumed message (R6.11)."""
+        resumed message."""
         report = one.report
         ctx = self._context(one, own_path)
         if report.new_conversation and start_prompt:
@@ -2992,7 +3069,7 @@ class _Resume:
 
     def _first_start(self) -> ResumeReport:
         """Start the item as ``sessions start`` does, from the ticket, and create
-        the ownership comment (R6.4). There is no saved work to restore.
+        the ownership comment. There is no saved work to restore.
 
         A run that does not end with the comment naming this instance leaves
         nothing behind: the session it started is closed, the item is not armed
@@ -3206,7 +3283,7 @@ def resume(
     git_seconds: float = checkpoint_git.NETWORK_TIMEOUT,
     session_seconds: float = DEFAULT_SESSION_SECONDS,
 ) -> ResumeReport:
-    """Bring a work item back to work on this instance (design § resume).
+    """Bring a work item back to work on this instance.
 
     It refuses an item outside this instance's scope first, with or without
     ``take_over``. Then, holding the item's lock — a run that cannot take it in
@@ -3222,9 +3299,9 @@ def resume(
     no prompt. Only then is the lease written ``working`` for this instance; when
     that write is refused or lost, or any step before it failed, the sessions
     this run started are ended, the others stay paused, and the lease is as it
-    was (R6.13). After the write the local standing becomes ``owner`` (R5.5),
+    was. After the write the local standing becomes ``owner``,
     the sessions are un-paused, and each is sent the resumed message — after
-    the normal start prompt when its conversation is new (R6.11).
+    the normal start prompt when its conversation is new.
 
     Collaborators, each with a production default built from ``config``:
     ``store`` (the lease), ``registry`` (the session records), ``dispatcher``
@@ -3362,7 +3439,7 @@ def select_for_save(
     registry: Optional[SessionRegistry] = None,
 ) -> List[str]:
     """The work items ``save --all`` acts on: every one this instance owns and
-    has a session for (R1.3), by ref, sorted.
+    has a session for, by ref, sorted.
 
     Ownership is this machine's own record, so the selection reads no ticket;
     ``save`` reads the lease of each item it is then given. An item this
@@ -3386,7 +3463,7 @@ def select_for_resume(
 ) -> List[str]:
     """The work items ``resume --all`` acts on: every one this instance holds a
     local session record for that is saved by this instance, or has no running
-    session (R1.4), by ref, sorted.
+    session, by ref, sorted.
 
     An item this instance stood down from is never selected, whether or not its
     sessions run: another instance holds it. After a reboot no session runs, and
@@ -3415,8 +3492,8 @@ def select_for_resume(
 
 # -- one entry per verb, for every surface ----------------------------------------------
 #
-# The CLI, the HTTP routes, the MCP tools and the SDK all call these three
-# (R10.4): the rules for the arguments, the selection under ``all`` and the
+# The CLI, the HTTP routes, the MCP tools and the SDK all call these three:
+# the rules for the arguments, the selection under ``all`` and the
 # shape of the answer are written once, so no surface can differ from another.
 
 #: How long a caller of the service waits for a ``checkpoint`` operation before
@@ -3431,7 +3508,7 @@ OUTCOME_ERROR = "error"
 def _selected(work_item: str, all_items: bool) -> str:
     """The canonical ref of the one named item, or ``""`` for ``all``.
 
-    One ref or ``all``, never both and never neither (R1.5); a ref that does
+    One ref or ``all``, never both and never neither; a ref that does
     not parse is refused too. Each is a :class:`ValueError` raised before
     anything is read or changed.
     """
@@ -3454,8 +3531,8 @@ def _each_item(
     act: Callable[[str], Any],
     failed: Callable[[str, Exception], Any],
 ) -> Dict[str, Any]:
-    """``act`` on every ref. One item's failure does not stop the rest (R1.6),
-    and ``ok`` is true only when every item succeeded (R1.7)."""
+    """``act`` on every ref. One item's failure does not stop the rest,
+    and ``ok`` is true only when every item succeeded."""
     items: List[Dict[str, Any]] = []
     for one in refs:
         try:

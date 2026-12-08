@@ -127,7 +127,7 @@ class Sessions(_Namespace):
 
 
 class Checkpoint(_Namespace):
-    """Moving a work item between machines (issue-566): the ``checkpoint`` verbs.
+    """Moving a work item between machines: the ``checkpoint`` verbs.
 
     ``save`` and ``resume`` take one work item or ``all_items``, never both, and
     return ``{"items": [...], "ok": bool}`` with one entry per selected item. A

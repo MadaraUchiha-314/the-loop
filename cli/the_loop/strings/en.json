@@ -1333,6 +1333,8 @@
   "core.lease.lost": "another instance wrote the ownership comment of {ref} at the same time: it now names {owner}, not {expected}",
   "core.lease.read-failed": "could not read the ownership comment of {ref}: {error}",
   "core.lease.refused": "the ownership comment of {ref} names {owner}, not {expected}; nothing was written",
+  "core.lease.refused-changed": "the ownership comment of {ref} was changed after it was read (by {owner}, at {changed}, not {expected}); nothing was written",
+  "core.lease.refused-state": "the ownership comment of {ref} says that {owner} is {state}, not {expected}; nothing was written",
   "core.lease.unconfirmed": "the ownership comment of {ref} was written and could not be read back: {error}",
   "core.lease.write-failed": "could not write the ownership comment of {ref}: {error}",
   "core.lifecycle.credentials-held": "{n} session(s) hold {names} (env.sessionCredentials)",

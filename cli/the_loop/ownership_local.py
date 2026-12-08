@@ -1,4 +1,4 @@
-"""What this machine believes about who holds a work item (issue-566).
+"""What this machine believes about who holds a work item.
 
 Two things, both per work item and both this machine's alone:
 
@@ -7,7 +7,7 @@ Two things, both per work item and both this machine's alone:
   on the ticket. It is the ``ownership`` section of the item's session record,
   ``<state.root>/local/<slug>.json``, so it survives a daemon restart and never
   travels: the ticket's ownership comment is the truth, and this is one
-  machine's belief about it (decision-046). A record without the section — an
+  machine's belief about it. A record without the section — an
   item started before this change — reads as ``unknown``, never as an error.
 * the **item lock** — one inter-process lock per work item, shared by the daemon
   and by a CLI process. The daemon holds it from its ownership check until the
@@ -18,9 +18,6 @@ Two things, both per work item and both this machine's alone:
 
 Nothing here reads or writes the ticket; that is the lease store's and the
 guard's work.
-
-Spec: docs/specs/issue-566/design.md § Persisted formats, § The ownership check
-and its lifecycle.
 """
 
 from __future__ import annotations
@@ -75,7 +72,8 @@ OWNER = "owner"
 SAVED = "saved"
 #: A check found another instance's name in the lease; this one is silent.
 STOOD_DOWN = "stood-down"
-#: Nothing is recorded: an item started before issue-566, or never seen here.
+#: Nothing is recorded: an item started before standings were kept, or never
+#: seen here.
 UNKNOWN = "unknown"
 
 #: The standings that can be written. ``UNKNOWN`` is the absence of a record.
@@ -148,7 +146,7 @@ class OwnershipRecord:
     comment_id: str = ""
     #: When the lease was last read (UTC, ``YYYY-MM-DDTHH:MM:SSZ``).
     checked_at: str = ""
-    #: When :attr:`standing` last changed — the time in ``saved <time>`` (R5.4).
+    #: When :attr:`standing` last changed — the time in ``saved <time>``.
     changed_at: str = ""
 
     @property
@@ -316,7 +314,7 @@ def mark_stood_down(
     """A check found ``owner`` — another instance — in the lease.
 
     ``owner`` is required: it is what ``sessions list`` shows as ``owned by
-    <instance>`` (R7.6), and a stand-down that cannot say for whom is a bug in
+    <instance>``, and a stand-down that cannot say for whom is a bug in
     the caller.
     """
     return _mark(

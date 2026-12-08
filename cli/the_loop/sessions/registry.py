@@ -122,7 +122,7 @@ _REGISTRY_FILE_RE = re.compile(r"[A-Za-z0-9._-]+-\d+\.json")
 LIVE_STATUSES = ("active", "paused")
 
 #: This instance's standing for the work item — ``owner``, ``saved`` or
-#: ``stood-down`` — and what it last read from the lease (issue-566). The section
+#: ``stood-down`` — and what it last read from the lease. The section
 #: is :mod:`the_loop.ownership_local`'s; it is named here because the registry
 #: rewrites the whole file from a :class:`Session` on every transition and must
 #: carry forward what it does not own.
@@ -588,7 +588,7 @@ class SessionRegistry:
         try:
             data = json.loads(path.read_text())
             if isinstance(data, dict) and data.get("sessions") == {}:
-                # A carried section with no session beside it (issue-566): the
+                # A carried section with no session beside it: the
                 # item is known here, and nothing is running for it. Reading it
                 # as a session would make the duplicate guard refuse a spawn.
                 return None

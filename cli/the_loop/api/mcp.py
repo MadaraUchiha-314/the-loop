@@ -43,7 +43,7 @@ request, **merge included**: the merge is gated inside core by the operator's
 ``routing.mergeOnApproval``, read from this process's config, so a tool call can
 do nothing the ``the-loop pr merge`` verb could not.
 
-The ``checkpoint`` verbs (issue-566) are registered — ``checkpoint_save``,
+The ``checkpoint`` verbs are registered — ``checkpoint_save``,
 ``checkpoint_resume`` and ``checkpoint_show`` — over the facade entries the routes
 call. **A take-over is excluded**: ``checkpoint_resume`` has no take-over input and
 its binding passes none. Taking a work item from an instance that is still marked
@@ -75,7 +75,8 @@ from .facade import CoreFacade
 MCP_PATH = "/mcp"
 
 
-#: The tools whose every call is recorded as ``mcp.call`` (issue-566, abuse case 10).
+#: The tools whose every call is recorded as ``mcp.call``: a tool call passes
+#: no route, so nothing else would record who moved a work item.
 AUDITED_TOOLS = frozenset({"checkpoint_save", "checkpoint_resume", "checkpoint_show"})
 
 
@@ -86,9 +87,9 @@ class _Server(MCPServer):
     rules are kept here and not in each tool body:
 
     * a tool in ``closed`` is refused when the call carries an input the tool
-      does not declare (abuse case 9) — the SDK would drop it without a word;
+      does not declare — the SDK would drop it without a word;
     * a tool in :data:`AUDITED_TOOLS` leaves an ``mcp.call`` event, refused,
-      failed or served (abuse case 10).
+      failed or served.
     """
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -130,7 +131,7 @@ class _Server(MCPServer):
 def _every_item(document: Dict[str, Any]) -> Dict[str, Any]:
     """``document`` when every item succeeded; else a tool error that carries it.
 
-    A result an agent reads as a success must not hold a failed save (R10.5), so
+    A result an agent reads as a success must not hold a failed save, so
     the document with ``ok: false`` is raised: the call comes back as an error
     whose text is the whole document, naming each item and its reason.
     """
@@ -479,7 +480,7 @@ def build_server(cli_config: Optional[dict] = None, *, facade: Any = None) -> MC
             instance=instance,
         )
 
-    # -- checkpoint: move a work item between machines (issue-566) ---------------
+    # -- checkpoint: move a work item between machines --------------------------
 
     def checkpoint_save(
         work_item: str = "",
@@ -501,7 +502,7 @@ def build_server(cli_config: Optional[dict] = None, *, facade: Any = None) -> MC
         work_item: str = "", all_items: bool = False, instance: str = ""
     ) -> Dict[str, Any]:
         """Resume one work item, or all. There is no take-over input, and none
-        is passed on: the facade's default, no take-over, is what runs (R10.3)."""
+        is passed on: the facade's default, no take-over, is what runs."""
         return _every_item(
             facade.checkpoint_resume(work_item, all_items=all_items, instance=instance)
         )
@@ -510,7 +511,8 @@ def build_server(cli_config: Optional[dict] = None, *, facade: Any = None) -> MC
         """Who owns a work item and what a resume would do here. Changes nothing."""
         return facade.checkpoint_show(work_item, instance=instance)
 
-    # Only these inputs may be on a `checkpoint_resume` call (abuse case 9).
+    # Only these inputs may be on a `checkpoint_resume` call: a take-over is
+    # never asked for over MCP, and an argument that asks for one is refused.
     server.closed["checkpoint_resume"] = frozenset(
         inspect.signature(checkpoint_resume).parameters
     )

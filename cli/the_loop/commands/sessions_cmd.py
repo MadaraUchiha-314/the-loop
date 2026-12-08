@@ -846,7 +846,7 @@ class SessionsCommand(Command):
             rows = [rows[0] + (strings.t("cli.sessions.list.column.credentials"),)] + [
                 row + (cell or "-",) for row, cell in zip(rows[1:], held)
             ]
-        # issue-566, R5.4 and R7.6: a column only when this instance saved an
+        # The ownership column: shown only when this instance saved an
         # item or stood down from one, so every other deployment sees today's table.
         owned = [_ownership_cell(s.get("ownership") or {}) for s in sessions]
         if any(owned):

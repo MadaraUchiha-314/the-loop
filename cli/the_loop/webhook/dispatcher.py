@@ -236,10 +236,10 @@ SETTLED_OUT_OF_SCOPE = SCOPE_REFUSALS
 # every matched session is a reviewer (issue-524). Final, and silent — a CI
 # event has no comment to react to, so no ACK_STATES entry.
 SETTLED_CI = (REASON_NOT_ACTIONABLE, REASON_EXHAUSTED, REASON_REVIEW_LOOP)
-# An event the ownership guard refused (issue-566): this instance saved the work
+# An event the ownership guard refused: this instance saved the work
 # item, another instance owns it, or ownership could not be read. Final and
-# silent — no reaction, no reply (R5.2, R7.4), and nothing replayed after a
-# resume (R5.7) — so none of them has an ACK_STATES entry. "Could not be read"
+# silent — no reaction, no reply, and nothing replayed after a
+# resume — so none of them has an ACK_STATES entry. "Could not be read"
 # is final too: released, the poller would forward the comment again until its
 # retries are spent and then post its give-up comment, a write on a ticket this
 # instance could not confirm it owns. The worker's read is retried first
@@ -253,8 +253,9 @@ SETTLED_CI = (REASON_NOT_ACTIONABLE, REASON_EXHAUSTED, REASON_REVIEW_LOOP)
 # read. Final for the same reason as the others.
 SETTLED_OWNERSHIP = ("item-saved", "not-owner", "ownership-unreadable", "item-busy")
 #: How long a worker trusts the ownership check the intake made for the event it
-#: is about to dispatch. Past it — a queue that backed up — the worker reads
-#: the ticket again.
+#: is about to dispatch: the same delivery, by its id. Past it — a queue that
+#: backed up — the worker reads the ticket again. Nothing else reuses a read:
+#: a start, a respawn or a paste that is not this delivery reads for itself.
 OWNERSHIP_FRESH_SECONDS = 15.0
 #: The most the intake's own ownership read may take. The intake runs on the
 #: thread that answers the webhook, and GitHub gives a delivery ten seconds.
@@ -857,7 +858,7 @@ class Dispatcher:
         lease_stores: Union[StoreFactory, LeaseStore, None] = None,
     ):
         self.registry = registry
-        # The ownership guard (issue-566): asked before every act for a work
+        # The ownership guard: asked before every act for a work
         # item. `lease_stores` builds the lease store of a work item's ticket
         # system, or is one store for all of them; None (every daemon) reads
         # the ticket through `core.lease.store_for` over the CLI config. The
@@ -1028,7 +1029,7 @@ class Dispatcher:
         self._queues: Dict[str, "queue.Queue"] = {}
         self._workers: Dict[str, threading.Thread] = {}
         self._lock = threading.Lock()
-        # Deferred intake (issue-566): the events whose ownership check could
+        # Deferred intake: the events whose ownership check could
         # not be finished on the ingress thread, per work item and in arrival
         # order, with the thread that finishes each item's. A key stays here
         # for as long as its thread runs, so a later event for the item goes
@@ -1367,7 +1368,7 @@ class Dispatcher:
         )
 
     def _record_unowned(self, routed: RoutedEvent, decision: OwnershipDecision) -> None:
-        """The record of an event the ownership guard refused (R5.2, R7.4).
+        """The record of an event the ownership guard refused.
 
         The record is all there is: no reaction, no reply, no comment.
         """
@@ -1399,7 +1400,9 @@ class Dispatcher:
 
         The guard for a start, a respawn and a paste. Inside a worker that was
         already admitted for the item this reads nothing and takes no lock a
-        second time. ``refused`` is what the caller's caller gets otherwise.
+        second time. Anywhere else it reads the ticket, however recently
+        another act was allowed: the item may have been taken over since.
+        ``refused`` is what the caller's caller gets otherwise.
 
         ``for_event`` is the worker's own check of the event it took off its
         queue: it reads the ticket unless the intake read it for this very
@@ -1413,9 +1416,7 @@ class Dispatcher:
         """
         if for_event and routed is not None:
             return self._event_if_owned(work_item, routed, act, refused)
-        with self.ownership.acting(
-            work_item, fresh_for=OWNERSHIP_FRESH_SECONDS
-        ) as decision:
+        with self.ownership.acting(work_item) as decision:
             if decision.act:
                 return act()
             self._not_owned(routed, decision)
@@ -1645,7 +1646,7 @@ class Dispatcher:
         # so the poller and the doorbell both get it.
         routed = self._with_origin_repository(routed)
 
-        # The ownership guard (issue-566): before the quiz doorbells, the
+        # The ownership guard: before the quiz doorbells, the
         # control commands and every reaction below. An event for a work item
         # this instance saved or stood down from ends here — no reaction, no
         # reply, no session — on the local record alone; the ticket is read
@@ -1872,7 +1873,7 @@ class Dispatcher:
         if control.command:
             # A command is answered with a reaction and may start a session, so
             # ownership is confirmed even for a work item this instance holds
-            # nothing of yet (issue-566): `the-loop start` on an item another
+            # nothing of yet: `the-loop start` on an item another
             # instance works leaves no mark here.
             admitted = self._admit(routed, locks, untracked=True, deferred=deferred)
             if admitted is None:
@@ -2800,7 +2801,7 @@ class Dispatcher:
     def _deliver_assignment(
         self, work_item: WorkItemRef, pr_number: Optional[int], text: str
     ) -> bool:
-        """:meth:`_assign`, behind the ownership guard (issue-566): an
+        """:meth:`_assign`, behind the ownership guard: an
         assignment is a paste that is not an event, and an instance that saved
         the item or lost it to another types nothing into its sessions. A
         refusal is ``False`` — the skip the hook already knows."""
@@ -2870,11 +2871,9 @@ class Dispatcher:
             "pull_request": pull_request.ref,
             "transition": transition,
         }
-        # The ownership guard (issue-566): a notice is a paste that is not an
-        # event. Inside an admitted worker this reads nothing.
-        with self.ownership.acting(
-            owner, fresh_for=OWNERSHIP_FRESH_SECONDS
-        ) as decision:
+        # A notice is a paste that is not an event, so the ownership guard is
+        # asked for it by itself. Inside an admitted worker this reads nothing.
+        with self.ownership.acting(owner) as decision:
             if not decision.act:
                 eventlog.emit(
                     "session.pr_notice_skipped", reason=decision.reason, **fields
@@ -4632,7 +4631,7 @@ class Dispatcher:
             if item is None:  # stop sentinel
                 return
             routed, spawn = item
-            # The ownership guard (issue-566), before the acknowledging reaction:
+            # The ownership guard, before the acknowledging reaction:
             # the item's lock is held from this check until the delivery, start
             # or respawn it allowed is done, so `checkpoint save` waits for an
             # admitted event and admits none after it. Taken before the dispatch
@@ -4650,7 +4649,7 @@ class Dispatcher:
     def _work(self, key: str, routed: RoutedEvent, spawn: bool) -> None:
         """Dispatch one event the ownership guard admitted, and react to it."""
         with self._semaphore:
-            # Acknowledge on the triggering entity (issue-84): 👀 when the
+            # Acknowledge on the triggering entity: 👀 when the
             # event is picked up, then 🎉/😕 from the dispatch outcome.
             # Best-effort decoration — never affects the dispatch itself.
             self.reactor.react(routed, STATE_STARTED)
@@ -4674,7 +4673,7 @@ class Dispatcher:
                 self.reactor.react(routed, STATE_COMPLETED if ok else STATE_ERROR)
         # What the dispatch may have changed in what this instance holds — a
         # first session, a pull request's session, a branch — goes into the
-        # ownership comment (R4.1, R4.5). No provider read when nothing changed.
+        # ownership comment. No provider read when nothing changed.
         self.ownership.after_act(key)
 
     def _ring_quiz_gate(self, routed: RoutedEvent) -> None:
@@ -4896,9 +4895,9 @@ class Dispatcher:
             self.deduper.discard(routed.delivery_id)
 
     def _dispatch_one(self, key: str, routed: RoutedEvent, spawn: bool) -> bool:
-        """Deliver/spawn for one dequeued event; True on success (issue-84).
+        """Deliver/spawn for one dequeued event; True on success.
 
-        Behind the ownership guard (issue-566), like every method below that
+        Behind the ownership guard, like every method below that
         starts, respawns or types into a session: the worker was admitted for
         the item before it reacted, so the check here reads nothing — it is
         what keeps a caller that is not the worker from skipping the guard. A
@@ -5400,10 +5399,10 @@ class Dispatcher:
             logger.exception("opening the conversations for %s raised", work_item.ref)
 
     def _spawn_for(self, work_item: WorkItemRef, routed: RoutedEvent) -> bool:
-        """Start the work item's first session — behind the ownership guard
-        (issue-566, R7.3): no session, no conversation and no checkout for an
+        """Start the work item's first session — behind the ownership guard:
+        no session, no conversation and no checkout for an
         item another instance owns or this one saved. The ownership comment of
-        a first start is created once the session is registered (R4.1)."""
+        a first start is created once the session is registered."""
         return self._if_owned(
             work_item,
             routed,
@@ -5796,7 +5795,7 @@ class Dispatcher:
         routed: RoutedEvent,
         prompt: str,
     ) -> bool:
-        """:meth:`_spawn_endpoint_owned`, behind the ownership guard (issue-566)."""
+        """:meth:`_spawn_endpoint_owned`, behind the ownership guard."""
         return self._if_owned(
             record.work_item,
             routed,
@@ -5998,7 +5997,7 @@ class Dispatcher:
         routed: RoutedEvent,
         prompt: str,
     ) -> bool:
-        """:meth:`_deliver_into_owned`, behind the ownership guard (issue-566)."""
+        """:meth:`_deliver_into_owned`, behind the ownership guard."""
         return self._if_owned(
             record.work_item,
             routed,
@@ -6050,7 +6049,7 @@ class Dispatcher:
         advance_after: bool = True,
         owner: Optional[WorkItemRef] = None,
     ) -> bool:
-        """:meth:`_respawn_owned`, behind the ownership guard (issue-566, R7.3):
+        """:meth:`_respawn_owned`, behind the ownership guard:
         a session of an item this instance no longer holds is not brought back."""
         return self._if_owned(
             owner or self._owner_ref(session),
@@ -6294,8 +6293,8 @@ class Dispatcher:
     def _respawn_checkout(
         self, session: Session, routed: RoutedEvent, owner: WorkItemRef
     ) -> Optional[str]:
-        """:meth:`_respawn_checkout_owned`, behind the ownership guard
-        (issue-566): no checkout is made again for an item this instance no
+        """:meth:`_respawn_checkout_owned`, behind the ownership guard:
+        no checkout is made again for an item this instance no
         longer holds. A refusal is ``None``, as a checkout that cannot be had."""
         return self._if_owned(
             owner,
@@ -6473,8 +6472,7 @@ class Dispatcher:
         target: str,
         advance_after: bool = True,
     ) -> bool:
-        """:meth:`_deliver_into_occupant_owned`, behind the ownership guard
-        (issue-566)."""
+        """:meth:`_deliver_into_occupant_owned`, behind the ownership guard."""
         return self._if_owned(
             self._owner_ref(session),
             routed,
@@ -7023,9 +7021,9 @@ class Dispatcher:
 
         Returns the delivery ids of events that were still **queued** when the
         join gave up — events this process accepted and will never deliver
-        (issue-159) — together with the events whose deferred intake was not
+        — together with the events whose deferred intake was not
         finished and the events whose worker was still waiting for its item's
-        lock (issue-566). They used to be dropped on the floor, which mattered on the
+        lock. They used to be dropped on the floor, which mattered on the
         poll path: the poller counts an attempt when it enqueues and reads the
         outcome on a later cycle, so an abandoned event silently spent one of
         its ``polling.maxRetries``. Reporting them lets the poller hand that
@@ -7041,7 +7039,7 @@ class Dispatcher:
         sweeper = self._sweeper
         if sweeper is not None and sweeper.is_alive():
             sweeper.join(timeout=timeout)
-        # The deferred intakes (issue-566) go first: what they let through is
+        # The deferred intakes go first: what they let through is
         # queued for the workers below, so a graceful stop finishes them too.
         with self._lock:
             intakes = list(self._intake_threads.values())

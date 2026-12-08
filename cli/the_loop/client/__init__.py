@@ -67,7 +67,7 @@ class ApiError(RuntimeError):
         self.detail = detail
         #: The parsed error document, when the service sent one. The
         #: ``checkpoint`` operations answer 409 with their whole per-item
-        #: result in it (issue-566).
+        #: result in it.
         self.body = body
 
 
@@ -173,7 +173,7 @@ class Client:
 
     def post(self, path: str, body: dict, timeout: float = _REQUEST_TIMEOUT) -> Any:
         """``timeout`` is for an operation known to outlast a read, such as a
-        ``checkpoint save`` that waits for a running turn (issue-566)."""
+        ``checkpoint save`` that waits for a running turn."""
         return _request(
             "POST", f"{self._base}/api/v1{path}", body=body, timeout=timeout
         )

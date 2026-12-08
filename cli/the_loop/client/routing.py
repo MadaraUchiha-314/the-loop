@@ -157,7 +157,7 @@ def running_routed(
 ) -> Any:
     """``remote`` through a **running** service, else ``local()`` — and say nothing.
 
-    The ``checkpoint`` verbs (issue-566, R10.7). They act on this machine's own
+    The ``checkpoint`` verbs. They act on this machine's own
     sessions and checkouts with this machine's own credentials, so the service
     adds no credential here; what it adds is one process doing the work while
     the daemon it hosts is up. They must also work on a machine where nothing

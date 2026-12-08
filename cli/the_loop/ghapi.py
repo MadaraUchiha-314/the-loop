@@ -135,7 +135,7 @@ _BRANCH_RE = re.compile(r"^(?![-/])(?!.*\.\.)(?!.*//)[A-Za-z0-9._/-]{1,255}(?<![
 
 #: A commit SHA, abbreviated or full.
 _SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
-# The ``since`` of a comment listing: a UTC second, the only shape sent (issue-566).
+# The ``since`` of a comment listing: a UTC second, the only shape sent.
 # ASCII digits only: ``\d`` would also pass the digits of other scripts.
 _SINCE_RE = re.compile(
     r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$", re.ASCII
@@ -321,7 +321,7 @@ class GhComment:
 
 @dataclass(frozen=True)
 class GhIssueComment:
-    """One conversation comment as the REST API states it (issue-566).
+    """One conversation comment as the REST API states it.
 
     :class:`GhComment` carries a GraphQL node id and no change time. A caller
     that edits a comment in place, and must know which of two comments changed
@@ -1416,7 +1416,7 @@ class GitHubClient:
         self, owner: str, repo: str, number: int, since: str = "", host: str = ""
     ) -> List[GhIssueComment]:
         """``GET /repos/{o}/{r}/issues/{n}/comments`` — every conversation comment,
-        oldest first, with its REST id and both times (issue-566).
+        oldest first, with its REST id and both times.
 
         ``since`` (a UTC second, ``2026-12-07T18:02:11Z``) keeps only the
         comments updated at or after it: how a caller that has read the thread
@@ -1442,7 +1442,7 @@ class GitHubClient:
         """One conversation comment by its REST id, as
         :meth:`list_issue_comments_rest` states each; ``None`` when GitHub has no
         such comment (it was deleted). Any other failure raises, so "gone" is
-        never confused with "could not look" (issue-566)."""
+        never confused with "could not look"."""
         owner, repo = self._coordinates(owner, repo)
         try:
             data = self.rest(

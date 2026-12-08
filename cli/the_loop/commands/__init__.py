@@ -5,7 +5,7 @@ from .base import Command, iter_commands, register  # noqa: F401
 # Import command modules for their registration side effects.
 from . import ask_cmd  # noqa: F401,E402
 from . import channels_cmd  # noqa: F401,E402
-from . import checkpoint  # noqa: F401,E402  (save/resume/show — issue-566)
+from . import checkpoint  # noqa: F401,E402  (save/resume/show)
 from . import collaborators_cmd  # noqa: F401,E402  (add-/remove-collaborator)
 from . import critic_cmd  # noqa: F401,E402
 from . import diagnose_cmd  # noqa: F401,E402

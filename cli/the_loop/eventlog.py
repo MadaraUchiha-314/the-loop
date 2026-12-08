@@ -288,7 +288,7 @@ _EVENT_NAMES: Tuple[str, ...] = (
     # `the-loop graph pr-spec` recorded, or refused, a PR spec (issue-543)
     "graph.pr_spec_recorded",
     "graph.pr_spec_refused",
-    # -- checkpoint and ownership (issue-566; source: any) ----------------------
+    # -- checkpoint and ownership (source: any) ---------------------------------
     # A check found another instance in the ownership comment: this one is
     # silent for the item from here on.
     "checkpoint.stood_down",

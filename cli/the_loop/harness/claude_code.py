@@ -89,7 +89,7 @@ class ClaudeCodeAdapter(HarnessAdapter):
     def interactive_argv(self, prompt: str, session_id: str) -> List[str]:
         # Flags first, positional prompt last — parsers that stop option
         # processing at the first positional must still see extra_args.
-        # An empty prompt is no prompt (issue-566): `checkpoint resume` starts
+        # An empty prompt is no prompt: `checkpoint resume` starts
         # the TUI idle and types into it only once it owns the work item.
         return ["--session-id", session_id] + self._launch_args() + _positional(prompt)
 

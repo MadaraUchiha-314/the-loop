@@ -33,7 +33,7 @@ a worker accepts only as its own name; two more mappings, ``Conflict`` → 409 a
 ``MemberUnavailable`` → 502, are the manager's outcomes; and a list read that could not
 reach every member names them in ``The-Loop-Instances-Unreachable`` (R2.9).
 
-**The ``checkpoint`` operations answer per item** (issue-566, R10.5). ``checkpointSave``
+**The ``checkpoint`` operations answer per item.** ``checkpointSave``
 and ``checkpointResume`` return ``{items, ok}``. When any item failed the status is
 ``409`` and the body is still the whole document, plus a ``detail`` that names each
 failed item and its reason — so the status says what the CLI's exit code says, and no
@@ -375,23 +375,23 @@ class PullRequestMergeBody(BaseModel):
 
 
 class CheckpointSaveBody(BaseModel):
-    # One work item or `all`, never both and never neither (issue-566 R1.5):
+    # One work item or `all`, never both and never neither:
     # core refuses the other shapes with a 400.
     workItem: str = ""
     all: bool = False
     # The bound on the wait for a running turn; absent means the CLI's default.
     waitSeconds: Optional[float] = Field(default=None, ge=0)
-    # Which instance this is for (issue-374 R2.6): empty means this one.
+    # Which instance this is for: empty means this one.
     instance: str = ""
 
 
 class CheckpointResumeBody(BaseModel):
     workItem: str = ""
     all: bool = False
-    # Take the item from an instance still marked `working` (R7.1). Work that
-    # instance never pushed cannot be recovered. Not offered over MCP (R10.3).
+    # Take the item from an instance still marked `working`. Work that
+    # instance never pushed cannot be recovered. Not offered over MCP.
     takeOver: bool = False
-    # Which instance this is for (issue-374 R2.6): empty means this one.
+    # Which instance this is for: empty means this one.
     instance: str = ""
 
 
@@ -1051,12 +1051,12 @@ def build_router(
             body.ref, keep_tmux=body.keepTmux, instance=body.instance
         )
 
-    # -- checkpoint: move a work item between machines (issue-566, R10) ----------
+    # -- checkpoint: move a work item between machines --------------------------
 
     def per_item(document: Dict[str, Any]) -> Any:
         """``document`` as the answer of a changing ``checkpoint`` operation: 200
         when every item succeeded, else 409 with the same document and a
-        ``detail`` naming each failed item (R10.5)."""
+        ``detail`` naming each failed item."""
         if document.get("ok"):
             return document
         detail = "; ".join(

@@ -730,7 +730,7 @@ class ManagerFacade:
             body={"ref": ref, "workItem": work_item, "method": method, "sha": sha},
         )
 
-    # -- checkpoint (issue-566, R10.8) ---------------------------------------------
+    # -- checkpoint ----------------------------------------------------------------
     #
     # A named item goes to the instance that holds it, as the acting verbs above
     # do; `all`, and an item nobody holds yet, act on the manager itself. To

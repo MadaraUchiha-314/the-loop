@@ -69,8 +69,8 @@ def build_lifespan(
             return holder.current
 
         # Before the watcher, the routes or a hosted ingress act for any work
-        # item (issue-566, R7.3): the machine that wakes up after a take-over
-        # confirms, item by item, that it still owns what it holds a session
+        # item: the machine that wakes up after a take-over confirms, item by
+        # item, that it still owns what it holds a session
         # for. Off the event loop — it reads the ticket of every such item —
         # and never raises: an unreadable item is not acted on until a later
         # check succeeds.

@@ -216,7 +216,7 @@ class HarnessAdapter:
 
         ``checkpoint resume`` starts a harness idle (``interactive_argv`` with
         an empty prompt) and types its first prompt only once the work item is
-        this instance's (issue-566). A harness that takes a pre-assigned id
+        this instance's. A harness that takes a pre-assigned id
         gets the prompt as it is. One that names its own conversation adds
         here whatever its ``resolve_session_id`` finds the conversation by,
         because the argv it was started with carried nothing.

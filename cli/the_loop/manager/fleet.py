@@ -432,7 +432,7 @@ class Fleet:
         worker's own words reach the caller with the status they had — and a transport
         failure is :class:`MemberUnavailable` and marks the member unreachable.
         A ``409`` that carries per-item results is :class:`Incomplete`, with the
-        member's whole document (issue-566).
+        member's whole document.
 
         ``timeout`` replaces ``manager.timeoutSeconds`` for an operation that is
         known to take longer than a read, and is never shorter than it.
