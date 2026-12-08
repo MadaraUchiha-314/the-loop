@@ -2,8 +2,8 @@
 type: testing-plan
 phase: test-planning
 workItem: issue-566
-status: draft
-approvedBy: []
+status: approved
+approvedBy: ["MadaraUchiha-314"]
 overrides: {}
 ---
 
@@ -24,8 +24,10 @@ a fake ticket provider that stores comments with authors and change times. The t
 use real git, so the checkpoint commit, the push and the checkout are the real ones.
 tmux and the harness are the fake runner that the dispatcher tests already use.
 
-Three rows carry the weight: T2 (the move, the saved state and the stand-down), T8 (one
-negative test per abuse case) and T11 (one recorded manual move with the real CLI). No
+Three rows carry the weight: T2 (the move, the saved state and the stand-down, on the
+CLI, the HTTP API and the MCP tools), T8 (one negative test per abuse case) and T11
+(one recorded manual move with the real CLI). T3 holds the API to its authored
+contract. No
 row needs GitHub, Jira, a real harness or a credential.
 
 **Check first:** the T2 scenario list. Each scenario is one behaviour the author asked
@@ -36,13 +38,13 @@ for on the pull request.
 | # | Type | Applies? | Scope / what it proves | Where it runs |
 |---|------|----------|------------------------|---------------|
 | T1 | Unit | yes | The ownership comment's grammar on both providers. The decision table of `resume`. The checkpoint trailer and the ref-name rules. Selection under `--all` and the usage errors. The closed forms of the resumed message. | `cd cli && uv run python -m pytest -q tests/test_checkpoint_ownership.py tests/test_checkpoint_git.py tests/test_checkpoint_command.py` |
-| T2 | Integration (scenario) | yes | `save`, `resume` and `show` end to end between two instances, Gherkin-documented. The guard at daemon start, at event intake and before each paste. | `cd cli && uv run python -m pytest -v tests/test_checkpoint_integration.py tests/test_ownership_guard_integration.py` |
-| T3 | Contract (OpenAPI / GraphQL SDL) | n/a — the verbs have no HTTP or MCP surface. The new event types are checked by the existing event-type catalogue test (T12). | | |
+| T2 | Integration (scenario) | yes | `save`, `resume` and `show` end to end between two instances, Gherkin-documented. The guard at daemon start, at event intake and before each paste. The same verbs over the HTTP API and as MCP tools. | `cd cli && uv run python -m pytest -v tests/test_checkpoint_integration.py tests/test_ownership_guard_integration.py tests/test_checkpoint_api_integration.py` |
+| T3 | Contract (OpenAPI / GraphQL SDL) | yes | The three `checkpoint` operations are in the authored OpenAPI contract and the served API matches it, as a worker and as a manager. The SDK documents them. | `cd cli && uv run python -m pytest -q tests/test_api_contract_parity.py tests/test_sdk_docs_parity.py` |
 | T4 | End-to-end | n/a — an automated run would need two machines, live GitHub and a real harness. T2 drives the same code with real git, and T11 covers the real CLI once by hand. | | |
 | T5 | UI / visual | n/a — no screen. The comment's text and the verbs' output are asserted in T1 and T2. | | |
 | T6 | Snapshot | n/a — the comment and the resumed message are asserted field by field, which fails more precisely than a snapshot. | | |
 | T7 | Performance / load | n/a — the check adds one or two provider reads per event. T2 asserts that number, so a regression to a full read per event fails a test. | | |
-| T8 | Security / abuse case | yes | One negative test for each of the eight abuse cases in `design.md` § Security design, and one for each fail-closed rule. | `cd cli && uv run python -m pytest -v tests/test_checkpoint_security.py` |
+| T8 | Security / abuse case | yes | One negative test for each of the ten abuse cases in `design.md` § Security design, and one for each fail-closed rule. | `cd cli && uv run python -m pytest -v tests/test_checkpoint_security.py` |
 | T9 | Accessibility | n/a — no user-facing surface of the-loop's own. | | |
 | T10 | Migration / upgrade | yes | An item started before this change has no ownership comment: the first check creates it and the item keeps working. An item's local state file without the new section reads as "owner unknown" and is checked, not refused. | `cd cli && uv run python -m pytest -v tests/test_ownership_guard_integration.py -k "no_comment or old_state"` |
 | T11 | Manual exploratory | yes | One move with the real `the-loop` CLI between two configurations on this machine, against a scratch git remote: `save`, `show`, `resume`, then the first instance's stand-down. | Procedure under Verification environment |
@@ -73,7 +75,11 @@ for on the pull request.
 | T2 | R4.7 | `Scenario: a second ownership comment by an authorized user is seen at the next event` |
 | T2 | R8 | `Scenario: show reports the lease and the local state and changes nothing` |
 | T2 | Non-functional | `Scenario: an existing session verb refuses a saved item and is unchanged for any other item` |
-| T8 | Abuse cases 1–8 | One test per case, named after it |
+| T2 | R10.1, R10.4, R10.5, R10.8 | `Scenario: save and resume over the HTTP API give the result of the CLI verbs` |
+| T2 | R10.2, R10.3 | `Scenario: the MCP tools save, show and resume, and refuse a take-over` |
+| T2 | R10.7 | `Scenario: the CLI verb runs through a running service and in-process without one` |
+| T3 | R10.6, R10.9 | The contract parity test and the SDK parity test |
+| T8 | Abuse cases 1–10 | One test per case, named after it |
 | T8 | Fail closed | Two valid comments: the newer wins and `show` reports both. A lost lease write undoes the sessions this run started |
 | T10 | R4.1 | The two migration cases in the matrix |
 | T11 | R1, R2, R6, R8, R9.1 | The manual move |
@@ -112,6 +118,7 @@ for on the pull request.
 | Row | Evidence | Path under `evidence/` |
 |-----|----------|------------------------|
 | T1 | Test summary: counts and duration | `unit.md` |
+| T3 | The run output of the two parity tests | `contract.md` |
 | T2, T10 | The scenario table from `the-loop scenarios --format markdown`, and the run output | `integration.md` |
 | T8 | A table of abuse case → test → result, and the run output | `security-tests.md` |
 | T11 | Each command of the manual move with its output; paths under the temporary directory shortened to `<tmp>` | `manual-move.md` |
@@ -124,8 +131,9 @@ any host name in the output with a placeholder.
 
 - [ ] T1 — the unit selection in the matrix
 - [ ] T2 — the integration selection in the matrix
+- [ ] T3 — the contract selection in the matrix
 - [ ] T8 — `cd cli && uv run python -m pytest -v tests/test_checkpoint_security.py`,
-      each abuse case 1 to 8 mapped to its test
+      each abuse case 1 to 10 mapped to its test
 - [ ] T10 — the migration selection in the matrix
 - [ ] T11 — the manual move, recorded
 - [ ] T12 — `make check`
@@ -144,3 +152,9 @@ _Not yet executed._
 > comments (issue-109). Append-only and attributed: an approval never silently
 > discards a reviewer's suggestions, and the feedback travels with the document
 > it concerns rather than living in a side-channel tracker.
+
+### 2026-12-07 — approved
+
+**@MadaraUchiha-314** wrote:
+
+approved with comments

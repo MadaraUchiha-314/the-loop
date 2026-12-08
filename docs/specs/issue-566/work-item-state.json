@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-566",
-  "currentNode": "design-approval",
+  "currentNode": "spec-quiz-write",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -85,8 +85,16 @@
     },
     "design-approval": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "approved",
       "enteredAt": "2026-12-07T19:13:39+00:00",
+      "exitedAt": "2026-12-08T05:03:03+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "spec-quiz-write": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-08T05:03:03+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -321,11 +329,7 @@
     }
   },
   "forced": [],
-  "parked": {
-    "node": "design-approval",
-    "reason": "awaiting a human",
-    "since": "2026-12-07T19:13:39+00:00"
-  },
+  "parked": null,
   "completions": {
     "brainstorming": {
       "at": "2026-12-07T06:45:53+00:00",

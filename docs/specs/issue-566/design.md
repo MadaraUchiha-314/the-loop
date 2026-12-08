@@ -2,8 +2,8 @@
 type: design
 phase: design
 workItem: issue-566
-status: draft
-approvedBy: []
+status: approved
+approvedBy: ["MadaraUchiha-314"]
 overrides: {}
 ---
 
@@ -88,7 +88,31 @@ the harness settings that the CLI configuration already holds.
 
 ### API and schema
 
-**No HTTP or MCP surface** (out of scope in the requirements).
+**HTTP API.** Three operations under the existing `/api/v1`, added to the authored
+OpenAPI contract first. Each takes a work-item ref or `all`, and the optional
+`instance` that the other keyed operations take on a manager.
+
+| Operation | Method and path | Inputs | Returns |
+|---|---|---|---|
+| `checkpointSave` | `POST /api/v1/checkpoint/save` | `workItem` or `all`, `waitSeconds` | Per item: the result, and per checkout the repository, branch, pushed head, whether a checkpoint commit was made, and the untracked paths added |
+| `checkpointResume` | `POST /api/v1/checkpoint/resume` | `workItem` or `all`, `takeOver` | Per item: the result, and per session the checkout, whether the conversation is new, and whether the head is a checkpoint commit |
+| `checkpointShow` | `GET /api/v1/checkpoint` | `workItem` | The document that `checkpoint show --json` prints |
+
+A request that fails for an item returns that item's failure in the same shape, with
+the checkout or session and the reason. The HTTP status says whether every item
+succeeded, as the CLI's exit code does.
+
+**MCP tools.** Three tools on the existing MCP endpoint: `checkpoint_save`,
+`checkpoint_resume` and `checkpoint_show`. They call the same facade as the routes.
+`checkpoint_resume` has no take-over input. Taking an item from an instance that is
+still marked `working` gives up whatever that instance did not push, so it stays an
+act of a person at the CLI or the HTTP API. This follows the policy by which the MCP
+interface already leaves out `graph force` and the configuration write.
+
+**SDK.** The SDK gains the three operations, generated from the same contract.
+
+**CLI routing.** When a service is running, the CLI verbs run through it, as the other
+service-routed verbs do. Otherwise they run in-process.
 
 **Event log.** Four new event types, each naming the work item and the instance:
 `checkpoint.saved`, `checkpoint.resumed`, `checkpoint.taken_over` and
@@ -104,8 +128,13 @@ comment, a commit message or a pushed file.
 ### Persisted formats
 
 **The ownership comment.** One comment on the work item, on GitHub or on Jira. It
-carries two bare markers: the existing agent-comment marker, so that no instance treats
-it as an event, and a new ownership marker, by which the system finds it. The facts are
+carries two invisible markers. The first is the existing agent-comment marker, so that
+no instance treats the comment as an event. The second is a new ownership marker,
+`the-loop:ownership`, which says what the comment is for and by which the system finds
+it. This follows a rule the author set on the pull request: every comment that the-loop
+expects on a work item and parses for its logic carries an invisible marker that names
+its purpose. On GitHub both markers are HTML comments. On Jira, which has no invisible
+text, they take the bracketed form that the-loop's other markers already take there. The facts are
 visible text, one field per line, in a fixed order:
 
 ```text
@@ -118,8 +147,9 @@ Checkout: work item | MadaraUchiha-314/the-loop | the-loop/issue-566-checkpoint
 Checkout: PR #570 | MadaraUchiha-314/the-loop | the-loop/issue-566-impl
 ```
 
-The system parses those visible lines. It puts nothing in a hidden payload, because
-Jira keeps a bare marker and drops a marker with a payload. A person and the parser
+The system finds the comment by its marker and parses those visible lines. The
+marker names the comment and carries no payload, because Jira keeps a marker's name and
+drops a payload. A person and the parser
 therefore read the same text. A marked comment that does not parse counts as
 unreadable.
 
@@ -188,6 +218,7 @@ flowchart TB
 | Checkpoint git | The checkpoint commit and its trailer, push without force, fetch and fast-forward, ref-name validation | R2.4–R2.9, R3, R6.5, R6.15, R6.16 |
 | Session registry and runner | Pause, un-pause, start, respawn with a conversation, paste the resumed message | R2.1, R2.2, R6.7–R6.11 |
 | Ticket providers | Read comments with their ids, authors and update times; edit a comment. Jira gains comment editing, GitHub gains stable ids in its listing | R4.4, R4.8 |
+| Service surfaces | The three HTTP operations in the contract and the router, the three MCP tools, the SDK methods, and the CLI's routing through a running service. All call one facade entry per verb | R10 |
 | Documentation | CLI reference, `docs/cli/state.md`, capability docs, decision-160 | R9 |
 
 ### The ownership check and its lifecycle
@@ -369,7 +400,9 @@ the local checkouts and makes no network write.
 | Cost of the check | The known comment plus the comments changed since the last check; full read at start, in verbs, and on a miss | A full read every time; the known comment alone; a cached answer with a time limit | A full read pages through long threads on every event. The known comment alone misses a second ownership comment. A cache opens a window in which two instances act. |
 | Two writers of the lease | Read, write, read again; the loser undoes its work | A lock comment; a lock branch pushed to git | Neither provider edits a comment on a condition. A second lock object is a second source of truth, which the author ruled out. |
 | CLI and daemon on one machine | One lock per work item, shared by both | Rely on the order of checks | A check that passed before `save` could otherwise paste after it. |
-| Format of the comment | Bare marker plus visible `Field: value` lines | Hidden payload in an HTML comment; a JSON block | Jira drops a marker's payload. Visible lines are also what a person reads, so there is one text and not two. |
+| Service surfaces | Routes, MCP tools and SDK over one facade entry per verb; contract authored first | A separate implementation per surface; CLI only | The service already works this way, and one entry keeps the rules identical on every surface. |
+| Take-over over MCP | Not offered | Offered like the HTTP route | It gives up another machine's unpushed work. The MCP interface already leaves out acts that are a person's to take. |
+| Format of the comment | Invisible marker plus visible `Field: value` lines | Hidden payload in an HTML comment; a JSON block | Jira drops a marker's payload. Visible lines are also what a person reads, so there is one text and not two. |
 | How the work travels | An ordinary commit with trailers, pushed without force | A hidden ref; a bundle file; a stash | Chosen by the author: visible and attributed. Trailers are the form git itself parses. |
 | Local standing | A section in the item's machine-local state file | A field in the portable control record | It states what this machine believes. Decision-141 already says such records count only on the instance that wrote them, and decision-046 keeps local facts off `portable/`. |
 | Knowing a turn ended | The turn events already in the event log | Asking the harness; a fixed sleep | The events exist for every supported harness. A sleep is either too short or wasted. |
@@ -413,6 +446,11 @@ N/A. The work item is a CLI command group with no visual surface.
   or conversation id. `save` excludes the files that the-loop writes into a worktree as
   machine-local state, by a fixed list kept in one place, whether or not git ignores
   them.
+- **Service callers.** The HTTP operations add no authentication of their own. They
+  inherit the service's posture: loopback by default, and a gateway that terminates
+  authentication when the service is exposed. They are recorded in the audit trail the
+  service keeps for its changing operations. The MCP `checkpoint_resume` tool has no
+  take-over input, and the facade entry it calls cannot be given one through MCP.
 - **Least privilege.** The verbs need what the instance already has: push to the item's
   branches, and comment on the ticket. Jira's client gains one call, comment edit. The
   guard writes only as the owner. A stood-down instance has no write path to the
@@ -440,6 +478,8 @@ N/A. The work item is a CLI command group with no visual surface.
 | 6 | A machine-local file of the-loop in the worktree | Fixed exclusion list in `save` | The checkpoint commit lacks the file even when git does not ignore it |
 | 7 | `resume` for an item outside this instance's scope | Existing scope check, run first | Refused with and without `--take-over` |
 | 8 | A harness, model or effort this instance does not allow | Existing start validation | `resume` refuses to start the session |
+| 9 | An MCP caller asks for a take-over | The tool has no such input and its binding passes none | A call with an extra take-over argument is refused and the item is not taken |
+| 10 | A `checkpoint` operation over HTTP or MCP leaves no trace | The service's audit of changing operations | Each of the two changing operations appears in the audit record |
 
 ## Testing strategy
 
@@ -468,16 +508,19 @@ play a move end to end. The scenarios are:
 - `Scenario: the first session start creates the ownership comment and later changes edit it in place`
 - `Scenario: show reports the lease and the local state and changes nothing`
 - `Scenario: an existing session verb refuses a saved item and is unchanged for any other item`
+- `Scenario: save and resume over the HTTP API give the result of the CLI verbs`
+- `Scenario: the MCP tools save, show and resume, and refuse a take-over`
 
-Each abuse case in the table above has one negative test. The existing parity tests
+The contract parity test covers the three new operations. Each abuse case in the table
+above has one negative test. The existing parity tests
 cover the new command's reference page, its strings, its event types and the
 portability class of the new local record. Acceptance is shown by the test run and by
 one recorded manual move between two instance configurations on one machine.
 
 ## Open questions
 
-None is open. One risk is accepted and one choice goes beyond the requirements. Review can
-change both.
+None is open. One risk is accepted and two choices go beyond what the author asked for.
+Review can change all three.
 
 - **Residual risk: two resumes at the same moment.** The lease cannot be written on a
   condition. Two instances that resume one saved item within the same second can both
@@ -489,9 +532,37 @@ change both.
   says no other verb ends the saved state. This design reads that as a refusal and not
   as a silent no-op.
 
+- The MCP `checkpoint_resume` tool cannot take an item over (Requirement 10.3). The
+  author asked for MCP tools and did not rule on take-over. The HTTP route and the CLI
+  both offer it.
+
 ## Review comments
 
 > Appended by the-loop's `record-feedback` hook when a human gate approves with
 > comments (issue-109). Append-only and attributed: an approval never silently
 > discards a reviewer's suggestions, and the feedback travels with the document
 > it concerns rather than living in a side-channel tracker.
+
+### 2026-12-07 — approved
+
+**@MadaraUchiha-314** wrote:
+
+approved with comments
+
+**@MadaraUchiha-314** wrote, on § API and schema
+([review comment](https://github.com/MadaraUchiha-314/the-loop/pull/567#discussion_r4836052477)):
+
+What!! I want APIs and MCPs as well pls. Add it to req and update the design
+
+Applied: Requirement 10 in `requirements.md`, and the HTTP API, MCP tools, SDK and CLI
+routing under Interfaces above.
+
+**@MadaraUchiha-314** wrote, on § Persisted formats
+([review comment](https://github.com/MadaraUchiha-314/the-loop/pull/567#discussion_r4836068794)):
+
+Along with the invisible agent marker comment, it should also have another invisible
+comment indicating that this comment is the ownership comment. Principle: any comment
+that the-loop expects to see on a work item and parses for its business logic should
+have a clear indication, using invisible comments, of what the comment is for.
+
+Applied: § Persisted formats now states the two invisible markers and the rule.

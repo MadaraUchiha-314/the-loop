@@ -314,6 +314,39 @@ so that the hand-written hand-off recipe does not mislead me.
    of its rules stand, and why a checkpoint commit made by an operator's command is
    not the daemon committing on the operator's behalf.
 
+### Requirement 10 — the same verbs over the HTTP API and as MCP tools
+
+> Added at the design gate, at the author's request on
+> [pull request #567](https://github.com/MadaraUchiha-314/the-loop/pull/567#discussion_r4836052477).
+> The first version of this file put these surfaces out of scope.
+
+**User story:** As an operator who drives the-loop through its service, the SDK or an
+agent, I want to save, resume and inspect a work item there too, so that the move does
+not need a shell on the machine.
+
+#### Acceptance criteria (EARS)
+
+1. The system's HTTP API SHALL provide one operation for each of `checkpoint save`,
+   `checkpoint resume` and `checkpoint show`, with the inputs of the CLI verb,
+   including `--all`, `--wait` and `--take-over`.
+2. The system's MCP interface SHALL provide one tool for each of `checkpoint save`,
+   `checkpoint resume` and `checkpoint show`.
+3. The MCP `resume` tool SHALL NOT accept a take-over. WHEN a caller needs to take an
+   item from an instance that is marked `working` THEN it SHALL use the CLI or the HTTP
+   API.
+4. WHEN an operation runs over the HTTP API or as an MCP tool THEN the system SHALL
+   apply the same rules and produce the same result as the CLI verb, and SHALL return,
+   as structured data, every fact that the CLI verb prints.
+5. WHEN an operation fails for a work item THEN the response SHALL name the item, the
+   checkout or session, and the reason, and SHALL NOT report success.
+6. The authored API contract SHALL describe the three operations, and the served API
+   SHALL match it.
+7. WHEN a service is running THEN the CLI verbs SHALL run through it, as the other
+   service-routed verbs do, and SHALL otherwise run in-process.
+8. WHEN the service runs as a manager of several instances THEN each operation SHALL
+   accept the instance to act on, as the other keyed operations do.
+9. The system's SDK SHALL expose the three operations.
+
 ## Non-functional requirements
 
 - **Observability.** Each save, resume, take-over and stand-down SHALL emit an event to
@@ -322,8 +355,9 @@ so that the hand-written hand-off recipe does not mislead me.
   SHALL say when a limit was reached.
 - **No new transport.** The verbs SHALL use git and the ticket only. They SHALL need no
   gateway, no shared store and no file copied by hand.
-- **No daemon commits.** Only the `checkpoint save` verb, run by an operator, SHALL
-  create a checkpoint commit. No event and no background process SHALL create one.
+- **No daemon commits.** Only an explicit `checkpoint save` request SHALL create a
+  checkpoint commit: the CLI verb, the HTTP operation or the MCP tool. No event and no
+  background process SHALL create one.
 - **Strings and prompts.** The resumed message SHALL be a prompt file, and every text
   the verbs post or print SHALL come from the strings catalogue (issue-540).
 - **Existing verbs keep their meaning.** `sessions pause`, `sessions resume` and
@@ -332,7 +366,11 @@ so that the hand-written hand-off recipe does not mislead me.
 ## Security considerations
 
 - **Actors & trust.** The operator who runs a `checkpoint` verb is trusted: they hold
-  the machine and its credentials. Everything read from GitHub or Jira is untrusted
+  the machine and its credentials. A caller of the HTTP API is trusted as far as the
+  service's existing posture goes: the service has no authentication of its own,
+  listens on loopback by default, and relies on the gateway in front of it. An MCP
+  caller is an agent, and is trusted less: it may save and resume, and it may not take
+  an item over. Everything read from GitHub or Jira is untrusted
   until checked: any comment on the work item, including one that carries the
   ownership marker; the contents of a pushed branch, including `work-item-state.json`;
   and the names of repositories and branches found in either.
@@ -366,6 +404,11 @@ so that the hand-written hand-off recipe does not mislead me.
   8. WHEN a pushed `work-item-state.json` names a harness, model or effort that this
      instance's configuration does not allow THEN `resume` SHALL refuse to start the
      session with it.
+  9. WHEN an MCP caller asks `resume` to take an item over THEN the system SHALL
+     refuse, whatever the input says.
+  10. WHEN a `checkpoint` operation arrives over the HTTP API or as an MCP tool THEN
+      the system SHALL record it in the audit trail that the service keeps for its
+      other changing operations.
 - **Fail closed.**
   - IF ownership cannot be read THEN the instance does not act on the item
     (Requirement 7.8).
@@ -383,8 +426,8 @@ so that the hand-written hand-off recipe does not mislead me.
 - Moving the daemon's own configuration, the poll ledgers, standing sessions or
   anything else under `portable/` and `local/`. The manual recipe still covers
   `portable/`.
-- Exposing the `checkpoint` verbs over HTTP, MCP or a ticket keyword. They are CLI
-  verbs in this work item.
+- Exposing the `checkpoint` verbs as a ticket keyword or in the dashboard. They are
+  CLI verbs, HTTP operations and MCP tools in this work item (Requirement 10).
 - Making a later gate refuse a branch whose head is a checkpoint commit. This work item
   makes the commit recognisable; acting on that elsewhere is a follow-up.
 - Ending the paused sessions and removing the checkouts on the saving machine. The
@@ -431,3 +474,11 @@ check. This is a lease or ownership construct.
 Carried into `design.md` as the ownership lifecycle: the check runs at daemon start for
 every item the instance holds, and before each event delivery, session start and
 respawn (Requirement 7.3).
+
+**@MadaraUchiha-314** wrote, on `design.md` § API and schema
+([review comment](https://github.com/MadaraUchiha-314/the-loop/pull/567#discussion_r4836052477)):
+
+What!! I want APIs and MCPs as well pls. Add it to req and update the design
+
+Carried into this file as Requirement 10, abuse cases 9 and 10, and the changed
+out-of-scope line.
