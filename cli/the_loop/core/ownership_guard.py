@@ -1,0 +1,769 @@
+"""The ownership guard: may this instance act on this work item now? (issue-566)
+
+One decision, asked before every act the daemon makes for a work item — an
+event delivered, a reaction, a session started or respawned, a paste that is
+not an event. It answers with one of four outcomes:
+
+``ACT``
+    The ownership comment names this instance in the state ``working`` (or the
+    item has no comment and no session yet, so there is nothing to confirm).
+``SAVED_HERE``
+    This instance saved the item. Known from the local record alone: refusing
+    costs no provider read (R5).
+``OWNED_ELSEWHERE``
+    The comment names another instance. The first check that finds this
+    **stands down**: it records the standing, pauses the item's sessions,
+    writes nothing to the ticket and emits ``checkpoint.stood_down`` (R7.4–R7.7).
+    Every later check refuses from the local record, with no provider read.
+``UNREADABLE``
+    Ownership could not be read. Fail closed (R7.8): nothing is done, and the
+    next check reads again.
+
+**What a check reads.** The known ownership comment plus the comments changed
+since this process's last read of the item: two requests, enough to see a
+take-over (an edit of the known comment) and a second ownership comment (a
+changed comment). A full read is made when asked for, when no comment id is
+known, when this process has not read the item before, and — inside the lease
+store — when the known comment is gone or the provider cannot list by change
+time. The cursor is the provider's clock and is kept in this process only: a
+restarted daemon reads every item in full at its start, so nothing is lost by
+not trusting a time written by another process.
+
+**What a check may write.** An item this instance holds a live session for and
+that has no ownership comment gets one, naming this instance ``working`` (R4.1;
+an item from before this change is migrated the same way). When this instance is
+the owner and the checkouts it holds differ from the comment's list, the list is
+edited in place (R4.5). A saved or stood-down instance never writes.
+
+**The lock.** :meth:`OwnershipGuard.acting` holds the item's lock
+(:func:`the_loop.ownership_local.item_lock`) from the check until the caller's
+act is done, so ``checkpoint save`` cannot mark the item saved in between. A
+nested ``acting`` in the same thread reuses the admission and reads nothing. A
+caller that cannot wait for the lock (the event intake, while a worker is in the
+middle of a delivery for the same item) gets a decision made without it: the
+same reads, and no write of any kind — the next locked check does those.
+
+Spec: docs/specs/issue-566/design.md § The ownership check and its lifecycle.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import threading
+import time
+from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Tuple, Union
+
+from .. import checkpoint_git, eventlog, ownership, ownership_local
+from ..cli_config import DEFAULT_INSTANCE_NAME
+from ..ownership import Checkout, Lease
+from ..sessions.refs import origin_repository
+from ..sessions.registry import Session, SessionRegistry, WorkItemRef
+from .lease import LeaseRead, LeaseStore, store_for
+
+logger = logging.getLogger("the-loop.ownership-guard")
+
+__all__ = [
+    "ACT",
+    "DROP_REASONS",
+    "LEASE_PROVIDERS",
+    "OWNED_ELSEWHERE",
+    "REASON_NOT_OWNER",
+    "REASON_SAVED",
+    "REASON_UNREADABLE",
+    "SAVED_HERE",
+    "UNREADABLE",
+    "Decision",
+    "OwnershipGuard",
+    "StoreFactory",
+    "check_at_start",
+    "check_item",
+    "guard_for",
+    "lease_instance_name",
+    "pause_item_sessions",
+    "resume_item_sessions",
+]
+
+ACT = "act"
+SAVED_HERE = "saved-here"
+OWNED_ELSEWHERE = "owned-elsewhere"
+UNREADABLE = "unreadable"
+
+#: The reason a refused event is recorded with (``dispatch.dropped``).
+REASON_SAVED = "item-saved"
+REASON_NOT_OWNER = "not-owner"
+REASON_UNREADABLE = "ownership-unreadable"
+DROP_REASONS: Dict[str, str] = {
+    SAVED_HERE: REASON_SAVED,
+    OWNED_ELSEWHERE: REASON_NOT_OWNER,
+    UNREADABLE: REASON_UNREADABLE,
+}
+
+#: The ticket systems that keep an ownership comment. A work item on any other
+#: provider has no lease to read and is not guarded.
+LEASE_PROVIDERS = ("github", "jira")
+
+#: How long a daemon thread waits for an item's lock before it decides without
+#: it. ``checkpoint save`` holds the lock while it waits for running turns.
+DEFAULT_LOCK_TIMEOUT = 120.0
+
+#: Builds the lease store for one work item's ticket system.
+StoreFactory = Callable[[WorkItemRef], LeaseStore]
+Ref = Union[str, WorkItemRef]
+
+
+def lease_instance_name(name: str) -> str:
+    """The name an instance takes in the ownership comment.
+
+    Its configured ``instance.name``; an instance with none is ``default``
+    (:data:`the_loop.cli_config.DEFAULT_INSTANCE_NAME`), the name an unnamed
+    instance already takes on the gateway. One unnamed instance therefore works
+    as before. Two unnamed instances would read as one owner, which is why
+    ``checkpoint resume`` asks for a name before it moves an item.
+    """
+    return (name or "").strip() or DEFAULT_INSTANCE_NAME
+
+
+@dataclass(frozen=True)
+class Decision:
+    """What one check answered for one work item."""
+
+    outcome: str
+    ref: str
+    #: This instance, as the lease names it.
+    instance: str = ""
+    #: The instance the lease names, when that is known.
+    owner: str = ""
+    #: Why, for the log. Never posted anywhere.
+    detail: str = ""
+    #: The lease as read by this check; ``None`` when it was decided without one.
+    read: Optional[LeaseRead] = field(default=None, compare=False, repr=False)
+    #: Whether the item's lock was held. Without it nothing was written.
+    locked: bool = True
+
+    @property
+    def act(self) -> bool:
+        return self.outcome == ACT
+
+    @property
+    def reason(self) -> str:
+        """The dropped-event reason; ``""`` when the instance may act."""
+        return DROP_REASONS.get(self.outcome, "")
+
+
+def pause_item_sessions(registry: SessionRegistry, ref: Ref) -> bool:
+    """Pause every live session of the item; False when none was running.
+
+    A work item's record carries the status its pull requests' sessions are
+    delivered under, so pausing the record holds all of them. The caller holds
+    the item's lock.
+    """
+    return registry.pause(ref) is not None
+
+
+def resume_item_sessions(registry: SessionRegistry, ref: Ref) -> bool:
+    """Un-pause the item's sessions; False when none was paused."""
+    return registry.resume(ref) is not None
+
+
+# -- what this process remembers of each item ------------------------------------------
+
+
+@dataclass
+class _Memo:
+    #: The provider's clock at this process's last read: the next read's ``since``.
+    cursor: str = ""
+    #: Whether that read found an ownership comment, and the checkouts it listed.
+    has_comment: bool = False
+    checkouts: Tuple[Checkout, ...] = ()
+    #: The last ``ACT`` made on a provider read, and when (``time.monotonic``).
+    admitted: Optional[Decision] = None
+    admitted_at: float = 0.0
+
+
+_MEMOS: Dict[Tuple[str, str], _Memo] = {}
+_NO_CONFIG: Mapping[str, Any] = {}
+_MEMOS_LOCK = threading.Lock()
+#: Per thread: the items it holds the lock of on an ``ACT``, by memo key.
+_HELD = threading.local()
+
+
+def _as_ref(ref: Ref) -> WorkItemRef:
+    return ref if isinstance(ref, WorkItemRef) else WorkItemRef.parse(str(ref))
+
+
+def _default_branch_of(path: str) -> Optional[str]:
+    """The branch checked out at ``path``; ``None`` when that cannot be told."""
+    if not path or not Path(path).is_dir():
+        return None
+    try:
+        return checkpoint_git.status(path).branch
+    except (checkpoint_git.CheckpointGitError, OSError, ValueError) as exc:
+        logger.debug("could not read the branch of %s: %s", path, exc)
+        return None
+
+
+class OwnershipGuard:
+    """The check, for every work item of one instance on this machine.
+
+    ``registry`` is the instance's session registry (the local ownership records
+    and the item locks live beside it). ``instance`` is its configured name, or
+    a callable that returns it as it is now. ``stores`` builds the lease store
+    of a work item; the default is :func:`the_loop.core.lease.store_for` over
+    ``config``, the CLI config document or a callable that returns it.
+    """
+
+    def __init__(
+        self,
+        registry: SessionRegistry,
+        *,
+        instance: Union[str, Callable[[], str]] = "",
+        stores: Union[StoreFactory, LeaseStore, None] = None,
+        config: Union[Mapping[str, Any], Callable[[], Mapping[str, Any]], None] = None,
+        branch_of: Optional[Callable[[str], Optional[str]]] = None,
+        lock_timeout: float = DEFAULT_LOCK_TIMEOUT,
+    ):
+        self.registry = registry
+        self._instance = instance
+        self._config = config
+        if isinstance(stores, LeaseStore):
+            fixed = stores
+            self._stores: Optional[StoreFactory] = lambda _ref: fixed
+        else:
+            self._stores = stores
+        self._branch_of = branch_of or _default_branch_of
+        self.lock_timeout = lock_timeout
+        # One default store per ticket system and config document: a provider
+        # remembers the-loop's own login, which is a request to look up.
+        self._default_stores: Dict[str, LeaseStore] = {}
+        self._default_config_id: Optional[int] = None
+
+    # -- who and where -------------------------------------------------------------
+
+    @property
+    def instance(self) -> str:
+        """This instance, as the ownership comment names it."""
+        name = self._instance() if callable(self._instance) else self._instance
+        return lease_instance_name(str(name or ""))
+
+    def config(self) -> Mapping[str, Any]:
+        value = self._config() if callable(self._config) else self._config
+        # The document itself, never a copy: the default stores are kept for as
+        # long as it is the same object.
+        return _NO_CONFIG if value is None else value
+
+    def store(self, ref: Ref) -> LeaseStore:
+        """The lease store of ``ref``'s ticket system. May raise."""
+        item = _as_ref(ref)
+        if self._stores is not None:
+            return self._stores(item)
+        config = self.config()
+        if self._default_config_id != id(config):
+            self._default_stores.clear()
+            self._default_config_id = id(config)
+        found = self._default_stores.get(item.provider)
+        if found is None:
+            # Looked up through the module, so a test suite replaces one name.
+            found = self._default_stores[item.provider] = store_for(item, config)
+        return found
+
+    def _key(self, item: WorkItemRef) -> Tuple[str, str]:
+        return (str(Path(self.registry.root).resolve()), item.ref)
+
+    def _memo(self, item: WorkItemRef) -> _Memo:
+        key = self._key(item)
+        with _MEMOS_LOCK:
+            memo = _MEMOS.get(key)
+            if memo is None:
+                memo = _MEMOS[key] = _Memo()
+            return memo
+
+    def tracks(self, ref: Ref) -> bool:
+        """Whether this instance has anything of the item to stand down from: a
+        live session record, or a recorded standing."""
+        item = _as_ref(ref)
+        return (
+            self.registry.find_by_work_item(item) is not None
+            or ownership_local.load(self.registry, item).known
+        )
+
+    # -- the check -----------------------------------------------------------------
+
+    @contextmanager
+    def acting(
+        self,
+        ref: Ref,
+        *,
+        full: bool = False,
+        fresh_for: float = 0.0,
+        refresh: bool = False,
+        wait: Optional[float] = None,
+    ) -> Iterator[Decision]:
+        """Check ``ref`` and hold its lock for the body of the ``with``.
+
+        The body acts only when the decision says so (:attr:`Decision.act`).
+
+        ``full`` reads every comment. ``fresh_for`` accepts an ``ACT`` this
+        process made on a provider read at most that many seconds ago — the
+        worker's check of an event the intake just checked; the local standing
+        is read again all the same, so a save in between is seen. ``refresh``
+        checks again inside a body that already holds an admission. ``wait`` is
+        how long to wait for the lock (default :attr:`lock_timeout`); when it
+        is not free in time the decision is made without it and
+        :attr:`Decision.locked` is false.
+
+        Never raises for a failed check: that is ``UNREADABLE``.
+        """
+        item = _as_ref(ref)
+        key = self._key(item)
+        held: Dict[Tuple[str, str], Decision] = _HELD.__dict__.setdefault("items", {})
+        outer = held.get(key)
+        if outer is not None:
+            # This thread was admitted for the item already, and holds its lock
+            # when that admission does.
+            if refresh:
+                held[key] = self._decide(
+                    item, locked=outer.locked, full=full, fresh_for=0.0
+                )
+            yield held[key]
+            return
+        with ExitStack() as stack:
+            locked = True
+            try:
+                stack.enter_context(
+                    ownership_local.item_lock(
+                        self.registry,
+                        item,
+                        timeout=self.lock_timeout if wait is None else wait,
+                    )
+                )
+            except ownership_local.ItemLockTimeout:
+                locked = False
+            decision = self._decide(item, locked=locked, full=full, fresh_for=fresh_for)
+            if decision.act:
+                # Also without the lock: what the body calls must not wait for
+                # a lock its own caller decided not to wait for.
+                held[key] = decision
+            try:
+                yield decision
+            finally:
+                held.pop(key, None)
+
+    def check(
+        self,
+        ref: Ref,
+        *,
+        full: bool = False,
+        fresh_for: float = 0.0,
+        wait: Optional[float] = None,
+    ) -> Decision:
+        """One check, with the lock held only for the check itself.
+
+        For a caller that reports the answer, or that only wants the standing
+        and the comment brought up to date. A caller that acts on the answer
+        uses :meth:`acting`.
+        """
+        with self.acting(
+            ref, full=full, fresh_for=fresh_for, refresh=True, wait=wait
+        ) as decision:
+            return decision
+
+    def check_all(self, *, full: bool = True) -> Dict[str, Decision]:
+        """Check every work item this instance holds a live session record for.
+
+        The check at daemon start (R7.3, and the review comment on Requirement
+        7): a full read of each item, before any event is accepted. An item
+        another instance took is stood down here. One item's failure is that
+        item's ``UNREADABLE`` and never the caller's exception.
+        """
+        results: Dict[str, Decision] = {}
+        try:
+            sessions = self.registry.list_sessions()
+        except Exception:  # noqa: BLE001 — a start-up check never stops the daemon
+            logger.exception("could not list the sessions to check their ownership")
+            return results
+        for session in sessions:
+            if not session.is_live:
+                continue
+            ref = session.work_item.ref
+            decision = self.check(session.work_item, full=full)
+            results[ref] = decision
+            if not decision.act:
+                logger.warning(
+                    "not acting on %s: %s%s",
+                    ref,
+                    decision.reason,
+                    f" ({decision.detail})" if decision.detail else "",
+                )
+        return results
+
+    def after_act(self, ref: Ref) -> Decision:
+        """Bring the ownership comment up to date with what this instance holds.
+
+        Called after an act that may have changed it: a session start (the
+        first one creates the comment, R4.1), a pull request's session, a
+        linked pull request, a branch the session made (R4.5). Costs no provider
+        read when the comment exists and lists the checkouts held.
+        """
+        item = _as_ref(ref)
+        with self.acting(item, fresh_for=float("inf")) as decision:
+            if not decision.act or not decision.locked:
+                return decision
+            if item.provider not in LEASE_PROVIDERS:
+                return decision
+            try:
+                session = self.registry.find_by_work_item(item)
+                if session is None:
+                    return decision
+                memo = self._memo(item)
+                if not memo.has_comment:
+                    return self._claim(item, session, self.instance)
+                again = self._sync_checkouts(item, session, self.instance)
+                if again is None:
+                    return decision
+                record = ownership_local.load(self.registry, item)
+                return self._from_read(item, again, record, session, True, sync=False)
+            except Exception as exc:  # noqa: BLE001 — never the caller's failure
+                logger.exception("could not update the ownership comment of %s", ref)
+                return self._unreadable(item, str(exc), True)
+
+    # -- deciding ------------------------------------------------------------------
+
+    def _unreadable(self, item: WorkItemRef, detail: str, locked: bool) -> Decision:
+        return Decision(
+            UNREADABLE, item.ref, self.instance, detail=detail, locked=locked
+        )
+
+    def _decide(
+        self, item: WorkItemRef, *, locked: bool, full: bool, fresh_for: float
+    ) -> Decision:
+        try:
+            return self._decide_unsafe(item, locked, full, fresh_for)
+        except Exception as exc:  # noqa: BLE001 — a failed check is "do not act"
+            logger.exception("the ownership check of %s failed", item.ref)
+            return self._unreadable(item, str(exc) or exc.__class__.__name__, locked)
+
+    def _decide_unsafe(
+        self, item: WorkItemRef, locked: bool, full: bool, fresh_for: float
+    ) -> Decision:
+        me = self.instance
+        if item.provider not in LEASE_PROVIDERS:
+            return Decision(ACT, item.ref, me, locked=locked)
+        record = ownership_local.load(self.registry, item)
+        # The two silent standings are this machine's own doing and only
+        # `checkpoint resume` here ends them, so the ticket is not asked.
+        if record.standing == ownership_local.SAVED:
+            return Decision(SAVED_HERE, item.ref, me, owner=me, locked=locked)
+        if record.standing == ownership_local.STOOD_DOWN:
+            return Decision(
+                OWNED_ELSEWHERE, item.ref, me, owner=record.owner, locked=locked
+            )
+        memo = self._memo(item)
+        recent = memo.admitted
+        if (
+            fresh_for > 0
+            and recent is not None
+            and recent.instance == me
+            and time.monotonic() - memo.admitted_at <= fresh_for
+        ):
+            return replace(recent, locked=locked)
+        session = self.registry.find_by_work_item(item)
+        store = self.store(item)
+        cheap = not full and bool(record.comment_id) and bool(memo.cursor)
+        read = store.read(
+            item,
+            full=not cheap,
+            known_comment_id=record.comment_id if cheap else None,
+            since=memo.cursor if cheap else None,
+        )
+        return self._from_read(item, read, record, session, locked)
+
+    def _from_read(
+        self,
+        item: WorkItemRef,
+        read: LeaseRead,
+        record: ownership_local.OwnershipRecord,
+        session: Optional[Session],
+        locked: bool,
+        *,
+        sync: bool = True,
+    ) -> Decision:
+        me = self.instance
+        memo = self._memo(item)
+        if read.unreadable:
+            memo.admitted = None
+            return Decision(
+                UNREADABLE, item.ref, me, detail=read.reason, read=read, locked=locked
+            )
+        memo.cursor = read.cursor or memo.cursor
+        memo.has_comment = read.found
+        memo.checkouts = read.checkouts
+        tracked = session is not None or record.known
+        if read.absent:
+            if session is not None and locked:
+                # An item from before issue-566, or one whose first session
+                # start could not post: the instance that holds its session
+                # says so on the ticket.
+                return self._claim(item, session, me)
+            return self._admit(item, Decision(ACT, item.ref, me, read=read), locked)
+        if read.owner != me:
+            memo.admitted = None
+            if tracked and locked:
+                self._stand_down(item, read, me)
+            return Decision(
+                OWNED_ELSEWHERE,
+                item.ref,
+                me,
+                owner=read.owner,
+                read=read,
+                locked=locked,
+            )
+        if read.state != ownership.STATE_WORKING:
+            # The ticket says this instance saved the item, and the local record
+            # does not (it was lost, or never written): the ticket is the truth.
+            memo.admitted = None
+            if tracked and locked:
+                ownership_local.mark_saved(
+                    self.registry,
+                    item,
+                    owner=me,
+                    lease_state=read.state,
+                    comment_id=read.comment_id,
+                )
+                pause_item_sessions(self.registry, item)
+            return Decision(
+                SAVED_HERE, item.ref, me, owner=me, read=read, locked=locked
+            )
+        if tracked and locked:
+            note = (
+                ownership_local.record_check
+                if record.standing == ownership_local.OWNER
+                else ownership_local.mark_owner
+            )
+            note(
+                self.registry,
+                item,
+                owner=me,
+                lease_state=read.state,
+                comment_id=read.comment_id,
+            )
+        if sync and locked and session is not None and read.full:
+            # A full read is a start-up or an on-demand check: the moment to
+            # notice a branch that changed while nobody was looking.
+            again = self._sync_checkouts(item, session, me)
+            if again is not None:
+                return self._from_read(item, again, record, session, locked, sync=False)
+        return self._admit(
+            item, Decision(ACT, item.ref, me, owner=me, read=read), locked
+        )
+
+    def _admit(self, item: WorkItemRef, decision: Decision, locked: bool) -> Decision:
+        decision = replace(decision, locked=locked)
+        memo = self._memo(item)
+        memo.admitted, memo.admitted_at = decision, time.monotonic()
+        return decision
+
+    def _stand_down(self, item: WorkItemRef, read: LeaseRead, me: str) -> None:
+        """Another instance holds the item: be silent for it from now on.
+
+        Nothing is written to the ticket (R7.5), and the checkouts and records
+        stay where they are (R7.7).
+        """
+        ownership_local.mark_stood_down(
+            self.registry,
+            item,
+            owner=read.owner,
+            lease_state=read.state,
+            comment_id=read.comment_id,
+        )
+        pause_item_sessions(self.registry, item)
+        logger.warning(
+            "%s is owned by instance %s, not by this one (%s); standing down — "
+            "its sessions are paused, and only `the-loop checkpoint resume` here "
+            "takes it back",
+            item.ref,
+            read.owner,
+            me,
+        )
+        eventlog.emit(
+            "checkpoint.stood_down",
+            level="warning",
+            work_item=item.ref,
+            instance=me,
+            owner=read.owner,
+        )
+
+    # -- writing the comment ----------------------------------------------------------
+
+    def _claim(self, item: WorkItemRef, session: Session, me: str) -> Decision:
+        """Create the ownership comment of an item this instance holds a session
+        for. When one appeared meanwhile, decide from it instead."""
+        memo = self._memo(item)
+        record = ownership_local.load(self.registry, item)
+        lease = Lease(
+            owner=me,
+            state=ownership.STATE_WORKING,
+            changed=ownership.now(),
+            checkouts=tuple(self._checkouts(session) or ()),
+        )
+        result = self.store(item).create(item, lease)
+        if result.ok:
+            read = result.read
+            memo.cursor = (read.cursor if read else "") or memo.cursor
+            memo.has_comment = True
+            memo.checkouts = lease.checkouts
+            ownership_local.mark_owner(
+                self.registry,
+                item,
+                owner=me,
+                lease_state=lease.state,
+                comment_id=result.comment_id,
+            )
+            logger.info("created the ownership comment of %s, naming %s", item.ref, me)
+            return self._admit(
+                item, Decision(ACT, item.ref, me, owner=me, read=read), True
+            )
+        if result.read is not None and result.read.found:
+            # Refused because one exists, or lost to a newer one: that comment
+            # is the lease now.
+            return self._from_read(item, result.read, record, session, True)
+        memo.admitted = None
+        return Decision(
+            UNREADABLE, item.ref, me, detail=result.reason, read=result.read
+        )
+
+    def _sync_checkouts(
+        self, item: WorkItemRef, session: Session, me: str
+    ) -> Optional[LeaseRead]:
+        """Edit the comment's checkout list when it differs from what is held.
+
+        ``None`` when nothing more is to be decided. A read to decide from when
+        the write found another owner: the caller stands down on it.
+        """
+        memo = self._memo(item)
+        local = self._checkouts(session)
+        if not local or set(local) == set(memo.checkouts):
+            return None
+        result = self.store(item).write(
+            item,
+            Lease(
+                owner=me,
+                state=ownership.STATE_WORKING,
+                changed=ownership.now(),
+                checkouts=tuple(local),
+            ),
+            expect_owner=me,
+        )
+        if result.ok:
+            read = result.read
+            memo.cursor = (read.cursor if read else "") or memo.cursor
+            memo.checkouts = tuple(local)
+            logger.info(
+                "updated the checkouts in the ownership comment of %s", item.ref
+            )
+            return None
+        if (
+            result.read is not None
+            and result.read.found
+            and (
+                result.read.owner != me or result.read.state != ownership.STATE_WORKING
+            )
+        ):
+            return result.read
+        logger.warning(
+            "could not update the checkouts in the ownership comment of %s: %s",
+            item.ref,
+            result.reason,
+        )
+        return None
+
+    def _checkouts(self, record: Session) -> Optional[List[Checkout]]:
+        """The checkouts this instance holds for the item, as the comment lists
+        them: the work item's own, then one per pull request whose session has a
+        directory of its own. ``None`` when one of them cannot be named — a
+        directory that is gone, a detached HEAD — so that a list is never
+        written with a checkout missing from it.
+        """
+        found: List[Checkout] = []
+        seen: set = set()
+        endpoints = [record] + [pr for pr in record.pull_requests if pr.is_live]
+        for endpoint in endpoints:
+            if not endpoint.cwd:
+                continue
+            key = os.path.abspath(endpoint.cwd)
+            if key in seen:
+                continue
+            seen.add(key)
+            branch = self._branch_of(endpoint.cwd)
+            if not branch:
+                return None
+            try:
+                repository = checkpoint_git.validate_repository(
+                    origin_repository(endpoint.work_item, self.config())
+                )
+                checkpoint_git.validate_ref_name(branch)
+            except ValueError as exc:
+                logger.debug("cannot name the checkout %s: %s", endpoint.cwd, exc)
+                return None
+            if endpoint is record:
+                found.append(Checkout.work_item(repository, branch))
+            else:
+                found.append(
+                    Checkout.pull_request(endpoint.work_item.number, repository, branch)
+                )
+        return found
+
+
+# -- for a caller that has a config and no dispatcher ------------------------------------
+
+
+def guard_for(
+    config: Optional[Mapping[str, Any]] = None,
+    *,
+    registry: Optional[SessionRegistry] = None,
+    stores: Union[StoreFactory, LeaseStore, None] = None,
+) -> OwnershipGuard:
+    """The guard of the instance ``config`` describes: its registry, its name as
+    the dispatcher reads it, and the lease stores of its ticket systems."""
+    from .instance import instance_config
+
+    document = dict(config or {})
+    return OwnershipGuard(
+        registry or SessionRegistry(ownership_local.local_dir(document)),
+        instance=instance_config(document).name,
+        stores=stores,
+        config=document,
+    )
+
+
+def check_item(
+    ref: Ref,
+    config: Optional[Mapping[str, Any]] = None,
+    *,
+    full: bool = True,
+    registry: Optional[SessionRegistry] = None,
+    stores: Union[StoreFactory, LeaseStore, None] = None,
+) -> Decision:
+    """Run the guard's check for one item on demand — what a verb calls before
+    it acts for the item outside the daemon. Stands down, or creates the
+    comment, exactly as the daemon's own check does."""
+    return guard_for(config, registry=registry, stores=stores).check(ref, full=full)
+
+
+def check_at_start(
+    config: Optional[Mapping[str, Any]] = None,
+    *,
+    registry: Optional[SessionRegistry] = None,
+    stores: Union[StoreFactory, LeaseStore, None] = None,
+) -> Dict[str, Decision]:
+    """The check a daemon makes before it accepts any event (R7.3): every work
+    item this instance holds a live session record for, read in full. Never
+    raises."""
+    try:
+        return guard_for(config, registry=registry, stores=stores).check_all()
+    except Exception:  # noqa: BLE001 — the daemon starts; each event checks again
+        logger.exception("the ownership check at start failed")
+        return {}

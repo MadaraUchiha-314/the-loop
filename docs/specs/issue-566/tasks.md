@@ -63,7 +63,7 @@ Each task starts with its test, which must fail before the code is written.
   - _Requirements:_ R5.4, R5.6, R7.6, R7.7
   - _Test:_ T1 — `tests/test_checkpoint_ownership.py`; T12 —
     `tests/test_state_portability.py`
-- [ ] 4. The ownership guard
+- [x] 4. The ownership guard
   - One decision for "may this instance act on this item now": the known comment plus
     the comments changed since the last check, or a full read when asked, when the
     known comment is gone, or when the provider cannot list by change time.
@@ -77,7 +77,7 @@ Each task starts with its test, which must fail before the code is written.
     and stands down at its next event", "ownership cannot be read, so nothing is
     delivered", "a second ownership comment by an authorized user is seen at the next
     event"
-- [ ] 5. Wire the guard into every path that acts on an item
+- [x] 5. Wire the guard into every path that acts on an item
   - Event intake, before the acknowledging reaction. Every paste that is not an event:
     graph assignment, owner notification, watchdog nudge, respawn. Every session start.
     Each holds the item's lock from the check until its act is done.
@@ -90,7 +90,7 @@ Each task starts with its test, which must fail before the code is written.
   - _Test:_ T2 — `tests/test_ownership_guard_integration.py`: "a saved item drops events
     and survives a daemon restart", "the first session start creates the ownership
     comment and later changes edit it in place"; T10 — `-k "no_comment or old_state"`
-- [ ] 6. The check at daemon start
+- [x] 6. The check at daemon start
   - Before the service or a standalone daemon accepts an event, a full-read check of
     every work item this instance holds a live session record for.
   - _Depends on:_ 4
@@ -138,7 +138,7 @@ Each task starts with its test, which must fail before the code is written.
     session receives a prompt", "resume refuses a local checkout with work the remote
     lacks", "resume with no ownership comment and no local checkout starts from the
     ticket"; T8 — abuse cases 2, 3, 5, 7, 8 and the lost lease write
-- [ ] 10. `show`
+- [x] 10. `show`
   - The same full read and decision as `resume`, with no write: the lease, a duplicate
     if one exists, this instance's sessions and checkouts, and what `resume` would do.
     One JSON document on request.

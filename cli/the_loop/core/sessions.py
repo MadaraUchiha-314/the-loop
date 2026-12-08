@@ -592,6 +592,25 @@ def _record_pull_request_in_state(
     link.on_pr_linked(work_item, pr, record.cwd)
 
 
+def _refresh_ownership(
+    work_item: WorkItemRef, config: Optional[dict], registry: SessionRegistry
+) -> None:
+    """Bring the ownership comment's checkout list up to date (issue-566, R4.5).
+
+    A pull request is linked by the session that just opened it, which is also
+    the moment its branch exists. Only the owner writes: the guard checks first,
+    and an instance that saved the item or lost it to another changes nothing.
+    Best-effort, like the state entry above — a ticket that cannot be reached
+    never fails the link.
+    """
+    from . import ownership_guard
+
+    try:
+        ownership_guard.guard_for(config, registry=registry).after_act(work_item)
+    except Exception:  # noqa: BLE001 — the link is recorded either way
+        logger.exception("could not refresh the ownership comment of %s", work_item.ref)
+
+
 def link_pull_request(
     ref: str,
     pull_request: str,
@@ -648,6 +667,7 @@ def link_pull_request(
     # reads it. Best-effort and idempotent: the session that opened the pull
     # request re-runs this step, and a second call writes nothing.
     _record_pull_request_in_state(work_item, pr, config, registry)
+    _refresh_ownership(work_item, config, registry)
     text = (
         strings.t("core.sessions.link-pr.linked", pr=pr.ref, ref=work_item.ref)
         if linked

@@ -446,6 +446,12 @@ def _run_locked(
     dispatcher, routing = _build_dispatcher(
         cli_config.load_routing_config(_config_path())
     )
+    # Before the first poll (issue-566, R7.3): every work item this instance
+    # holds a session for is checked against its ownership comment, read in
+    # full. An item another instance took while this machine was away is stood
+    # down here, before any event can reach it. Never raises: an item whose
+    # ownership cannot be read is simply not acted on until a check succeeds.
+    dispatcher.ownership.check_all()
 
     # Rebuilds the mutable plan (providers + interval) from the config file.
     # Used once for the initial plan and again by the Reloader on each edit,
