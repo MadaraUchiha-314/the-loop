@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-566",
-  "currentNode": "reviewer-briefing",
+  "currentNode": "code-quiz",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -181,8 +181,16 @@
     },
     "reviewer-briefing": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-08T12:37:42+00:00",
+      "exitedAt": "2026-12-08T12:38:25+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "code-quiz": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-08T12:38:25+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -424,7 +432,11 @@
     }
   },
   "forced": [],
-  "parked": null,
+  "parked": {
+    "node": "code-quiz",
+    "reason": "awaiting a human",
+    "since": "2026-12-08T12:38:25+00:00"
+  },
   "completions": {
     "brainstorming": {
       "at": "2026-12-07T06:45:53+00:00",
@@ -480,6 +492,10 @@
     },
     "capability-docs": {
       "at": "2026-12-08T12:37:42+00:00",
+      "by": "cli"
+    },
+    "reviewer-briefing": {
+      "at": "2026-12-08T12:38:25+00:00",
       "by": "cli"
     }
   },
