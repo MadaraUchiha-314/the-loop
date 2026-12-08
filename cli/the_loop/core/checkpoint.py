@@ -77,6 +77,8 @@ __all__ = [
     "CheckoutReport",
     "DEFAULT_LOCK_SECONDS",
     "DEFAULT_WAIT_SECONDS",
+    "MAX_WAIT_SECONDS",
+    "checked_wait",
     "LocalCheckout",
     "NEEDS_TAKE_OVER",
     "PROCEED",
@@ -285,12 +287,24 @@ def _checkout_endpoints(record: Session) -> List[Session]:
     return found
 
 
-def _status(path: str) -> Tuple[Optional[checkpoint_git.CheckoutStatus], str]:
+def _left_out(
+    path: Union[str, Path], config: Optional[Mapping[str, Any]]
+) -> Tuple[checkpoint_git.MachineLocalPath, ...]:
+    """What a checkpoint of the checkout at ``path`` leaves out on this
+    instance. Every verb counts changes with the same list, so a file that
+    ``save`` does not commit is not unfinished work to ``show`` or ``resume``.
+    May raise :class:`~the_loop.checkpoint_git.CheckpointGitError`."""
+    return checkpoint_git.exclusions(path, config)
+
+
+def _status(
+    path: str, config: Optional[Mapping[str, Any]] = None
+) -> Tuple[Optional[checkpoint_git.CheckoutStatus], str]:
     """The checkout's status, or ``None`` and why it has none."""
     if not Path(path).is_dir():
         return None, CHECKOUT_MISSING
     try:
-        return checkpoint_git.status(path), ""
+        return checkpoint_git.status(path, exclude=_left_out(path, config)), ""
     except checkpoint_git.CheckpointGitError as exc:
         logger.debug("could not read the checkout %s: %s", path, exc)
         return None, CHECKOUT_UNREADABLE
@@ -321,7 +335,7 @@ def local_checkouts(
         return []
     found = []
     for endpoint in _checkout_endpoints(record):
-        status, _ = _status(endpoint.cwd)
+        status, _ = _status(endpoint.cwd, config)
         found.append(
             LocalCheckout(
                 _label(record, endpoint),
@@ -501,6 +515,9 @@ def _open_store(
         return store, None
     try:
         return lease_module.store_for(item, config), None
+    except lease_module.LeaseProviderError as exc:
+        # The provider's own refusal has a sentence and a code of its own.
+        return None, LeaseRead(LEASE_UNREADABLE, reason=str(exc), code=exc.code)
     except Exception as exc:  # noqa: BLE001 — no store is "could not look"
         logger.debug("no lease store for %s: %s", item.ref, exc)
         return None, LeaseRead(
@@ -510,6 +527,17 @@ def _open_store(
                 "core.lease.read-failed", ref=item.ref, error=exc.__class__.__name__
             ),
         )
+
+
+def _host_refusal(item: WorkItemRef, config: Optional[Mapping[str, Any]]) -> str:
+    """Why this instance sends nothing to the item's host, or ``""``.
+
+    Asked at the entry of each verb, before the ticket is read: a ref names
+    its own host, and every request to a ticket carries the instance's
+    credential (:func:`the_loop.core.lease.untrusted_host`).
+    """
+    refused = lease_module.untrusted_host(item, config)
+    return "" if refused is None else str(refused)
 
 
 def _known_comment(registry: SessionRegistry, item: WorkItemRef) -> Optional[str]:
@@ -561,9 +589,14 @@ def show(
     that cannot be read is reported as such and the local facts still are.
 
     ``store``, ``registry`` and ``runner`` default to the ones ``config`` names;
-    a test hands in its own. A malformed ``ref`` raises :class:`ValueError`.
+    a test hands in its own. A malformed ``ref`` raises :class:`ValueError`,
+    and so does a ref on a host this instance is not configured for: nothing
+    is sent to it.
     """
     item = _item(ref)
+    refused = _host_refusal(item, config)
+    if refused:
+        raise ValueError(refused)
     name = this_instance(config) if instance is None else instance
     registry = registry or registry_for(config)
     read = _read_lease(item, *_open_store(item, config, store), registry)
@@ -586,7 +619,7 @@ def show(
                 )
             )
         for endpoint in _checkout_endpoints(record):
-            status, error = _status(endpoint.cwd)
+            status, error = _status(endpoint.cwd, config)
             checkouts.append(
                 CheckoutReport(
                     label=_label(record, endpoint),
@@ -755,6 +788,10 @@ def render_show(report: Union[ShowReport, Mapping[str, Any]]) -> str:
 
 #: How long ``save`` waits for a running turn to end, by default.
 DEFAULT_WAIT_SECONDS = 120.0
+#: The longest wait for a running turn that ``save`` accepts. The item's lock
+#: is held for the whole wait, and every other verb for the item on this
+#: machine waits behind it, so the wait cannot be left to the caller alone.
+MAX_WAIT_SECONDS = 1800.0
 #: How long a verb waits for the item's lock on this machine.
 DEFAULT_LOCK_SECONDS = 120.0
 _POLL_SECONDS = 1.0
@@ -768,6 +805,8 @@ OUTCOME_REFUSED = "refused"
 REASON_NO_SESSION = "no-session"
 REASON_OTHER_OWNER = "other-owner"
 REASON_UNNAMED = "unnamed"
+#: The item is on a ticket host this instance is not configured for.
+REASON_HOST = lease_module.UNTRUSTED_HOST
 REASON_LOCK = "lock-timeout"
 #: Why a verb failed after it started.
 REASON_CHECKOUT = "checkout-failed"
@@ -975,9 +1014,16 @@ class SaveReport:
 
 
 def _save_one(
-    record: Session, endpoint: Session, item: WorkItemRef, name: str
+    record: Session,
+    endpoint: Session,
+    item: WorkItemRef,
+    name: str,
+    config: Optional[Mapping[str, Any]] = None,
 ) -> SavedCheckout:
-    """Commit, push and verify one checkout. Never raises: a failure is a row."""
+    """Commit, push and verify one checkout. Never raises: a failure is a row.
+
+    ``config`` is the acting instance's: the commit leaves out the files that
+    instance keeps in the checkout, wherever its configuration puts them."""
     label = _label(record, endpoint)
     row = SavedCheckout(
         label=label, path=endpoint.cwd, repository=_repository(endpoint)
@@ -990,7 +1036,8 @@ def _save_one(
             error=strings.t("checkpoint.failure.missing"),
         )
     try:
-        before = checkpoint_git.status(path)
+        left_out = _left_out(path, config)
+        before = checkpoint_git.status(path, exclude=left_out)
         if before.branch is None:
             raise checkpoint_git.NotOnBranchError(path)
         row = replace(row, branch=checkpoint_git.validate_ref_name(before.branch))
@@ -1035,6 +1082,7 @@ def _save_one(
             work_item_ref=item.ref,
             instance=name,
             message_subject=strings.t("checkpoint.commit.subject", ref=item.ref),
+            exclude=left_out,
         )
         if commit is not None:
             row = replace(
@@ -1046,7 +1094,7 @@ def _save_one(
             pushed_head=pushed.sha,
             head_is_checkpoint=checkpoint_git.is_checkpoint_commit(path, pushed.sha),
         )
-        if checkpoint_git.changed_since_push(path, pushed.sha):
+        if checkpoint_git.changed_since_push(path, pushed.sha, exclude=left_out):
             # The turn wait ran out and the harness went on writing: what was
             # pushed is not what the checkout holds.
             return replace(
@@ -1089,6 +1137,20 @@ def _wait_for_turns(
             return True
         sleep(min(max(poll_seconds, 0.001), left))
     return False
+
+
+def checked_wait(wait_seconds: float) -> float:
+    """``wait_seconds`` as the wait for a running turn, or :class:`ValueError`:
+    a number from zero to :data:`MAX_WAIT_SECONDS`. Not-a-number is refused
+    with the rest: it compares false with every limit."""
+    wait = float(wait_seconds)
+    if wait < 0:
+        raise ValueError(strings.t("checkpoint.request.wait"))
+    if not wait <= MAX_WAIT_SECONDS:
+        raise ValueError(
+            strings.t("checkpoint.request.wait-limit", limit=f"{MAX_WAIT_SECONDS:g}")
+        )
+    return wait
 
 
 def _refused_save(item: WorkItemRef, name: str, reason: str, detail: str) -> SaveReport:
@@ -1178,10 +1240,15 @@ def save(
     refuses and has changed nothing.
 
     Every collaborator has a production default built from ``config``; a test
-    hands in its own. A malformed ``ref`` raises :class:`ValueError`.
+    hands in its own. A malformed ``ref`` raises :class:`ValueError`, and so
+    does a ``wait_seconds`` below zero or above :data:`MAX_WAIT_SECONDS`.
     """
     item = _item(ref)
+    wait_seconds = checked_wait(wait_seconds)
     name = this_instance(config) if instance is None else instance
+    refused = _host_refusal(item, config)
+    if refused:
+        return _refused_save(item, name, REASON_HOST, refused)
     if not NAME_RE.fullmatch(name or ""):
         return _refused_save(
             item, name, REASON_UNNAMED, strings.t("checkpoint.refused.unnamed")
@@ -1297,7 +1364,9 @@ def _save_locked(
     )
 
     endpoints = _checkout_endpoints(record)
-    rows = tuple(_save_one(record, endpoint, item, name) for endpoint in endpoints)
+    rows = tuple(
+        _save_one(record, endpoint, item, name, config) for endpoint in endpoints
+    )
 
     def report(outcome: str, reason: str = "", detail: str = "", **more: Any):
         return SaveReport(
@@ -1396,7 +1465,18 @@ def render_save(report: Union[SaveReport, Mapping[str, Any]]) -> str:
             )
         )
     for checkout in doc.get("checkouts") or ():
-        if not checkout["ok"]:
+        if checkout["ok"]:
+            lines.append(
+                strings.t(
+                    "checkpoint.save.checkout",
+                    label=checkout["label"],
+                    repository=checkout["repository"] or "-",
+                    branch=checkout["branch"],
+                    head=checkout["pushedHead"],
+                    commit=_yes_no(checkout["checkpointCommit"]),
+                )
+            )
+        else:
             lines.append(
                 strings.t(
                     "checkpoint.save.checkout-failed",
@@ -1407,21 +1487,13 @@ def render_save(report: Union[SaveReport, Mapping[str, Any]]) -> str:
                     error=checkout["error"],
                 )
             )
-            continue
-        lines.append(
-            strings.t(
-                "checkpoint.save.checkout",
-                label=checkout["label"],
-                repository=checkout["repository"] or "-",
-                branch=checkout["branch"],
-                head=checkout["pushedHead"],
-                commit=_yes_no(checkout["checkpointCommit"]),
-            )
-        )
-        lines += [
-            strings.t("checkpoint.save.untracked", path=path)
-            for path in checkout.get("untrackedAdded") or ()
-        ]
+        # Listed for every checkout that was pushed, also one that failed
+        # after the push: those files are on the remote either way.
+        if checkout.get("pushedHead"):
+            lines += [
+                strings.t("checkpoint.save.untracked", path=path)
+                for path in checkout.get("untrackedAdded") or ()
+            ]
     if doc["ok"] and doc.get("alreadySaved"):
         lines.append(strings.t("checkpoint.save.result.already", ref=ref))
     elif doc["ok"]:
@@ -1874,6 +1946,11 @@ class _Resume:
 
     def run(self) -> ResumeReport:
         item, name = self.item, self.name
+        # Before everything, the scope check included: nothing of an item on
+        # a host this instance does not trust is read, here or on the ticket.
+        untrusted = _host_refusal(item, self.config)
+        if untrusted:
+            return self.refused(REASON_HOST, untrusted)
         if not NAME_RE.fullmatch(name or ""):
             return self.refused(REASON_UNNAMED, strings.t("checkpoint.refused.unnamed"))
         # The scope check comes first: before the ticket is read, and before
@@ -2148,7 +2225,7 @@ class _Resume:
                 error=strings.t("checkpoint.resume.checkout.not-named"),
             )
         try:
-            status = checkpoint_git.status(local)
+            status = checkpoint_git.status(local, exclude=_left_out(local, self.config))
             if status.branch is None:
                 raise checkpoint_git.NotOnBranchError(Path(local))
             branch = checkpoint_git.validate_ref_name(status.branch)
@@ -2245,10 +2322,11 @@ class _Resume:
                 prepared = PREPARED_CLONED
             checkout = path
             row = replace(row, path=str(checkout))
+            left_out = _left_out(checkout, self.config)
             moved = checkpoint_git.fetch_and_fast_forward(
-                checkout, branch, timeout=self.git_seconds
+                checkout, branch, timeout=self.git_seconds, exclude=left_out
             )
-            status = checkpoint_git.status(checkout)
+            status = checkpoint_git.status(checkout, exclude=left_out)
         except checkpoint_git.LocalWorkWouldBeLostError:
             return replace(
                 row,
@@ -3556,15 +3634,16 @@ def save_items(
     :meth:`SaveReport.to_dict` document per selected item.
 
     ``wait_seconds`` bounds the wait for a running turn; ``None`` is the
-    default of :data:`DEFAULT_WAIT_SECONDS`. A bad argument raises
+    default of :data:`DEFAULT_WAIT_SECONDS`, and :data:`MAX_WAIT_SECONDS` is
+    the most it may be. A bad argument raises
     :class:`ValueError`. An item whose save raised is reported with the
     outcome :data:`OUTCOME_ERROR`; its ``detail`` names the kind of error, and
     the error's own text goes to the log.
     """
     ref = _selected(work_item, all_items)
-    wait = DEFAULT_WAIT_SECONDS if wait_seconds is None else float(wait_seconds)
-    if wait < 0:
-        raise ValueError(strings.t("checkpoint.request.wait"))
+    # Judged here as well as in ``save``: before the selection, so that a bad
+    # wait is refused when nothing is selected too, and before any item is saved.
+    wait = checked_wait(DEFAULT_WAIT_SECONDS if wait_seconds is None else wait_seconds)
     name = this_instance(config)
     return _each_item(
         [ref] if ref else select_for_save(config=config),

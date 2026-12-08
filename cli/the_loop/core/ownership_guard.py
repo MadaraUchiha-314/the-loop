@@ -697,7 +697,17 @@ class OwnershipGuard:
         retry: bool,
     ) -> LeaseRead:
         """One read of the lease, within ``deadline`` or with retries."""
-        store = self.store(item)
+        try:
+            store = self.store(item)
+        except LeaseProviderError as exc:
+            # No store for this item at all (its host is not one of this
+            # instance's): an answer, not a fault to log with a traceback.
+            return LeaseRead(
+                READ_UNREADABLE,
+                reason=str(exc),
+                code=exc.code,
+                transient=exc.transient,
+            )
 
         def once() -> LeaseRead:
             return store.read(item, full=full, known_comment_id=known, since=since)

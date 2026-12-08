@@ -1250,7 +1250,7 @@ only by the recipe below, or not at all:
 | [Standing sessions](/cli/commands/standing) | They do not move. They belong to no work item; declare them in the CLI config of the new machine |
 | Harness transcripts and conversations | They do not move. A session on another machine starts a new conversation and reads the thread |
 | Files that git ignores in a checkout, such as build output and `.env` files | They do not move. A checkpoint commit holds tracked changes and untracked files that git does not ignore |
-| The event log and the-loop's own files in a checkout (`.the-loop/local/`) | They do not move. They describe one machine |
+| The event log and the-loop's own files in a checkout (`.the-loop/local/`, an env file, the CLI config, a state root you placed in the checkout) | They do not move. They describe one machine, and a checkpoint commit leaves them out whether or not git ignores them ([the list](/cli/commands/checkpoint#save)) |
 
 ### The manual recipe
 

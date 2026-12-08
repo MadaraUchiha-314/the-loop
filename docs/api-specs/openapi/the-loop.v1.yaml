@@ -1340,6 +1340,20 @@ paths:
         selects every work item this instance owns and has a session for. One
         item's failure does not stop the others.
 
+        `waitSeconds` is at most 1800 (30 minutes): the work item is locked on the
+        instance for the whole wait. A larger value is refused (422) and nothing
+        is read or changed.
+
+        A work item on a host this instance is not configured for is refused as an
+        item (`reason: untrusted-host`), and nothing is sent to that host. The
+        configured hosts are github.com, the instance's own GitHub host, and its
+        Jira site.
+
+        A checkpoint commit leaves out the files the instance itself keeps in the
+        checkout: its state root except `portable/`, its session registry, its
+        event log, its env file and its CLI config, wherever the configuration
+        puts them, and everything in `.the-loop/` that is not the project's.
+
         The status says what the CLI's exit code says: `200` only when every
         selected item succeeded, `409` when any did not. An empty selection under
         `all` is `200` with no items. The operation is recorded in the event log as
@@ -1474,7 +1488,8 @@ paths:
         what `resume` would do on this instance. Changes nothing, on the ticket or
         on this machine, and contacts no git remote.
 
-        400 on a malformed ref. A ticket that cannot be read is still `200`: the
+        400 on a malformed ref, and on a ref whose host this instance is not
+        configured for: nothing is sent to that host. A ticket that cannot be read is still `200`: the
         document says `lease.status: unreadable` with the `reason`, and
         `resume.decision: unreadable`. The CLI verb exits non-zero for that
         document.
@@ -2944,9 +2959,10 @@ components:
           anyOf:
           - type: number
             minimum: 0
+            maximum: 1800
           - type: 'null'
           title: Waitseconds
-          description: The bound on the wait for a running turn. Absent means 120.
+          description: The bound on the wait for a running turn. Absent means 120. At most 1800.
         instance:
           type: string
           title: Instance

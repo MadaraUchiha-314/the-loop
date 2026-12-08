@@ -90,6 +90,19 @@ machine left behind to stay silent without being told.
     effort.** The pushed `work-item-state.json` names them, and it is a file anyone with
     push access can write. `resume` refuses to start a session with a choice this
     instance's configuration does not allow. A normal start falls back to the default.
+13. **The verbs send the token only to a configured host.** A ref names its own host.
+    The three verbs, the lease store and the ownership check refuse a work item whose
+    host is not github.com, the instance's own GitHub host or its Jira site. They refuse
+    before a client is built, so no request carries the token to a host a caller named.
+14. **A checkpoint commit leaves out the instance's own files by where the
+    configuration puts them.** A fixed list names the default places under
+    `.the-loop/`. `save` adds the state root except `portable/`, the session registry,
+    the event log, the env file and the CLI config of the acting instance, each when it
+    is in the checkout. Everything else in `.the-loop/` is left out unless it is a
+    project file or the branch tracks it. `save` does not scan project files for
+    secrets. It lists every untracked file it pushed.
+15. **The wait for a running turn is at most 30 minutes.** The item's lock is held for
+    the wait, so a caller cannot hold it without limit.
 
 ## The accepted risk
 

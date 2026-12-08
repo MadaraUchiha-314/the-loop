@@ -133,13 +133,9 @@ def trusted_hosts(config: Optional[Mapping[str, Any]]) -> List[str]:
     Nothing a caller names can add to it (issue-447 A3): a token sent to
     ``https://<any host>/api/v3`` would be a token handed to whoever runs it.
     """
-    from ..ghhost import github_host
+    from ..ghhost import trusted_hosts as configured_hosts
 
-    hosts = [DEFAULT_GITHUB_HOST]
-    own = github_host(dict(config or {}))
-    if own and own not in hosts:
-        hosts.append(own)
-    return hosts
+    return configured_hosts(config)
 
 
 def _trusted(ref: WorkItemRef, config: Optional[Mapping[str, Any]]) -> WorkItemRef:

@@ -25,14 +25,27 @@ The messages here are for logs and tracebacks; no caller prints them.
 
 from __future__ import annotations
 
+import fnmatch
 import os
 import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Tuple, Union
+from typing import (
+    Any,
+    Dict,
+    List,
+    Mapping,
+    NamedTuple,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+)
 
+from . import cli_config
 from .instance import NAME_RE as INSTANCE_NAME_RE
+from .state import layout_from_config
 
 __all__ = [
     "CHECKPOINT_TRAILER",
@@ -40,6 +53,7 @@ __all__ = [
     "INVALID_CODES",
     "LOCAL_TIMEOUT",
     "MACHINE_LOCAL_PATHS",
+    "PROJECT_FILES",
     "NETWORK_TIMEOUT",
     "VALUE_KINDS",
     "CheckoutStatus",
@@ -60,7 +74,9 @@ __all__ = [
     "changed_since_push",
     "checkpoint_commit",
     "default_branch",
+    "exclusions",
     "fetch_and_fast_forward",
+    "instance_paths",
     "is_checkpoint_commit",
     "is_commit_id",
     "local_branch_unpushed",
@@ -92,11 +108,35 @@ class MachineLocalPath(NamedTuple):
     ``pattern`` is a git glob pathspec relative to the checkout's top level.
     ``untracked_only`` is for a file the project may own as well: it is left
     out only while the branch does not track it.
+
+    ``literal`` makes ``pattern`` a path taken character for character: a file,
+    or a directory with everything in it. It is the form for a path read from
+    configuration or from a directory listing, where ``*``, ``?`` or ``[`` in a
+    name must not be read as a wildcard.
+
+    With ``keep``, ``pattern`` is a directory and the entry stands for every
+    file and directory directly in it **except** the names ``keep`` lists
+    (``fnmatch`` patterns). The directory is listed each time the entry is
+    used, and each name found becomes a literal entry of its own.
     """
 
     pattern: str
     writer: str
     untracked_only: bool = False
+    literal: bool = False
+    keep: Optional[Tuple[str, ...]] = None
+
+
+#: What in ``.the-loop/`` belongs to the project and travels with a checkpoint:
+#: the portable half of the state, the files ``the-loop init`` writes for the
+#: repository, and their schemas. Names directly in the directory.
+PROJECT_FILES: Tuple[str, ...] = (
+    "portable",
+    "harness-config.yaml",
+    "collaborators.yaml",
+    "manifest.yaml",
+    "*.schema.json",
+)
 
 
 #: The files the-loop itself writes into a worktree as machine-local state or
@@ -104,9 +144,10 @@ class MachineLocalPath(NamedTuple):
 #: git ignores them**, so that no credential or machine-local file is ever
 #: pushed with a checkpoint: the ignore rules
 #: belong to the repository, and a repository that never adopted the-loop has
-#: none of them. This is the one list; nothing else decides what is left out.
-#: ``.the-loop/portable/`` is deliberately absent — it is the half of the state
-#: that travels with the work.
+#: none of them. This is the fixed list; :func:`instance_paths` adds the paths
+#: the acting instance's configuration names, and nothing else decides what is
+#: left out. ``.the-loop/portable/`` is deliberately absent — it is the half of
+#: the state that travels with the work.
 MACHINE_LOCAL_PATHS: Tuple[MachineLocalPath, ...] = (
     # state.py (StateLayout): session records, the event log's local half, and
     # `local/session-credentials/*.env`, which runner.py writes with the
@@ -137,6 +178,16 @@ MACHINE_LOCAL_PATHS: Tuple[MachineLocalPath, ...] = (
     # project's own work.
     MachineLocalPath("AGENTS.md", "codex_support.py", untracked_only=True),
     MachineLocalPath("AGENTS.override.md", "codex_support.py", untracked_only=True),
+    # The env file a CLI config in `.the-loop/` names with `env.file: .env`:
+    # the daemon's secrets. Left out even when the branch tracks it.
+    MachineLocalPath(".the-loop/.env", "the operator (env.file)", literal=True),
+    # Everything else directly in `.the-loop/` that is not the project's: the
+    # CLI config and the gateway config of one machine, and whatever a later
+    # version writes there before this list names it. A name the branch
+    # already tracks is the project's own choice and is committed.
+    MachineLocalPath(
+        ".the-loop", "the-loop (its directory)", untracked_only=True, keep=PROJECT_FILES
+    ),
 )
 
 
@@ -574,13 +625,167 @@ def _resolve(checkout: Path, rev: str) -> Optional[str]:
 
 
 def _pathspecs(checkout: Path, exclude: Sequence[MachineLocalPath]) -> List[str]:
-    """The whole tree minus the exclusions that apply to this checkout."""
+    """The whole tree minus the exclusions that apply to this checkout.
+
+    A literal entry is excluded with git's ``literal`` pathspec magic, so no
+    character of a configured or listed name is read as a wildcard.
+    """
     specs = [":(top)"]
+    top: Optional[Path] = None
     for entry in exclude:
-        if entry.untracked_only and _tracked_in_head(checkout, entry.pattern):
-            continue
-        specs.append(f":(top,glob,exclude){entry.pattern}")
+        entries: Sequence[MachineLocalPath] = (entry,)
+        if entry.keep is not None:
+            top = top or _top_level(checkout)
+            entries = _children(top, entry)
+        for one in entries:
+            if one.untracked_only and _tracked_in_head(checkout, one.pattern):
+                continue
+            magic = "top,literal,exclude" if one.literal else "top,glob,exclude"
+            specs.append(f":({magic}){one.pattern}")
     return specs
+
+
+def _top_level(checkout: Path) -> Path:
+    """The checkout's top directory, which every exclusion is relative to."""
+    shown = _run(checkout, ["rev-parse", "--show-toplevel"]).stdout
+    return Path(shown[:-1] if shown.endswith("\n") else shown)
+
+
+def _children(top: Path, entry: MachineLocalPath) -> Tuple[MachineLocalPath, ...]:
+    """One literal entry per name in the directory ``entry`` names, minus the
+    names it keeps. Nothing for a directory that is absent, and nothing for a
+    symbolic link: git records a link as one file and refuses a path beyond it.
+    """
+    directory = top / entry.pattern
+    if directory.is_symlink():
+        return ()
+    try:
+        names = sorted(os.listdir(directory))
+    except OSError:
+        return ()
+    return tuple(
+        MachineLocalPath(
+            f"{entry.pattern}/{name}", entry.writer, entry.untracked_only, literal=True
+        )
+        for name in names
+        if not any(fnmatch.fnmatchcase(name, kept) for kept in entry.keep or ())
+    )
+
+
+def _inside(top: str, path: Union[str, Path, None]) -> Optional[str]:
+    """``path`` relative to the checkout whose real top directory is ``top``,
+    or ``None`` when it is not in it. ``""`` is the top directory itself.
+
+    Both sides are compared as real paths, so a path that reaches the checkout
+    through a symbolic link is found, and one that leaves it through a link is
+    not taken for a file of the checkout.
+    """
+    if path is None or not str(path):
+        return None
+    real = os.path.realpath(os.path.expanduser(str(path)))
+    if real == top:
+        return ""
+    if not real.startswith(top.rstrip(os.sep) + os.sep):
+        return None
+    return Path(os.path.relpath(real, top)).as_posix()
+
+
+def _glob_escaped(path: str) -> str:
+    """``path`` for use inside a git glob pathspec: its own characters, never
+    wildcards."""
+    return re.sub(r"([*?\[\]\\])", r"\\\1", path)
+
+
+def instance_paths(
+    checkout: Checkout,
+    config: Optional[Mapping[str, Any]] = None,
+    *,
+    config_path: Union[str, Path, None] = None,
+) -> Tuple[MachineLocalPath, ...]:
+    """The files of the acting instance that lie in ``checkout``, by where its
+    configuration puts them. A checkpoint commit leaves them out as it leaves
+    out :data:`MACHINE_LOCAL_PATHS`.
+
+    The fixed list knows the default places. An operator can put the state
+    root, the registry, the event log and the env file anywhere, and may keep
+    the CLI config in the repository that is being worked; a repository that
+    does not ignore those files would otherwise publish them. ``config`` is the
+    CLI config document and ``config_path`` the file it was read from (the
+    default: the one this process resolves). Each of these is an entry only
+    when its real path is inside the checkout's real top directory:
+
+    * the state root (``state.root``): everything directly in it except
+      ``portable/``, and the half-written ``*.tmp`` files in ``portable/``.
+      A root that *is* ``.the-loop`` in the checkout is left to the fixed list,
+      which keeps the project's files there. A root that is the checkout's top
+      directory names only the layout's own directories and files;
+    * the session registry (``routing.registryDir``) and the event log
+      (``eventLog.path``), when they are set apart from the state root;
+    * the env file (``env.file``), which holds the daemon's secrets;
+    * the CLI config file itself — unless the branch tracks it, which makes it
+      the project's file.
+
+    Every entry is a literal path, so no character of a configured name acts
+    as a wildcard. Reads configuration and asks git for the top directory;
+    changes nothing.
+    """
+    document: Mapping[str, Any] = config or {}
+    top = os.path.realpath(_top_level(_path(checkout)))
+    source = Path(config_path or cli_config.default_cli_config_path())
+    found: List[MachineLocalPath] = []
+
+    def literal(path: Union[str, Path, None], writer: str, **more: Any) -> None:
+        inside = _inside(top, path)
+        if inside:
+            found.append(MachineLocalPath(inside, writer, literal=True, **more))
+
+    layout = layout_from_config(dict(document))
+    root = _inside(top, layout.root_path)
+    if root == "":
+        # The state root is the project's own top directory: only the names
+        # the layout itself uses can be told from the project's files.
+        for path in (
+            layout.local_dir,
+            Path(layout.event_log).parent,
+            layout.channels_dir,
+            layout.pidfile,
+            layout.poll_pidfile,
+            layout.poll_status,
+            layout.self_diagnosis,
+            layout.root_path / ".env",
+        ):
+            literal(path, "state.root")
+    elif root and root != ".the-loop":
+        found.append(
+            MachineLocalPath(root, "state.root", literal=True, keep=("portable",))
+        )
+        found.append(
+            MachineLocalPath(
+                f"{_glob_escaped(root)}/portable/*.tmp", "state.py (atomic write)"
+            )
+        )
+    routing = document.get("routing")
+    if isinstance(routing, Mapping):
+        literal(routing.get("registryDir"), "routing.registryDir")
+    event_log = document.get("eventLog")
+    if isinstance(event_log, Mapping):
+        literal(event_log.get("path"), "eventLog.path")
+    literal(cli_config.resolve_env_file(document, source), "env.file")
+    literal(source, "the CLI config", untracked_only=True)
+    return tuple(found)
+
+
+def exclusions(
+    checkout: Checkout,
+    config: Optional[Mapping[str, Any]] = None,
+    *,
+    config_path: Union[str, Path, None] = None,
+) -> Tuple[MachineLocalPath, ...]:
+    """Everything a checkpoint of ``checkout`` leaves out on the instance that
+    ``config`` describes: the fixed list and :func:`instance_paths`."""
+    return MACHINE_LOCAL_PATHS + instance_paths(
+        checkout, config, config_path=config_path
+    )
 
 
 def _tracked_in_head(checkout: Path, path: str) -> bool:
@@ -890,6 +1095,9 @@ def checkpoint_commit(
     if not tracked and not untracked:
         return None
     _run(path, ["add", "--all", "--"] + pathspecs, timeout=timeout)
+    # Listed again: a file the-loop wrote into one of its directories while
+    # the files were being added is then named, and stays out of the commit.
+    pathspecs = _pathspecs(path, exclude)
     # Read from the index rather than from the listing above, so the result
     # names what the commit really adds even if a file appeared in between.
     added = _run(

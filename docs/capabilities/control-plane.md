@@ -210,6 +210,15 @@ package — there are no install extras (owner decision, PR #162).
     same result SHALL be a tool error whose text is that document.
   - `checkpointShow` SHALL answer `200` for a ticket that cannot be read; the document
     then says `lease.status: unreadable`.
+  - **No operation SHALL send the instance's token to a host a caller names.** A work
+    item on a host the instance is not configured for (github.com, its own GitHub host,
+    its Jira site) SHALL be refused before any request: `checkpointShow` with `400`, the
+    two changing operations as an item with `reason: untrusted-host`.
+  - `waitSeconds` SHALL be at most `1800`. A larger value SHALL be refused (`422`; a
+    tool error over MCP) and SHALL change nothing.
+  - A checkpoint commit SHALL leave out the files the acting instance keeps in the
+    checkout, by where its configuration puts them
+    ([`checkpoint`](../cli/commands/checkpoint.md) lists them).
   - **The MCP tool `checkpoint_resume` SHALL NOT take an item over.** It has no
     take-over input and its binding passes none. A call that carries an input the tool
     does not declare SHALL be refused before the tool runs, so that a take-over argument

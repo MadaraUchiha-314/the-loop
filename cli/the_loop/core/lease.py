@@ -102,6 +102,7 @@ from typing import (
 from .. import ownership, strings
 from ..authz import is_authorized_on, resolve_authorized_users
 from ..ghapi import GitHubApiConfig, GitHubApiError, GitHubClient
+from ..ghhost import trusted_hosts
 from ..identity import parse_authorized_users
 from ..jiraapi import JiraApiConfig, JiraApiError, JiraClient, issue_key_for
 from ..ownership import Checkout, Lease
@@ -129,6 +130,7 @@ __all__ = [
     "PROVIDER_FAILED",
     "TIMED_OUT",
     "UNREADABLE",
+    "UNTRUSTED_HOST",
     "WRONG_PROVIDER",
     "WRITE_ABSENT",
     "WRITE_ERROR",
@@ -138,6 +140,7 @@ __all__ = [
     "WriteResult",
     "provider_for",
     "store_for",
+    "untrusted_host",
 ]
 
 DEFAULT_TIMEOUT = 30.0
@@ -166,6 +169,9 @@ NOT_CONFIGURED = "not-configured"
 NO_COMMENT_ID = "no-comment-id"
 #: The read did not finish within the time its caller allowed.
 TIMED_OUT = "timed-out"
+#: The work item is on a host this instance is not configured for. Nothing is
+#: sent there: a request would carry the instance's credential.
+UNTRUSTED_HOST = "untrusted-host"
 
 
 def _describe(code: str, detail: str, attrs: Mapping[str, Any]) -> str:
@@ -191,6 +197,14 @@ def _describe(code: str, detail: str, attrs: Mapping[str, Any]) -> str:
     if code == TIMED_OUT:
         return strings.t(
             "core.lease.error.timed-out", seconds=str(attrs.get("seconds") or "")
+        )
+    if code == UNTRUSTED_HOST:
+        return strings.t(
+            "core.lease.error.untrusted-host",
+            ref=ref,
+            host=str(attrs.get("host") or ""),
+            hosts=str(attrs.get("hosts") or ""),
+            setting=str(attrs.get("setting") or ""),
         )
     return detail or code
 
@@ -954,12 +968,20 @@ class GitHubLeaseProvider:
             GitHubApiConfig.from_cli_config(config), timeout=timeout
         )
         self.authorized = set(resolve_authorized_users(_authorized_entries(config)))
+        self.hosts = tuple(trusted_hosts(config))
 
     def _coordinates(self, ref: WorkItemRef) -> WorkItemRef:
+        """``ref``, once it is a GitHub item on a host this instance trusts.
+
+        Every method passes here before it touches the client. One provider
+        serves every item of the process, so the host is judged per call: the
+        client would build a session for any host it is handed, with the token.
+        """
         if ref.provider != "github":
             raise LeaseProviderError(
                 code=WRONG_PROVIDER, ref=ref.ref, provider=self.name
             )
+        _require_host(ref, self.hosts, _GITHUB_HOST_SETTING)
         return ref
 
     @staticmethod
@@ -1029,11 +1051,12 @@ class GitHubLeaseProvider:
     def own_account(self, ref: WorkItemRef) -> str:
         """The login the token belongs to on ``ref``'s host. Raises when GitHub
         does not say (``viewer_login`` answers ``""`` for every failure)."""
+        item = self._coordinates(ref)
         return _own_account(
             self.client,
             self.name,
-            ref.host,
-            lambda: self.client.viewer_login(ref.host),
+            item.host,
+            lambda: self.client.viewer_login(item.host),
         )
 
     def is_trusted_author(self, ref: WorkItemRef, author: str) -> bool:
@@ -1120,6 +1143,7 @@ class JiraLeaseProvider:
             raise LeaseProviderError(
                 code=NOT_CONFIGURED, ref=ref.ref, provider=self.name
             )
+        _require_host(ref, (api.site,), _JIRA_HOST_SETTING)
         try:
             return issue_key_for(ref.ref, api)
         except JiraApiError as exc:
@@ -1174,6 +1198,7 @@ class JiraLeaseProvider:
 
     def own_account(self, ref: WorkItemRef) -> str:
         """The client's own account id. Raises when Jira does not say."""
+        self._key(ref)
         return _own_account(
             self.client,
             self.name,
@@ -1194,6 +1219,57 @@ class JiraLeaseProvider:
 
 # -- choosing one ----------------------------------------------------------------------
 
+#: The setting that names the instance's own host, for the refusal's sentence.
+_GITHUB_HOST_SETTING = "integrations.github.host"
+_JIRA_HOST_SETTING = "integrations.jira.site"
+
+
+def _host_refusal(
+    ref: WorkItemRef, hosts: Sequence[str], setting: str
+) -> Optional[LeaseProviderError]:
+    known = [str(host).lower() for host in hosts if host]
+    if ref.host.lower() in known:
+        return None
+    return LeaseProviderError(
+        code=UNTRUSTED_HOST,
+        transient=False,
+        ref=ref.ref,
+        host=ref.host,
+        hosts=", ".join(known),
+        setting=setting,
+    )
+
+
+def _require_host(ref: WorkItemRef, hosts: Sequence[str], setting: str) -> None:
+    refused = _host_refusal(ref, hosts, setting)
+    if refused is not None:
+        raise refused
+
+
+def untrusted_host(
+    ref: Ref, config: Optional[Mapping[str, Any]] = None
+) -> Optional[LeaseProviderError]:
+    """Why nothing may be sent to ``ref``'s host, or ``None`` when it is one
+    this instance is configured for.
+
+    A ref is text a caller typed, or text read from a record: its host is
+    whatever that text says. A request to it carries the instance's credential,
+    so the host must be one the operator configured — for GitHub, github.com or
+    the instance's own host (:func:`the_loop.ghhost.trusted_hosts`); for Jira,
+    the configured site. A Jira item on an instance with no Jira site is not
+    judged here: the provider refuses it as not configured.
+
+    Reads configuration only. Every caller that would build a client for the
+    item asks this first, and the providers ask again on every call.
+    """
+    item = _item(ref)
+    if item.provider == "github":
+        return _host_refusal(item, trusted_hosts(config), _GITHUB_HOST_SETTING)
+    if item.provider == "jira":
+        site = JiraApiConfig.from_cli_config(dict(config or {})).site
+        return _host_refusal(item, (site,), _JIRA_HOST_SETTING) if site else None
+    return None
+
 
 def provider_for(
     ref: Ref,
@@ -1204,8 +1280,15 @@ def provider_for(
     jira_client: Optional[JiraClient] = None,
 ) -> LeaseProvider:
     """The provider for ``ref``'s ticket system; :class:`ValueError` for a
-    malformed ref or a system that keeps no lease."""
+    malformed ref or a system that keeps no lease.
+
+    A ref on a host this instance is not configured for raises
+    :class:`LeaseProviderError` (:data:`UNTRUSTED_HOST`) before a provider or a
+    client exists (:func:`untrusted_host`)."""
     item = _item(ref)
+    refused = untrusted_host(item, config)
+    if refused is not None:
+        raise refused
     if item.provider == "github":
         return GitHubLeaseProvider(config, client=github_client, timeout=timeout)
     if item.provider == "jira":

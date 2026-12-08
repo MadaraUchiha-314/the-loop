@@ -33,8 +33,10 @@ its owner by name. `show` works there.
 2. It marks the item as saved on this machine and pauses every session of the item.
    The tmux sessions and the harness processes keep running. From this moment the
    daemon drops every event for the item.
-3. It waits for a running turn to end. `--wait` sets the limit (`45s`, `2m`, `1h`; the
-   default is `2m`). When the limit is reached, `save` says so and goes on.
+3. It waits for a running turn to end. `--wait` sets the limit (`45s`, `2m`, `30m`; the
+   default is `2m`). When the limit is reached, `save` says so and goes on. The limit
+   can be at most `30m`, because the item is locked on this machine for the whole wait.
+   A larger value is a usage error.
 4. In each checkout it commits the unfinished work as one **checkpoint commit**, when
    there is any, and pushes the branch. The push is never forced.
 5. When every checkout is pushed, it sets the ownership comment to `saved`.
@@ -61,8 +63,27 @@ The-Loop-Instance: laptop
 
 It holds every tracked change and every untracked file that git does not ignore. It
 leaves out ignored files and the files the-loop itself keeps in a worktree for this
-machine, such as `.the-loop/local/`. `save` lists each untracked file it added. The
-repository's commit and push hooks do not run for a checkpoint.
+machine. `save` lists each untracked file it added, also for a checkout that failed
+after its push: those files are on the remote. The repository's commit and push hooks
+do not run for a checkpoint.
+
+**What a checkpoint commit leaves out.** These files stay out whether or not the
+repository ignores them:
+
+| What | Where |
+|---|---|
+| Session records, credentials of a session, logs, pid files, channel state | `.the-loop/local/`, `.the-loop/logs/`, `.the-loop/*.pid`, `.the-loop/channels/` and the other machine files of [`state.md`](/cli/state) |
+| An env file at the default place | `.the-loop/.env`, also when the branch tracks it |
+| Everything else in `.the-loop/` that is not the project's | Any name there except `portable/`, `harness-config.yaml`, `collaborators.yaml`, `manifest.yaml` and `*.schema.json`. This covers `cli-config.yaml` and `gateway-config.yaml`. A name the branch already tracks is committed |
+| The state root of this instance | [`state.root`](/config/cli/#state-root) when it is in the checkout: everything in it except `portable/` |
+| The session registry and the event log of this instance | `routing.registryDir` and `eventLog.path` when they are in the checkout |
+| The env file of this instance | The file `env.file` names, when it is in the checkout |
+| The CLI config of this instance | The config file itself, when it is in the checkout and the branch does not track it |
+| The-loop's lock files and Codex instructions | `work-item-state.lock`; `AGENTS.md` and `AGENTS.override.md` while the branch does not track them |
+
+`portable/` is committed: it is the half of the state that travels with the work. An
+untracked file of the project that git does not ignore is committed too. `save` does
+not look for secrets in project files; it lists what it added so that you can check.
 
 **The default branch is never pushed to.** A checkout that is on the remote's default
 branch and has changes or commits that the remote lacks fails, and nothing in it is
@@ -140,6 +161,15 @@ this run started, leaves the others paused, leaves the ownership comment as it w
 exits `1`. No session has received a prompt. The same happens when another instance
 writes the comment at the same moment and wins: this instance then stands down.
 
+**Which hosts the verbs talk to.** A ref names its own host, and every request to a
+ticket carries this instance's token. The three verbs therefore refuse a work item on
+a host this instance is not configured for, before they read anything. The configured
+hosts are github.com, the instance's own GitHub host (`integrations.github.host`, the
+host of an enterprise `baseUrl`, or `GH_HOST`) and its Jira site
+(`integrations.jira.site`). `save` and `resume` report the item as refused and exit
+`1`; `show` exits `2`. The daemon's ownership check and the session verbs apply the
+same rule.
+
 `resume` refuses, without cloning or fetching anything, a comment that names a
 repository other than the work item's own (for a Jira ticket, the repository its
 project maps to) or that of a pull request already linked to the item. It refuses a
@@ -205,7 +235,7 @@ file, no comment, no session and no branch.
 |------|-------|
 | `0` | every step for every selected item succeeded |
 | `1` | a refusal or a failure for at least one item; for `show`, the ownership comment could not be read |
-| `2` | a usage error: a ref together with `--all`, neither of them, a ref or a `--wait` value that does not parse. Nothing was read or changed |
+| `2` | a usage error: a ref together with `--all`, neither of them, a ref or a `--wait` value that does not parse, a `--wait` above `30m`; for `show`, a ref on a host this instance is not configured for. Nothing was read or changed |
 
 ## Through the service
 
@@ -224,7 +254,8 @@ The same three verbs are operations of the HTTP API and tools of the MCP endpoin
 
 `save` and `resume` answer `{items, ok}` with one entry per item, holding the facts the
 CLI prints. The HTTP status is `200` when every item succeeded and `409` when one did
-not; the `409` body is the same document. The MCP tool `checkpoint_resume` cannot take
+not; the `409` body is the same document. `waitSeconds` can be at most `1800`; a larger
+value is refused with `422`, and as a tool error over MCP. The MCP tool `checkpoint_resume` cannot take
 an item over. It has no take-over input, and a call that carries one is refused. A
 take-over is an act of a person, at the CLI or over HTTP.
 

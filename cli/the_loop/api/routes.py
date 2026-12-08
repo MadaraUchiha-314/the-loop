@@ -52,6 +52,7 @@ from pydantic import BaseModel, Field
 
 from .. import eventlog, sessioncreds
 from ..cli_config import ConfigHolder
+from ..core.checkpoint import MAX_WAIT_SECONDS
 from ..core.github_ops import DEFAULT_LOG_LINES
 from ..core.sessions import MAX_DEFAULT_LENGTH
 from ..workitem import WorkItemRef
@@ -380,7 +381,8 @@ class CheckpointSaveBody(BaseModel):
     workItem: str = ""
     all: bool = False
     # The bound on the wait for a running turn; absent means the CLI's default.
-    waitSeconds: Optional[float] = Field(default=None, ge=0)
+    # Bounded above too: the item's lock is held for the whole wait.
+    waitSeconds: Optional[float] = Field(default=None, ge=0, le=MAX_WAIT_SECONDS)
     # Which instance this is for: empty means this one.
     instance: str = ""
 

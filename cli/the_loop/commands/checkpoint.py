@@ -142,7 +142,7 @@ class CheckpointCommand(Command):
         wait = core_checkpoint.DEFAULT_WAIT_SECONDS
         if verb == "save" and args.wait:
             try:
-                wait = float(durations.parse_duration(args.wait))
+                wait = core_checkpoint.checked_wait(durations.parse_duration(args.wait))
             except ValueError as exc:
                 return _usage(strings.t("cli.checkpoint.error", error=exc))
         eventlog.configure_from_file("cli")
@@ -175,6 +175,10 @@ class CheckpointCommand(Command):
                 config,
             )
             return self._print(document, core_checkpoint.render_resume)
+        except ValueError as exc:
+            # An argument the verb itself refused, run in this process; the
+            # service answers the same refusal with a 400.
+            return _usage(strings.t("cli.checkpoint.error", error=exc))
         except Exception as exc:  # noqa: BLE001 — only a service failure is rendered
             return _service_failure(exc)
 
@@ -230,6 +234,10 @@ class CheckpointCommand(Command):
                 lambda: core_checkpoint.show_item(ref, config=config),
                 config,
             )
+        except ValueError as exc:
+            # A ref the verb refused, run in this process (a host this
+            # instance is not configured for); the service answers 400.
+            return _usage(strings.t("cli.checkpoint.error", error=exc))
         except Exception as exc:  # noqa: BLE001 — only a service failure is rendered
             return _service_failure(exc)
         if args.as_json:
