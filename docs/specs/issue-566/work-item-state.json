@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-566",
-  "currentNode": "evidence",
+  "currentNode": "capability-docs",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -165,8 +165,16 @@
     },
     "evidence": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-08T12:29:34+00:00",
+      "exitedAt": "2026-12-08T12:30:04+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "capability-docs": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-08T12:30:04+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -456,6 +464,10 @@
     },
     "code-quiz-write": {
       "at": "2026-12-08T12:29:34+00:00",
+      "by": "cli"
+    },
+    "evidence": {
+      "at": "2026-12-08T12:30:04+00:00",
       "by": "cli"
     }
   },
