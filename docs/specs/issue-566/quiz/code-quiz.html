@@ -1,0 +1,367 @@
+<!doctype html>
+<!--
+  the-loop quiz page template (issue-557) — skills/the-loop/templates/quiz.html.
+  One template for both quizzes. Self-contained: no network fetch, no external
+  script, style or font.
+
+  How to fill it (the skill's reference/quiz.md has the rules):
+  - Replace every {{…}} placeholder in the <title> and the header.
+  - Fill the ONE QUIZ JSON block. Nothing else on the page is written per work
+    item: the engine shows the parts the block carries and picks the notes.
+      spec quiz:                {"kind": "spec", "questions": [...]}
+      code quiz, no Part 1:     {"kind": "code", "part2": {"questions": [...]}}
+      code quiz, two parts:     {"kind": "code",
+                                 "part1": {"origin": "carried", "questions": [...]},
+                                 "part2": {"questions": [...]}}
+    "origin" is "carried" when Part 1 is the spec quiz's questions, copied, and
+    "regenerated" when the spec changed after the spec quiz and Part 1 is new.
+  - A question is {"q", "options", "answer", "why"}. "answer" is the 0-based
+    index of the correct option; balance the positions across the questions.
+    "why" teaches: the concept behind the answer, and what the tempting wrong
+    option misunderstands.
+  - Write every "<" inside the block as \u003c. A literal "</script>" in any
+    string ends the block early and turns the rest of the page into live markup.
+  - Never edit the ENGINE script at the bottom, and add no HTML of your own.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>issue-566 code quiz</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --surface: #ffffff; --text: #1d1d1f; --muted: #5b5b66;
+    --border: #e2e0da; --accent: #3b5bdb; --accent-soft: #e8ecfd;
+    --ok: #1e7a46; --ok-soft: #e3f4ea; --no: #b3261e; --no-soft: #fbe7e5;
+    --callout: #fff7e0; --callout-border: #e8c766; --code-bg: #f3f2ee;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16171b; --surface: #1e2026; --text: #ececf1; --muted: #a3a3b0;
+      --border: #33353d; --accent: #8ea4ff; --accent-soft: #262c45;
+      --ok: #6fd39a; --ok-soft: #173426; --no: #ff8f86; --no-soft: #3a1e1c;
+      --callout: #2c2817; --callout-border: #7a6728; --code-bg: #24262d;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16171b; --surface: #1e2026; --text: #ececf1; --muted: #a3a3b0;
+    --border: #33353d; --accent: #8ea4ff; --accent-soft: #262c45;
+    --ok: #6fd39a; --ok-soft: #173426; --no: #ff8f86; --no-soft: #3a1e1c;
+    --callout: #2c2817; --callout-border: #7a6728; --code-bg: #24262d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  header .meta { color: var(--muted); font-size: 14px; }
+  header h1 { font-size: 26px; line-height: 1.25; margin: 4px 0 8px; }
+  .badge {
+    display: inline-block; padding: 1px 8px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px;
+  }
+  h2 { font-size: 20px; margin: 32px 0 8px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px;
+         background: var(--code-bg); padding: 1px 4px; border-radius: 4px; }
+  a { color: var(--accent); }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+  .callout {
+    background: var(--callout); border-left: 4px solid var(--callout-border);
+    padding: 10px 14px; border-radius: 6px; margin: 14px 0;
+  }
+  .progress { color: var(--muted); font-size: 14px; }
+  .q { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin: 14px 0; }
+  .q legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
+  .q fieldset { border: 0; margin: 0; padding: 0; }
+  .opt {
+    display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; margin: 4px 0;
+    border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+  }
+  .opt input { margin-top: 5px; }
+  .opt:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .feedback { margin-top: 10px; padding: 8px 12px; border-radius: 8px; }
+  .feedback.ok { background: var(--ok-soft); }
+  .feedback.no { background: var(--no-soft); }
+  .feedback .verdict { font-weight: 700; }
+  .feedback.ok .verdict { color: var(--ok); }
+  .feedback.no .verdict { color: var(--no); }
+  .done { border-top: 1px solid var(--border); margin-top: 32px; padding-top: 16px; }
+  .done ul { margin: 6px 0 0; padding-left: 20px; }
+  .note { color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <div class="meta">issue-566 · github:MadaraUchiha-314/the-loop#566 · <span class="badge" data-kind></span> <span class="badge">depth: deep</span></div>
+    <h1>Save a work item on one machine and resume it on another</h1>
+    <div class="meta">Written by the-loop from the approved spec and the diff. Nobody sees your answers: the-loop records only that you took it.</div>
+  </header>
+
+  <!-- The engine fills these two sections from the QUIZ block and hides what
+       the block does not carry. Nothing in them is written per work item. -->
+  <section id="part-1" aria-labelledby="part-1-title" hidden>
+    <h2 id="part-1-title">Part 1: the spec</h2>
+    <div class="callout" data-part1-note></div>
+    <p class="progress" data-progress="part1" aria-live="polite"></p>
+    <div data-questions="part1"></div>
+  </section>
+
+  <section id="part-2" aria-labelledby="part-2-title">
+    <h2 id="part-2-title" data-part2-title hidden>Part 2: the change</h2>
+    <p class="progress" data-progress="part2" aria-live="polite"></p>
+    <div data-questions="part2"></div>
+  </section>
+
+  <section class="done" aria-labelledby="done-title">
+    <h2 id="done-title">When you are done</h2>
+    <ul data-done></ul>
+  </section>
+</main>
+
+<!-- QUIZ: the only part written per work item. "answer" is the 0-based index of
+     the correct option; positions are fixed by the author and balanced. Write
+     every "<" as \u003c. -->
+<script type="application/json" id="quiz">
+{
+ "kind": "code",
+ "part1": {
+  "origin": "carried",
+  "questions": [
+   {
+    "q": "Instance A owns a work item. Its machine sleeps for a week, and nobody runs a checkpoint verb in that time. What does A's daemon find when it starts again?",
+    "options": [
+     "The lease ran out while A was silent, so A stands down until an operator resumes the item there.",
+     "The ownership comment still names A, so A keeps the item and goes on working it as before.",
+     "A must first run checkpoint resume for the item, because every daemon start gives up the lease."
+    ],
+    "answer": 1,
+    "why": "The lease has no clock. An instance owns the item from the moment its name is written in the ownership comment until a checkpoint verb writes something else, so silence never changes the owner and no machine sends a heartbeat. The daemon does read the comment at start, for every item it holds, but that read only confirms or denies; it does not give anything up. The expiry answer imports the usual meaning of a lease: here a sleeping machine must not lose its item, and only an explicit take-over on another machine can move it."
+   },
+   {
+    "q": "Instance A is marked working and stays up. An operator runs resume with take-over on instance B. What does A do when the next event for that item reaches it?",
+    "options": [
+     "It drops the event without any reaction, pauses its sessions, and writes nothing on the ticket.",
+     "It delivers that one event, then posts a short notice on the ticket that B has the item now.",
+     "It edits the ownership comment back to its own name, because its sessions are still running."
+    ],
+    "answer": 0,
+    "why": "Every instance checks the ownership comment before it handles an event, and the check comes before the acknowledging reaction. An instance that finds another owner stands down: no delivery, no reaction, no reply, sessions paused, checkouts kept. It also never writes to the ticket, because a stood-down instance has no say over the lease. The notice answer looks polite, but a comment from the old machine would be an acknowledgement, and the ownership comment is already the one notice a person reads."
+   },
+   {
+    "q": "Resume runs on a machine that has never seen the item. Two harnesses are already started when the checkout for a third pull request cannot be prepared. What is the state afterwards?",
+    "options": [
+     "The two sessions are working, the lease names the new machine, and the third checkout is reported as failed.",
+     "The two sessions have the resumed message and stay paused until the operator runs resume a second time.",
+     "No session got a prompt, the sessions this run started are closed, and the lease names the previous owner."
+    ],
+    "answer": 2,
+    "why": "Resume builds everything in a held state: checkouts prepared, harnesses started with no prompt, running sessions kept paused. It writes the lease only when every part is ready, and pastes into a session only after the lease names this instance. A failure before that undoes what the run started and leaves the ticket as it was. The first answer assumes that each session is resumed on its own; then a half-resumed item would be worked on a machine that the ticket does not name as the owner."
+   },
+   {
+    "q": "During save, the bounded wait for a running turn runs out. Save commits and pushes, and the harness then writes one more file in that checkout. How does save end?",
+    "options": [
+     "It amends the checkpoint commit with the late file and pushes it again, so that the branch holds all the work.",
+     "It reports the item as saved, because the sessions were paused before the first commit was made.",
+     "It reports that checkout as failed, leaves the lease as working, and a second save picks up the rest."
+    ],
+    "answer": 2,
+    "why": "Pausing a session stops new input. It does not stop a harness that is in the middle of a turn, and the tmux session and the harness are left running on purpose. So after the push, save compares the worktree and the branch head with what it pushed, and a checkout that changed counts as failed: the item is not reported as saved unless every checkout is. The item stays paused, and save is repeatable. The amend answer breaks a hard rule: save never rewrites a commit and never force-pushes."
+   },
+   {
+    "q": "An agent calls the MCP resume tool for a work item that the ownership comment shows as working on another instance. What happens?",
+    "options": [
+     "The call is refused: the MCP tool cannot take an item over, so a person must use the CLI or the HTTP API.",
+     "The call goes ahead: the MCP tool applies the rules of the CLI verb, and a tool call counts as a take-over.",
+     "The call goes ahead only when the other instance has handled no event for a configured length of time."
+    ],
+    "answer": 0,
+    "why": "The three surfaces call one entry per verb, so the rules are the same on each: an item that another instance is working is never taken without an explicit take-over. The MCP tool has no take-over input at all, because a take-over gives up whatever the other machine did not push, and that is a person's decision. The HTTP route and the CLI both offer it. The idle-time answer brings back a timed lease, which the design rejects: nothing about ownership depends on how long an instance has been quiet."
+   }
+  ]
+ },
+ "part2": {
+  "questions": [
+   {
+    "q": "An ordinary comment on a work item reaches a machine that owns the item. Where does the code read the ownership comment from the ticket, and why there?",
+    "options": [
+     "In the worker that handles the event, before its first reaction; the intake only reads the local record.",
+     "In the intake, on the thread that received the event, so that an event is refused before it is queued.",
+     "Nowhere for this event; the answer of the check at daemon start is used until the next restart."
+    ],
+    "answer": 0,
+    "why": "The intake runs on the thread that receives a webhook or a poll, and a provider call there can stall deliveries past GitHub's limit. So the intake decides from the local standing alone, which costs no request, and the worker reads the ticket before it reacts or pastes. Only an event that makes the intake itself act, such as a command, is read for at the intake, with a short deadline. The second answer is how the first version worked and was changed after review. The third would let a machine act for as long as it stays up after another machine took the item."
+   },
+   {
+    "q": "An authorized user edits the real ownership comment and types a note under its fields. Another user quotes the ownership comment inside a code fence in a new comment. How does a machine that has never seen the item read ownership?",
+    "options": [
+     "Both are ignored, so the machine finds no ownership comment and may claim the item for itself.",
+     "The quote becomes the lease because it is the newer comment, and the edited one is ignored.",
+     "The edited comment makes ownership unreadable, and the quote is ignored; the machine does not act."
+    ],
+    "answer": 2,
+    "why": "Whether a comment is the ownership comment is decided from the comment itself, the same for every reader: its first line is the heading and the ownership marker stands on a line of its own. A body like that which does not parse exactly is the real comment, damaged, and the answer is 'unreadable', which means no act. A quote does not start with the heading, so it is only a mention. The first answer is the dangerous one: if a damaged comment read as 'no owner' to a stranger, that machine could resume the item without a take-over while the owner still works it."
+   },
+   {
+    "q": "Machine B reads 'saved by A' and starts to prepare a resume. Before B writes the lease, A resumes the item itself, so the comment now says 'working on A'. What does B's write do?",
+    "options": [
+     "It succeeds, because the owner is still A, which is the owner B's decision was made on.",
+     "It is refused, because the state is no longer the one B decided on; B decides again and needs a take-over.",
+     "It succeeds, and A stands down at its next check, as with any two machines that resume at once."
+    ],
+    "answer": 1,
+    "why": "A lease write reads the comment immediately before it and refuses when the lease is not the one the decision was made on, and that means the owner and the state. 'Saved by A' allows a plain resume; 'working on A' does not. So B runs the decision table again on what it just read, finds that it would need a take-over, refuses, and ends the sessions it started. Checking the owner alone, as the first answer has it, would let B take a working item without a take-over, also through the MCP tool, which must never take over."
+   },
+   {
+    "q": "During a resume, the pushed work-item-state.json lists a pull request in a repository that this machine's configuration and records do not tie to the item. What does resume do with it?",
+    "options": [
+     "It skips that pull request by name and makes no request, clone or session for it.",
+     "It clones the repository, because the state file on the item's own branch is the item's record.",
+     "It asks the provider whether the pull request is open, and prepares a checkout if it is."
+    ],
+    "answer": 0,
+    "why": "The pushed state file is untrusted: anyone who can push to the item's branch can write it. It may propose pull requests, but it cannot be its own allow-list. A pull request is used only on the item's host and in a repository this machine already ties to the item: the item's own, one in the instance's configuration, or one in its own records. Anything else gets no clone, no fetch and no API call. The second answer trusts the file for where to start an agent, which would let a pushed file point a machine at any repository."
+   },
+   {
+    "q": "A caller of the MCP tool or the HTTP API asks for a checkpoint of a work item whose ref names a GitHub host this instance does not trust. What happens first?",
+    "options": [
+     "The lease is read from that host, and the request is refused when no ownership comment is found.",
+     "The scope check runs, and an instance that manages every item reads the lease from that host.",
+     "The ref is refused before any client for that host is built, so no request leaves the machine."
+    ],
+    "answer": 2,
+    "why": "Reading the ownership comment means calling the provider with the operator's token, and a client is built for whatever host the ref names. A ref is caller input, so the host is checked against the hosts this instance trusts before a client exists: at the three verbs, and again inside the lease store, which the ownership guard also uses. The first two answers both send the token to the caller's host before refusing, which is the defect the security review found."
+   }
+  ]
+ }
+}
+</script>
+
+<!-- ENGINE: never edited per work item. Every string from the QUIZ block is set
+     with textContent. Feedback nodes are created only after a selection, so
+     neither styling, option order nor labels reveal an answer beforehand. -->
+<script>
+(function () {
+  "use strict";
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function all(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+
+  var data;
+  try { data = JSON.parse(document.getElementById("quiz").textContent); } catch (err) {
+    document.getElementById("part-2").appendChild(el("p", "note", "This quiz could not be loaded."));
+    return;
+  }
+  var code = data.kind === "code";
+  var dropped = 0;
+  // A question the page cannot ask honestly is left out, and counted: text,
+  // two or more options, and an answer that is one of them.
+  function usable(list) {
+    return (Array.isArray(list) ? list : []).filter(function (item) {
+      var ok = item && typeof item.q === "string" && Array.isArray(item.options) &&
+        item.options.length >= 2 && Number.isInteger(item.answer) &&
+        item.answer >= 0 && item.answer < item.options.length;
+      if (!ok) dropped += 1;
+      return ok;
+    });
+  }
+  var first = code && data.part1 ? usable(data.part1.questions) : [];
+  var part1 = first.length ? { origin: data.part1.origin, questions: first } : null;
+  var part2 = usable(code ? (data.part2 && data.part2.questions) : data.questions);
+
+  all("[data-kind]").forEach(function (n) { n.textContent = code ? "code quiz" : "spec quiz"; });
+
+  function render(key, questions) {
+    var host = document.querySelector('[data-questions="' + key + '"]');
+    var progress = document.querySelector('[data-progress="' + key + '"]');
+    var answered = 0;
+    function tally() { progress.textContent = answered + " of " + questions.length + " answered"; }
+    questions.forEach(function (item, qi) {
+      var box = el("div", "q"), fs = el("fieldset");
+      fs.appendChild(el("legend", null, (qi + 1) + ". " + item.q));
+      var seen = false, feedback = null;
+      item.options.forEach(function (text, oi) {
+        var label = el("label", "opt"), input = document.createElement("input");
+        input.type = "radio"; input.name = key + "-q" + qi; input.value = String(oi);
+        label.appendChild(input); label.appendChild(el("span", null, text));
+        input.addEventListener("change", function () {
+          if (!seen) { seen = true; answered += 1; tally(); }
+          if (feedback) feedback.remove();
+          var right = oi === item.answer;
+          feedback = el("div", "feedback " + (right ? "ok" : "no"));
+          feedback.setAttribute("role", "status");
+          feedback.appendChild(el("span", "verdict", right ? "Correct. " : "Not quite. "));
+          if (!right) feedback.appendChild(el("span", null, "The answer is: " + item.options[item.answer] + " "));
+          feedback.appendChild(el("span", null, typeof item.why === "string" ? item.why : ""));
+          box.appendChild(feedback);
+        });
+        fs.appendChild(label);
+      });
+      box.appendChild(fs); host.appendChild(box);
+    });
+    tally();
+  }
+
+  if (part1) {
+    document.getElementById("part-1").hidden = false;
+    document.querySelector("[data-part2-title]").hidden = false;
+    var note = document.querySelector("[data-part1-note]");
+    if (part1.origin === "regenerated") {
+      note.textContent = "The spec changed after the spec quiz, so these questions are new. Author and reviewers: take this part.";
+    } else if (part1.origin === "carried") {
+      // The skip is offered only when the block says the questions are the
+      // spec quiz's own; anything else and the author has not seen them.
+      note.appendChild(el("span", null, "Author: you can skip this part if you took the spec quiz before code was generated."));
+      if (part2.length) {
+        var jump = el("a", null, "Go to Part 2");
+        jump.href = "#part-2";
+        note.appendChild(el("span", null, " "));
+        note.appendChild(jump);
+        note.appendChild(el("span", null, ". Reviewers: take both parts."));
+      } else {
+        note.appendChild(el("span", null, " Reviewers: take it."));
+      }
+    } else {
+      note.textContent = "Author and reviewers: take this part.";
+    }
+    render("part1", part1.questions);
+  }
+  if (part1 && !part2.length) {
+    // Nothing to ask about the change itself: one part, so no second heading.
+    document.getElementById("part-2").hidden = true;
+  } else {
+    render("part2", part2);
+  }
+  if (dropped) {
+    document.querySelector("[data-done]").parentNode.insertBefore(
+      el("p", "note", dropped + " question(s) could not be loaded and are not shown."),
+      document.querySelector("[data-done]")
+    );
+  }
+
+  var done = document.querySelector("[data-done]");
+  function line(lead, rest, keyword) {
+    var li = el("li");
+    li.appendChild(el("strong", null, lead));
+    li.appendChild(el("span", null, rest));
+    if (keyword) {
+      li.appendChild(el("code", null, keyword));
+      li.appendChild(el("span", null, " on the pull request, or the keyword its banner names."));
+    }
+    done.appendChild(li);
+  }
+  if (code) {
+    line("Author: ", "tick the box in the-loop's quiz comment on the pull request.");
+    line("Reviewer: ", "reply ", "the-loop quiz-taken");
+  } else {
+    line("Author: ", "tick the box in the-loop's quiz comment on the work item.");
+  }
+})();
+</script>
+</body>
+</html>
