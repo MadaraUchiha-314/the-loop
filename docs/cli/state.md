@@ -28,7 +28,7 @@ you say otherwise, never relative to whatever directory a command was run from
 │   ├── index.json                 # what this directory holds, derived — tracked
 │   └── github-octo-repo-15.json   # one per work item: control, poll, collaborators, channels — tracked
 ├── local/
-│   ├── github-octo-repo-15.json   # that item's session handle(s) — never tracked
+│   ├── github-octo-repo-15.json   # that item's session handle(s) and this instance's standing for it (+ its .lock) — never tracked
 │   ├── model-verdicts.json        # which models this box's harnesses accept — never tracked
 │   ├── session-credentials/       # transient 0600 credential files for spawns — never tracked
 │   ├── poll-clocks.json           # when this box's poller last looked at each item — never tracked
@@ -221,7 +221,7 @@ them, is what makes the `.gitignore` recipe three lines instead of a puzzle
 |---|---|---|---|
 | `<root>/portable/<slug>.json` | execution control + the poller | what was armed, who was invited onto the item, which comments are already seen (the work item's and each of its pull requests'), which channel thread carries its conversation, and whether — and how — the item ended | **portable** |
 | `<root>/portable/index.json` | the same store, derived | one entry per record: ref, url, file, sections | **portable** |
-| `<root>/local/<slug>.json` | the session registry | one entry per ref this machine holds a session for — the work item's own and one per pull request — each with its conversation id, `cwd`, tmux target and status; plus what this deployment has already mirrored of the item's channel threads | **local** |
+| `<root>/local/<slug>.json` | the session registry | one entry per ref this machine holds a session for — the work item's own and one per pull request — each with its conversation id, `cwd`, tmux target and status; plus what this deployment has already mirrored of the item's channel threads, and this instance's standing for the item (`ownership`, issue-566) | **local** |
 | `<root>/local/model-verdicts.json` | `the-loop models check` (issue-358) | one verdict per harness × model-or-effort name: `ok`, `refused` or `unknown`, the argv it was taken against, and when — re-measured every 24h | **local** |
 | `<root>/local/session-credentials/` | the tmux runner, per spawn (issue-533) | one mode-`0600` file per spawn that hands a session a credential from [`env.sessionCredentials`](/config/cli/#env-sessioncredentials); the pane reads and deletes it before the harness starts, and any file left by a crash is swept after ten minutes. Holds a secret — never commit it | **local** |
 | `<root>/local/poll-clocks.json` | the poller, as it finishes each item (issue-382) | per work-item ref — and per pull request delivering one — `lastPolledAt` and `closureCheckedAt`: when a cycle on **this** machine last listed it, and last asked whether an unlisted item had ended | **local** |
@@ -740,6 +740,7 @@ collapsed one does — the record says what was *bound*, and the event log says 
 | `workItem` | whose sessions these are |
 | `sessions` | one entry per ref this machine holds a session for — the work item's own, and one per pull request delivering it |
 | `channels` | per channel type, what THIS deployment last mirrored in each of the work item's threads; absent when there is nothing |
+| `ownership` | this instance's standing for the work item and what it last read from the lease on the ticket ([issue-566](https://github.com/MadaraUchiha-314/the-loop/issues/566)); absent on an item started before the change, which reads as "unknown" — see **Local ownership** below |
 
 Each entry under `sessions`:
 
@@ -755,6 +756,43 @@ Each entry under `sessions`:
 A record written before issue-368 — identity and handles at the top level, a
 `pullRequests` list beside them — is read exactly as it was and rewritten as a map on its
 next save. Nothing is migrated in bulk, and nothing is lost.
+
+### Local ownership
+
+The `ownership` section is what **this machine believes** about who holds the work item.
+The ownership comment on the ticket is the truth; this section is one instance's last
+reading of it, which is why it is a machine handle and never reaches `portable/` or the
+repository.
+
+```json
+"ownership": {
+  "standing": "saved",
+  "owner": "laptop",
+  "leaseState": "saved",
+  "commentId": "IC_kwDO…",
+  "checkedAt": "2026-12-07T18:02:11Z",
+  "changedAt": "2026-12-07T18:02:11Z"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `standing` | `owner` (this instance may act), `saved` (it saved the item and is silent for it) or `stood-down` (a check found another instance in the lease) |
+| `owner` | the instance named in the lease when it was last read |
+| `leaseState` | the lease's state when it was last read |
+| `commentId` | the ownership comment's id, so the next check reads that comment alone |
+| `checkedAt` | when the lease was last read |
+| `changedAt` | when `standing` last changed — the time `sessions list` shows as `saved <time>` |
+
+The session registry rewrites this file on every session transition and carries the
+section forward unchanged. The section can stand alone, with an empty `sessions` map: a
+work item that is saved or resumed here before any session exists. Such a file is not a
+session. Deleting the file returns the item to "unknown".
+
+Beside the record sits `<slug>.lock`, an empty file. It is the work item's lock on this
+machine: the daemon and a CLI process `flock` it, so an operation that the daemon admitted
+before `checkpoint save` finishes before the item is marked saved. It is never removed and
+never tracked.
 
 **Why the PRs are in here.** Which work item a PR delivers used to be recomputed from
 GitHub's `closingIssuesReferences` on every single event — so unlinking the PR in GitHub's

@@ -372,7 +372,9 @@ GENERATED_PATHS: Tuple[GeneratedPath, ...] = (
         holds=(
             "harnessSessionId, cwd, runner, tmuxTarget, status, recentDeliveries, "
             "and (issue-172) pullRequests — every PR delivering this work item "
-            "with its own tmux session and conversation. One file per work item"
+            "with its own tmux session and conversation; and (issue-566) "
+            "ownership — this instance's standing for the item. One file per "
+            "work item"
         ),
         why=(
             "a handle to a conversation and a directory that exist on one machine. "
@@ -846,6 +848,16 @@ ATTRIBUTES: Tuple[Attribute, ...] = (
         "machine-handle",
         "per channel type: the last reply THIS deployment mirrored in each "
         "thread bound to the work item",
+    ),
+    Attribute(
+        MACHINE_FILE,
+        "ownership",
+        "machine-handle",
+        "this instance's standing for the work item — owner, saved or "
+        "stood-down — and what it last read from the lease on the ticket: the "
+        "owning instance, the lease's state, the ownership comment's id, when "
+        "it last checked and when the standing last changed (issue-566). One "
+        "machine's belief; the ticket is the truth",
     ),
 )
 

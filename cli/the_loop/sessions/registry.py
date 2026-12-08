@@ -115,6 +115,18 @@ _REGISTRY_FILE_RE = re.compile(r"[A-Za-z0-9._-]+-\d+\.json")
 # nothing may spawn a second session for the same work item while it exists.
 LIVE_STATUSES = ("active", "paused")
 
+#: This instance's standing for the work item — ``owner``, ``saved`` or
+#: ``stood-down`` — and what it last read from the lease (issue-566). The section
+#: is :mod:`the_loop.ownership_local`'s; it is named here because the registry
+#: rewrites the whole file from a :class:`Session` on every transition and must
+#: carry forward what it does not own.
+OWNERSHIP = "ownership"
+
+#: The sections of a record that are not sessions and that no :class:`Session`
+#: holds. A write keeps them as they are on disk; only
+#: :meth:`SessionRegistry.write_section` changes one.
+CARRIED_SECTIONS = (OWNERSHIP,)
+
 
 class RegistryError(Exception):
     """A registry invariant was violated (e.g. duplicate active session)."""
@@ -516,14 +528,84 @@ class SessionRegistry:
             raise
 
     def _write(self, session: Session) -> None:
-        self._write_json(self._path_for(session.work_item), session.record_dict())
+        path = self._path_for(session.work_item)
+        payload = session.record_dict()
+        # A Session knows nothing of the carried sections, so a transition that
+        # rewrote the file from one alone would un-save a saved item (issue-566).
+        existing = self._raw(path) or {}
+        for name in CARRIED_SECTIONS:
+            if isinstance(existing.get(name), dict):
+                payload[name] = existing[name]
+        self._write_json(path, payload)
+
+    def _raw(self, path: Path) -> Optional[dict]:
+        """The file as written, or ``None`` when it is absent or unreadable."""
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
 
     def _read(self, path: Path) -> Optional[Session]:
         try:
-            return Session.record_from_dict(json.loads(path.read_text()))
+            data = json.loads(path.read_text())
+            if isinstance(data, dict) and data.get("sessions") == {}:
+                # A carried section with no session beside it (issue-566): the
+                # item is known here, and nothing is running for it. Reading it
+                # as a session would make the duplicate guard refuse a spawn.
+                return None
+            return Session.record_from_dict(data)
         except (OSError, ValueError, KeyError) as exc:
             logger.warning("skipping unreadable registry file %s: %s", path, exc)
             return None
+
+    # -- sections beside the sessions (issue-566) --------------------------------
+
+    def section(
+        self, work_item: Union[str, WorkItemRef], name: str
+    ) -> Optional[Dict[str, Any]]:
+        """One carried section of the work item's record, or ``None``.
+
+        ``None`` covers every way of not having one — no file, an unreadable
+        file, a record written before the section existed, a value that is not
+        a mapping — because each of them means the same thing to the caller:
+        nothing is recorded here.
+        """
+        value = (self._raw(self._path_for(_as_ref(work_item))) or {}).get(name)
+        return dict(value) if isinstance(value, dict) else None
+
+    def write_section(
+        self,
+        work_item: Union[str, WorkItemRef],
+        name: str,
+        value: Optional[Dict[str, Any]],
+    ) -> None:
+        """Set one carried section, or remove it with ``None``.
+
+        The sessions are left exactly as they are on disk. A work item with no
+        record gets one that holds the section and no session, and a record
+        left with neither is deleted rather than kept as an empty husk.
+        """
+        if name not in CARRIED_SECTIONS:
+            raise ValueError(f"{name!r} is not a carried section of a session record")
+        item = _as_ref(work_item)
+        path = self._path_for(item)
+        record = self._raw(path)
+        if record is None:
+            if value is None:
+                return
+            record = {"version": RECORD_VERSION, "workItem": item.ref, "sessions": {}}
+        if value is None:
+            if record.pop(name, None) is None:
+                return
+            if record.get("sessions") == {} and not any(
+                section in record for section in CARRIED_SECTIONS
+            ):
+                path.unlink(missing_ok=True)
+                return
+        else:
+            record[name] = dict(value)
+        self._write_json(path, record)
 
     # -- public API (design.md §1) ----------------------------------------------
 
