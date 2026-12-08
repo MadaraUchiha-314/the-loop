@@ -140,18 +140,18 @@ any host name in the output with a placeholder.
 
 ## Verification results
 
-Executed at commit `4b72d6fa`. Every command ran with `THE_LOOP_INSTANCE`,
+Executed at commit `66650a97`. Every command ran with `THE_LOOP_INSTANCE`,
 `THE_LOOP_WORK_ITEM` and `THE_LOOP_CLI_CONFIG` unset (`env -u THE_LOOP_INSTANCE -u THE_LOOP_WORK_ITEM -u THE_LOOP_CLI_CONFIG` before `uv run` or `make`).
 
 | Activity | Command / procedure | Outcome | Evidence |
 |----------|--------------------|---------|----------|
-| T1 | `cd cli && uv run python -m pytest -q tests/test_checkpoint_ownership.py tests/test_checkpoint_git.py tests/test_checkpoint_command.py` | Passed: 349 passed, 0 failed, 0 skipped, in 6.07s | [unit.md](evidence/unit.md) |
+| T1 | `cd cli && uv run python -m pytest -q tests/test_checkpoint_ownership.py tests/test_checkpoint_git.py tests/test_checkpoint_command.py` | Passed: 349 passed, 0 failed, 0 skipped, in 6.59s | [unit.md](evidence/unit.md) |
 | T2 | `cd cli && uv run python -m pytest -v tests/test_checkpoint_integration.py tests/test_ownership_guard_integration.py tests/test_checkpoint_api_integration.py` | Passed: 45 passed, 0 failed (41 scenarios). All 20 planned scenario titles have a test. The scenario table was built from the docstrings, because `the-loop scenarios` gave a wrong Requirement column for two of the files | [integration.md](evidence/integration.md) |
 | T3 | `cd cli && uv run python -m pytest -q tests/test_api_contract_parity.py tests/test_sdk_docs_parity.py` | Passed: 12 passed, 0 failed | [contract.md](evidence/contract.md) |
-| T8 | `cd cli && uv run python -m pytest -v tests/test_checkpoint_security.py` | Passed: 43 passed, 0 failed. Each abuse case 1 to 10 has at least one test, and each fail-closed rule has one | [security-tests.md](evidence/security-tests.md) |
+| T8 | `cd cli && uv run python -m pytest -v tests/test_checkpoint_security.py` | Passed: 43 passed, 0 failed. Each abuse case 1 to 10 has at least one test, and each fail-closed rule has one. The five test files added by the review rounds, run as an extra: 163 passed, 0 failed | [security-tests.md](evidence/security-tests.md) |
 | T10 | `cd cli && uv run python -m pytest -v tests/test_ownership_guard_integration.py -k "no_comment or old_state"` | Passed: 2 passed, 11 deselected | [integration.md](evidence/integration.md) |
-| T11 | The T11 procedure, run by a driver script that calls `the_loop.cli.main` once per command for `alpha` and `beta`: real CLI path and real git, fake ticket (file-backed), fake tmux and harness. A second item with `resume --take-over` was added | Done: the driver exited 0 and every command gave the expected exit code. Both checkouts hold the same checkpoint commit and files. After `save` on `alpha` and `resume` on `beta`, `alpha`'s start-up check stands down and `sessions list` there shows `owned by beta`; the same after the take-over. A first run at `5d48a110` found two defects, fixed in `9d3c6042`; this run was repeated at `4b72d6fa` | [manual-move.md](evidence/manual-move.md) |
-| T12 | `make check` | Passed: ruff, markdownlint (2114 files), ruff format, pyright and config validation clean; pytest 8778 passed, 2 skipped, 0 failed, in 340.95s | [verification.md](evidence/verification.md) |
+| T11 | The T11 procedure, run by a driver script that calls `the_loop.cli.main` once per command for `alpha` and `beta`: real CLI path and real git, fake ticket (file-backed), fake tmux and harness. A second item with `resume --take-over` was added | Done: the driver exited 0 and every command gave the expected exit code. Both checkouts hold the same checkpoint commit and files. After `save` on `alpha` and `resume` on `beta`, `alpha`'s start-up check stands down and `sessions list` there shows `owned by beta`; the same after the take-over. A first run at `5d48a110` found two defects, fixed in `9d3c6042`; the move was run again at `66650a97`, after the review rounds, with the same result | [manual-move.md](evidence/manual-move.md) |
+| T12 | `make check` | Passed: ruff, markdownlint (2117 files), ruff format, pyright and config validation clean; pytest 8941 passed, 2 skipped, 0 failed, in 368.95s | [verification.md](evidence/verification.md) |
 
 ## Review comments
 

@@ -5,7 +5,7 @@ workItem: "issue-566"
 
 # T1 — unit: the comment, the git rules and the decisions
 
-Run at commit `4b72d6fa` with `THE_LOOP_INSTANCE`, `THE_LOOP_WORK_ITEM` and
+Run at commit `66650a97` with `THE_LOOP_INSTANCE`, `THE_LOOP_WORK_ITEM` and
 `THE_LOOP_CLI_CONFIG` unset.
 
 ```sh
@@ -13,7 +13,7 @@ cd cli && env -u THE_LOOP_INSTANCE -u THE_LOOP_WORK_ITEM -u THE_LOOP_CLI_CONFIG 
 ```
 
 ```text
-349 passed in 6.07s
+349 passed in 6.59s
 ```
 
 Exit code 0. No test failed, was skipped or was deselected.

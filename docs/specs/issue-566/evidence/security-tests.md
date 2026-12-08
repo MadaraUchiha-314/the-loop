@@ -5,7 +5,7 @@ workItem: "issue-566"
 
 # T8 — abuse cases and the fail-closed rules
 
-Run at commit `4b72d6fa` with `THE_LOOP_INSTANCE`, `THE_LOOP_WORK_ITEM` and
+Run at commit `66650a97` with `THE_LOOP_INSTANCE`, `THE_LOOP_WORK_ITEM` and
 `THE_LOOP_CLI_CONFIG` unset.
 
 ```sh
@@ -51,8 +51,32 @@ tests/test_checkpoint_security.py::test_abuse_case_1_a_marked_comment_by_an_unau
 [... 41 more lines, each PASSED; the tables above list every test ...]
 tests/test_checkpoint_security.py::test_abuse_case_10_every_checkpoint_operation_leaves_an_audit_record PASSED [100%]
 
-============================== 43 passed in 7.67s ==============================
+============================== 43 passed in 7.44s ==============================
 ```
 
 Exit code 0: 43 test cases (37 for the ten abuse cases, 6 for the fail-closed rules in this file),
 no failure, no skip.
+
+## Tests added by the review rounds
+
+The code review, the critic review and the security review each added a test file.
+They hold further negative tests, so they were run as well. They are not part of the
+plan's T8 command.
+
+```sh
+cd cli && env -u THE_LOOP_INSTANCE -u THE_LOOP_WORK_ITEM -u THE_LOOP_CLI_CONFIG uv run python -m pytest -v tests/test_ownership_review_fixes.py tests/test_checkpoint_review_fixes.py tests/test_checkpoint_review_round2.py tests/test_checkpoint_critic_fixes.py tests/test_checkpoint_security_review.py
+```
+
+| File | What it holds | Result |
+|---|---|---|
+| `tests/test_ownership_review_fixes.py` | The ownership lease under pressure, from the first code review: the comment's exact form, who may write it | 53 passed |
+| `tests/test_checkpoint_review_fixes.py` | Regression tests for the first code review's findings on `save` and `resume` | 35 passed |
+| `tests/test_checkpoint_review_round2.py` | The second code review's findings: a damaged ownership comment is unreadable for every reader, and others | 32 passed |
+| `tests/test_checkpoint_critic_fixes.py` | The critic review's findings: an instance acts only while the comment names it | 16 passed |
+| `tests/test_checkpoint_security_review.py` | The security review's findings, one group of tests per finding | 27 passed |
+
+```text
+============================= 163 passed in 34.14s =============================
+```
+
+Exit code 0: 163 test cases, no failure, no skip.

@@ -5,7 +5,7 @@ workItem: "issue-566"
 
 # T11 — one manual move between two instances, with the real CLI
 
-Run at commit `4b72d6fa` with `THE_LOOP_INSTANCE`, `THE_LOOP_WORK_ITEM` and
+Run at commit `66650a97` with `THE_LOOP_INSTANCE`, `THE_LOOP_WORK_ITEM` and
 `THE_LOOP_CLI_CONFIG` unset. Exit code of the driver: 0.
 
 ```sh
@@ -52,8 +52,9 @@ never saves, which `beta` takes with `--take-over`.
 
 This is the second run. The first, at commit `5d48a110`, found that `alpha` did not
 stand down after save then resume, and that the resumed message after a take-over
-spoke of a save. Both were fixed in `9d3c6042`. This record replaces the first; it was made at
-`4b72d6fa`, and a run at `9d3c6042` gave the same output.
+spoke of a save. Both were fixed in `9d3c6042`. This record replaces the earlier ones; it was made at
+`66650a97`, after the review rounds. The driver needed no change, and its output differs
+from the run at `4b72d6fa` only in a new `editor` field in the fake ticket's file.
 
 ## The run
 
@@ -94,7 +95,7 @@ resume here: proceeds, and creates the ownership comment
 ```text
 [alpha]$ the-loop checkpoint save github:octo/repo#15
 github:octo/repo#15: save on instance alpha
-  checkout for work item: octo/repo, branch the-loop/issue-15, pushed head 446973ce3e8b534602dff219e4baf7967faf0ff2, checkpoint commit made: yes
+  checkout for work item: octo/repo, branch the-loop/issue-15, pushed head 265388d4a1fbd7cb16275fb2d66dd660b2fd5c61, checkpoint commit made: yes
     added untracked file: notes/new.txt
 saved: github:octo/repo#15 is saved by this instance, and its sessions are paused
 (exit 0)
@@ -105,7 +106,7 @@ the-loop ownership (this comment is edited in place)
 
 Owner: alpha
 State: saved
-Changed: 2026-12-08T08:05:59Z
+Changed: 2026-12-08T12:23:08Z
 Checkout: work item | octo/repo | the-loop/issue-15
 
 🤖 _the-loop, autonomous comment_
@@ -118,7 +119,7 @@ Checkout: work item | octo/repo | the-loop/issue-15
 ```text
 [alpha]$ the-loop checkpoint show github:octo/repo#15
 github:octo/repo#15 on instance alpha
-ownership: alpha, saved, last changed 2026-12-08T08:05:59Z
+ownership: alpha, saved, last changed 2026-12-08T12:23:08Z
   work item: octo/repo, branch the-loop/issue-15
 this instance: saved
   session for work item (github:octo/repo#15): paused, running
@@ -134,7 +135,7 @@ resume here: proceeds; this instance is the owner
     "status": "found",
     "owner": "alpha",
     "state": "saved",
-    "changed": "2026-12-08T08:05:59Z",
+    "changed": "2026-12-08T12:23:08Z",
     "checkouts": [
       {
         "label": "work item",
@@ -152,8 +153,8 @@ resume here: proceeds; this instance is the owner
     "owner": "alpha",
     "leaseState": "saved",
     "commentId": "1001",
-    "checkedAt": "2026-12-08T08:05:59Z",
-    "changedAt": "2026-12-08T08:05:59Z",
+    "checkedAt": "2026-12-08T12:23:08Z",
+    "changedAt": "2026-12-08T12:23:08Z",
     "sessions": [
       {
         "ref": "github:octo/repo#15",
@@ -174,7 +175,7 @@ resume here: proceeds; this instance is the owner
         "branch": "the-loop/issue-15",
         "exists": true,
         "error": "",
-        "head": "446973ce3e8b534602dff219e4baf7967faf0ff2",
+        "head": "265388d4a1fbd7cb16275fb2d66dd660b2fd5c61",
         "dirty": false,
         "ahead": 0,
         "behind": 0,
@@ -197,7 +198,7 @@ resume here: proceeds; this instance is the owner
 
 [beta]$ the-loop checkpoint show github:octo/repo#15
 github:octo/repo#15 on instance beta
-ownership: alpha, saved, last changed 2026-12-08T08:05:59Z
+ownership: alpha, saved, last changed 2026-12-08T12:23:08Z
   work item: octo/repo, branch the-loop/issue-15
 this instance: unknown
   no session here
@@ -213,7 +214,7 @@ resume here: proceeds, taking the item alpha saved
     "status": "found",
     "owner": "alpha",
     "state": "saved",
-    "changed": "2026-12-08T08:05:59Z",
+    "changed": "2026-12-08T12:23:08Z",
     "checkouts": [
       {
         "label": "work item",
@@ -254,7 +255,7 @@ resume here: proceeds, taking the item alpha saved
 ```text
 [alpha]$ the-loop sessions list
 Work item            Harness  Model  Session id     Tmux                      Status  State        Control  Last event  Ownership                 
-github:octo/repo#15  claude   -      conv-alpha-15  loop-github-octo-repo-15  paused  not watched  -        -           saved 2026-12-08T08:05:59Z
+github:octo/repo#15  claude   -      conv-alpha-15  loop-github-octo-repo-15  paused  not watched  -        -           saved 2026-12-08T12:23:08Z
 (exit 0)
 ```
 
@@ -263,7 +264,7 @@ github:octo/repo#15  claude   -      conv-alpha-15  loop-github-octo-repo-15  pa
 ```text
 [beta]$ the-loop checkpoint resume github:octo/repo#15
 github:octo/repo#15: resume on instance beta
-  checkout for work item: <tmp>/beta/ws/.work-items/github-octo-repo-15/github.com/octo/repo, octo/repo, branch the-loop/issue-15, head 446973ce3e8b534602dff219e4baf7967faf0ff2
+  checkout for work item: <tmp>/beta/ws/.work-items/github-octo-repo-15/github.com/octo/repo, octo/repo, branch the-loop/issue-15, head 265388d4a1fbd7cb16275fb2d66dd660b2fd5c61
   session for work item (github:octo/repo#15): checkout <tmp>/beta/ws/.work-items/github-octo-repo-15/github.com/octo/repo; new conversation: yes; branch head is a checkpoint commit: yes
 resumed: github:octo/repo#15 is working on this instance
 (stderr) no GitHub token: set GH_TOKEN or GITHUB_TOKEN — session announcements are a no-op (set the token or routing.announce.enabled: false)
@@ -274,7 +275,7 @@ beta's tmux double, harness starts (ref, prompt, cwd, resume): [('github:octo/re
 # the-loop auto-execute: github:octo/repo#15
 
 - Triggering event: `issues` (action: `control-start`) in octo/repo
-- Delivery id: `checkpoint-resume-cc1fe901-f93b-4fcf-8bbd-cc7fb26b5dd6`
+- Delivery id: `checkpoint-resume-145d5ba7-dc77-4372-b5ec-1d5ac33e23d6`
 [...]
 the-loop process state for issue-15:
   node: phase-selection (phase: phase-selection) — status: pending
@@ -286,7 +287,7 @@ the-loop process state for issue-15:
 This is a new conversation: you do not have the context of the session that worked this item before. The prompt before this message is the normal start for the item. Follow it, and take the state of the branch as work in progress.
 
 The head of your checkout's branch is a checkpoint commit. the-loop committed unfinished work there when the item was saved, and nobody reviewed it. Its commit id:
-- `446973ce3e8b534602dff219e4baf7967faf0ff2`
+- `265388d4a1fbd7cb16275fb2d66dd660b2fd5c61`
 Continue from that work. Do not treat it as a finished change.
 
 Events that arrived before this resume, while no session here was taking them, were not delivered to you and will not be replayed. Read the work item's thread, and the thread of your pull request if you have one, from the last comment you remember, and act on what you missed.
@@ -303,7 +304,7 @@ $ (cd <tmp>/alpha/workspace/the-loop-issue-15 && git status --short --untracked-
 (no output)
 
 $ (cd <tmp>/alpha/workspace/the-loop-issue-15 && git log -1 --format=%H%n%B)
-446973ce3e8b534602dff219e4baf7967faf0ff2
+265388d4a1fbd7cb16275fb2d66dd660b2fd5c61
 the-loop checkpoint: unfinished work on github:octo/repo#15
 
 The-Loop-Checkpoint: github:octo/repo#15
@@ -324,7 +325,7 @@ $ (cd <tmp>/beta/ws/.work-items/github-octo-repo-15/github.com/octo/repo && git 
 (no output)
 
 $ (cd <tmp>/beta/ws/.work-items/github-octo-repo-15/github.com/octo/repo && git log -1 --format=%H%n%B)
-446973ce3e8b534602dff219e4baf7967faf0ff2
+265388d4a1fbd7cb16275fb2d66dd660b2fd5c61
 the-loop checkpoint: unfinished work on github:octo/repo#15
 
 The-Loop-Checkpoint: github:octo/repo#15
@@ -340,7 +341,7 @@ seed, changed on alpha
 half an idea
 
 same head on both: True
-remote branch head: 446973ce3e8b534602dff219e4baf7967faf0ff2
+remote branch head: 265388d4a1fbd7cb16275fb2d66dd660b2fd5c61
 ```
 
 ### Step 9 — show on both, after the resume
@@ -348,7 +349,7 @@ remote branch head: 446973ce3e8b534602dff219e4baf7967faf0ff2
 ```text
 [alpha]$ the-loop checkpoint show github:octo/repo#15
 github:octo/repo#15 on instance alpha
-ownership: beta, working, last changed 2026-12-08T08:05:59Z
+ownership: beta, working, last changed 2026-12-08T12:23:08Z
   work item: octo/repo, branch the-loop/issue-15
 this instance: saved
   session for work item (github:octo/repo#15): paused, running
@@ -358,7 +359,7 @@ resume here: refuses, because beta is working the item; `--take-over` takes it, 
 
 [beta]$ the-loop checkpoint show github:octo/repo#15
 github:octo/repo#15 on instance beta
-ownership: beta, working, last changed 2026-12-08T08:05:59Z
+ownership: beta, working, last changed 2026-12-08T12:23:08Z
   work item: octo/repo, branch the-loop/issue-15
 this instance: owner
   session for work item (github:octo/repo#15): active, running
@@ -400,7 +401,7 @@ the-loop ownership (this comment is edited in place)
 
 Owner: beta
 State: working
-Changed: 2026-12-08T08:05:59Z
+Changed: 2026-12-08T12:23:08Z
 Checkout: work item | octo/repo | the-loop/issue-15
 
 🤖 _the-loop, autonomous comment_
@@ -427,7 +428,7 @@ alpha's tmux double: killed [], pasted []
 
 [alpha]$ the-loop checkpoint show github:octo/repo#16
 github:octo/repo#16 on instance alpha
-ownership: alpha, working, last changed 2026-12-08T08:06:00Z
+ownership: alpha, working, last changed 2026-12-08T12:23:08Z
   work item: octo/repo, branch the-loop/issue-16
 this instance: owner
   session for work item (github:octo/repo#16): active, running
@@ -446,7 +447,7 @@ REFUSED: github:octo/repo#16 was not resumed: instance alpha is working github:o
 
 [beta]$ the-loop checkpoint resume github:octo/repo#16 --take-over
 github:octo/repo#16: resume on instance beta
-  checkout for work item: <tmp>/beta/ws/.work-items/github-octo-repo-16/github.com/octo/repo, octo/repo, branch the-loop/issue-16, head 23d3f8d99d35a6386c702470a1baa4c76f494752
+  checkout for work item: <tmp>/beta/ws/.work-items/github-octo-repo-16/github.com/octo/repo, octo/repo, branch the-loop/issue-16, head 8f88caa15b3c65179a50be5fbd5b2782dfee300f
   session for work item (github:octo/repo#16): checkout <tmp>/beta/ws/.work-items/github-octo-repo-16/github.com/octo/repo; new conversation: yes; branch head is a checkpoint commit: no
   taken over from instance alpha, which never saved: work it did not push cannot be recovered
 resumed: github:octo/repo#16 is working on this instance
@@ -485,7 +486,7 @@ github:octo/repo#16  claude   -      conv-alpha-16  loop-github-octo-repo-16  pa
 
 [alpha]$ the-loop checkpoint show github:octo/repo#16
 github:octo/repo#16 on instance alpha
-ownership: beta, working, last changed 2026-12-08T08:06:00Z
+ownership: beta, working, last changed 2026-12-08T12:23:08Z
   work item: octo/repo, branch the-loop/issue-16
 this instance: stood-down
   session for work item (github:octo/repo#16): paused, running
@@ -507,7 +508,7 @@ the-loop ownership (this comment is edited in place)
 
 Owner: beta
 State: working
-Changed: 2026-12-08T08:05:59Z
+Changed: 2026-12-08T12:23:08Z
 Checkout: work item | octo/repo | the-loop/issue-15
 
 🤖 _the-loop, autonomous comment_
@@ -519,7 +520,7 @@ the-loop ownership (this comment is edited in place)
 
 Owner: beta
 State: working
-Changed: 2026-12-08T08:06:00Z
+Changed: 2026-12-08T12:23:08Z
 Checkout: work item | octo/repo | the-loop/issue-16
 
 🤖 _the-loop, autonomous comment_
@@ -536,18 +537,20 @@ $ cat <tmp>/ticket.json
       {
         "id": "1001",
         "author": "the-loop-bot",
-        "body": "the-loop ownership (this comment is edited in place)\n\nOwner: beta\nState: working\nChanged: 2026-12-08T08:05:59Z\nCheckout: work item | octo/repo | the-loop/issue-15\n\n\ud83e\udd16 _the-loop, autonomous comment_\n<!-- the-loop:agent-comment -->\n<!-- the-loop:ownership -->\n",
+        "body": "the-loop ownership (this comment is edited in place)\n\nOwner: beta\nState: working\nChanged: 2026-12-08T12:23:08Z\nCheckout: work item | octo/repo | the-loop/issue-15\n\n\ud83e\udd16 _the-loop, autonomous comment_\n<!-- the-loop:agent-comment -->\n<!-- the-loop:ownership -->\n",
         "created": "2026-12-07T18:00:01Z",
-        "updated": "2026-12-07T18:00:02Z"
+        "updated": "2026-12-07T18:00:02Z",
+        "editor": "the-loop-bot"
       }
     ],
     "github:octo/repo#16": [
       {
         "id": "1002",
         "author": "the-loop-bot",
-        "body": "the-loop ownership (this comment is edited in place)\n\nOwner: beta\nState: working\nChanged: 2026-12-08T08:06:00Z\nCheckout: work item | octo/repo | the-loop/issue-16\n\n\ud83e\udd16 _the-loop, autonomous comment_\n<!-- the-loop:agent-comment -->\n<!-- the-loop:ownership -->\n",
+        "body": "the-loop ownership (this comment is edited in place)\n\nOwner: beta\nState: working\nChanged: 2026-12-08T12:23:08Z\nCheckout: work item | octo/repo | the-loop/issue-16\n\n\ud83e\udd16 _the-loop, autonomous comment_\n<!-- the-loop:agent-comment -->\n<!-- the-loop:ownership -->\n",
         "created": "2026-12-07T18:00:03Z",
-        "updated": "2026-12-07T18:00:04Z"
+        "updated": "2026-12-07T18:00:04Z",
+        "editor": "the-loop-bot"
       }
     ]
   }
