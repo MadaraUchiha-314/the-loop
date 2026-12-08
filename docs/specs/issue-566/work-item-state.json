@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-566",
-  "currentNode": "verification",
+  "currentNode": "self-review",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -125,8 +125,16 @@
     },
     "verification": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-08T07:46:25+00:00",
+      "exitedAt": "2026-12-08T07:57:00+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "self-review": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-08T07:57:00+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -432,6 +440,6 @@
     }
   ],
   "loop": "pdlc-work-item-loop",
-  "phase": "verification",
+  "phase": "needs-review",
   "claudeDoc": true
 }
