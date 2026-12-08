@@ -420,6 +420,9 @@ def _environment() -> dict:
     env["GIT_TERMINAL_PROMPT"] = "0"
     # Messages are parsed and reported; keep them in one language.
     env["LC_ALL"] = "C"
+    # A read must stay a read: without this, `git status` rewrites the index to
+    # refresh its cached file times, and `checkpoint show` changes no file (R8.4).
+    env["GIT_OPTIONAL_LOCKS"] = "0"
     return env
 
 
