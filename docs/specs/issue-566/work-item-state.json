@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-566",
-  "currentNode": "code-quiz",
+  "currentNode": "complete",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -189,8 +189,24 @@
     },
     "code-quiz": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-08T12:38:25+00:00",
+      "exitedAt": "2026-12-08T15:04:46+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "human-approval": {
+      "attempts": 1,
+      "outcome": "approved",
+      "enteredAt": "2026-12-08T15:04:46+00:00",
+      "exitedAt": "2026-12-08T15:49:20+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "complete": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-08T15:49:20+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -429,14 +445,17 @@
       "attestedAt": "2026-12-08T05:53:56Z",
       "comment": "https://github.com/MadaraUchiha-314/the-loop/issues/566#issuecomment-7506638778",
       "via": "tick"
+    },
+    "code-quiz": {
+      "at": "2026-12-08T15:04:46+00:00",
+      "attestedBy": "MadaraUchiha-314",
+      "attestedAt": "2026-12-08T15:04:26Z",
+      "comment": "https://github.com/MadaraUchiha-314/the-loop/pull/567#issuecomment-7517176341",
+      "via": "tick"
     }
   },
   "forced": [],
-  "parked": {
-    "node": "code-quiz",
-    "reason": "awaiting a human",
-    "since": "2026-12-08T12:38:25+00:00"
-  },
+  "parked": null,
   "completions": {
     "brainstorming": {
       "at": "2026-12-07T06:45:53+00:00",
@@ -528,6 +547,6 @@
     }
   ],
   "loop": "pdlc-work-item-loop",
-  "phase": "needs-review",
+  "phase": "complete",
   "claudeDoc": true
 }

@@ -11,8 +11,8 @@ workItem: issue-566
   had not written the code, plus the-loop's eight-point checklist. Two findings were
   confirmed with probe scripts.
 - **Outcome:** findings fixed in `5b48d6a2`, with 27 tests in
-  `cli/tests/test_checkpoint_security_review.py`. The human sign-off is requested and
-  not yet given.
+  `cli/tests/test_checkpoint_security_review.py`. The human sign-off was given on
+  2026-12-08.
 - **Findings:**
 
 | # | Severity | Finding | Disposition |
@@ -47,5 +47,8 @@ workItem: issue-566
   machine checks out.
 - **Human sign-off:** requested from `MadaraUchiha-314` on
   [pull request #567](https://github.com/MadaraUchiha-314/the-loop/pull/567) on
-  2026-12-08. Not yet given.
+  2026-12-08. Given by `MadaraUchiha-314` on 2026-12-08 with the reply
+  ["approved"](https://github.com/MadaraUchiha-314/the-loop/pull/567#issuecomment-7522370763),
+  posted on the pull request where the sign-off question was the one open question.
+  The reply asked for no change, so the three risks above stand as accepted.
 - **Review:** [findings](https://github.com/MadaraUchiha-314/the-loop/pull/567#issuecomment-7516011436)
