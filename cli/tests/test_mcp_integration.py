@@ -117,6 +117,13 @@ def test_tools_list_is_the_core_surface_minus_exclusions(mcp):
     # The SDK derives each schema from the annotations — no hand-written JSON.
     by_name = {t["name"]: t for t in tools}
     assert "ref" in by_name["get_work_item"]["inputSchema"]["properties"]
+    # issue-566: the three checkpoint verbs are tools, and a take-over is not an
+    # input of any of them (R10.2, R10.3).
+    assert {"checkpoint_save", "checkpoint_resume", "checkpoint_show"} <= names
+    for tool in ("checkpoint_save", "checkpoint_resume", "checkpoint_show"):
+        inputs = by_name[tool]["inputSchema"]["properties"]
+        assert "instance" in inputs
+        assert not any("take" in name.lower() for name in inputs)
 
 
 def test_each_tool_description_is_its_prompt_file(mcp):

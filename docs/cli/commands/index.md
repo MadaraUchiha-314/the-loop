@@ -30,6 +30,7 @@ that item's own checkout, the same way the repo-scoped commands do.
 | Command | What it does |
 |---------|--------------|
 | [`sessions`](/cli/commands/sessions) | The work-item ↔ session registry, execution control (`start`/`pause`/`resume`/`stop`), and `reset` — forget a work item's state so it starts over. |
+| [`checkpoint`](/cli/commands/checkpoint) | Move a work item between machines: `save` commits and pushes unfinished work and stops this machine, `resume` rebuilds the checkouts and sessions here or elsewhere, `show` says who owns the item (issue-566). |
 | [`standing`](/cli/commands/standing) | The sessions the-loop keeps for itself — no work item, addressed by name: `list`, `start`, `stop`, `restart`, and `say` to talk to one. |
 | [`instances`](/cli/commands/instances) | The fleet a manager serves: `list` on any instance; `register` / `unregister` on a manager, writing the registry through the same splice as the Settings tab. |
 | [`ask`](/cli/commands/ask) | Post an agent's question on its work item — marker stamped centrally, wait recorded as `session.awaiting_input`. |

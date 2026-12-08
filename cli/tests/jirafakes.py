@@ -15,7 +15,7 @@ Neither is a claim about what Jira's servers send; only about what the caller as
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Dict, Iterator, List, Optional, Sequence
 
 from the_loop.jiraapi import (
@@ -82,6 +82,7 @@ class FakeJiraClient(JiraClient):
     account_id: str = "5b10-the-loop-bot"
     next_comment_id: int = 10000
     next_issue_number: int = 100
+    edit_clock: int = 0  # issue-566: each edit is one second later than the last
 
     issues: Dict[str, JiraIssue] = field(default_factory=dict)
     label_table: Dict[str, List[str]] = field(default_factory=dict)
@@ -159,6 +160,21 @@ class FakeJiraClient(JiraClient):
         self.comment_table.setdefault(key, []).append(comment)
         return comment
 
+    def edit_comment(self, key: str, comment_id: str, markdown: str) -> None:
+        self._enter("edit_comment", key=key, comment_id=comment_id, body=markdown)
+        self.edit_clock += 1
+        rows = self.comment_table.get(key, [])
+        for index, found in enumerate(rows):
+            if found.id == str(comment_id):
+                rows[index] = replace(
+                    found,
+                    body_md=markdown,
+                    updated=f"2026-10-06T00:00:{self.edit_clock:02d}.000+0000",
+                    update_author_id=self.account_id,
+                )
+                return
+        raise JiraApiError("Comment does not exist", status=404)
+
     def transitions(self, key: str) -> List[JiraTransition]:
         self._enter("transitions", key=key)
         return list(self.transition_table.get(key, []))
@@ -232,9 +248,19 @@ class FakeSDKIssue:
 
 
 class FakeSDKComment:
-    def __init__(self, raw: Dict[str, Any]):
+    def __init__(self, raw: Dict[str, Any], sdk: Optional["FakeJiraSDK"] = None):
         self.raw = raw
         self.id = raw.get("id", "")
+        self._sdk = sdk
+
+    def update(self, body: Any = "", **kwargs: Any) -> None:
+        """``PUT issue/{key}/comment/{id}``: the stored document's body changes
+        and Jira stamps a later ``updated`` (issue-566)."""
+        assert self._sdk is not None
+        self._sdk._enter("comment.update", id=str(self.id), body=body, **kwargs)
+        self.raw["body"] = body
+        self.raw["updated"] = "2026-12-08T00:00:00.000+0000"
+        self.raw["updateAuthor"] = dict(self._sdk.me)
 
 
 @dataclass
@@ -305,7 +331,9 @@ class FakeJiraSDK:
         raise AssertionError(f"FakeJiraSDK has no raw path {path!r}")
 
     def comment(self, issue: str, comment: str, **kwargs: Any) -> FakeSDKComment:
-        return FakeSDKComment(self._get_json(f"issue/{issue}/comment/{comment}"))
+        return FakeSDKComment(
+            self._get_json(f"issue/{issue}/comment/{comment}"), sdk=self
+        )
 
     def add_comment(self, issue: str, body: Any, **kwargs: Any) -> FakeSDKComment:
         self._enter("add_comment", key=issue, body=body)

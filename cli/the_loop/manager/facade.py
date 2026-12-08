@@ -25,8 +25,10 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
+from ..api.errors import Incomplete
 from ..api.facade import CoreFacade, note_left_out, note_target
 from ..cli_config import ConfigHolder
+from ..core import checkpoint as core_checkpoint
 from ..core import instances as core_instances
 from ..core.github_ops import DEFAULT_LOG_LINES
 from ..instance import Member
@@ -726,6 +728,89 @@ class ManagerFacade:
             "POST",
             "/api/v1/pull-requests/merge",
             body={"ref": ref, "workItem": work_item, "method": method, "sha": sha},
+        )
+
+    # -- checkpoint ----------------------------------------------------------------
+    #
+    # A named item goes to the instance that holds it, as the acting verbs above
+    # do; `all`, and an item nobody holds yet, act on the manager itself. To
+    # resume an item on a machine that has never seen it, name that `instance`.
+    # The answer is the acting instance's own document, unstamped: its
+    # `instance` fields already say which instance the lease names.
+
+    def _checkpoint_member(self, work_item: str, instance: str) -> Member:
+        if work_item:
+            return self._acting_member(work_item, "", instance)
+        return self._target(instance)
+
+    def _checkpoint_proxy(
+        self,
+        member: Member,
+        method: str,
+        path: str,
+        *,
+        seconds: float,
+        query: Optional[Mapping[str, Any]] = None,
+        body: Optional[Mapping[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        note_target(member.name)
+        try:
+            return self.fleet.call(
+                member, method, path, query=query, body=body, timeout=seconds
+            )
+        except Incomplete as exc:
+            # The member ran it and an item failed: its document is the answer.
+            return exc.document
+
+    def checkpoint_save(
+        self,
+        work_item: str = "",
+        all_items: bool = False,
+        wait_seconds: Optional[float] = None,
+        instance: str = "",
+    ) -> Dict[str, Any]:
+        member = self._checkpoint_member(work_item, instance)
+        if self.fleet.is_local(member):
+            return self.core.checkpoint_save(work_item, all_items, wait_seconds)
+        wait = core_checkpoint.DEFAULT_WAIT_SECONDS
+        if wait_seconds is not None:
+            wait = max(0.0, float(wait_seconds))
+        return self._checkpoint_proxy(
+            member,
+            "POST",
+            "/api/v1/checkpoint/save",
+            seconds=wait + core_checkpoint.SERVICE_SECONDS,
+            body={"workItem": work_item, "all": all_items, "waitSeconds": wait_seconds},
+        )
+
+    def checkpoint_resume(
+        self,
+        work_item: str = "",
+        all_items: bool = False,
+        take_over: bool = False,
+        instance: str = "",
+    ) -> Dict[str, Any]:
+        member = self._checkpoint_member(work_item, instance)
+        if self.fleet.is_local(member):
+            return self.core.checkpoint_resume(work_item, all_items, take_over)
+        return self._checkpoint_proxy(
+            member,
+            "POST",
+            "/api/v1/checkpoint/resume",
+            seconds=core_checkpoint.SERVICE_SECONDS,
+            body={"workItem": work_item, "all": all_items, "takeOver": take_over},
+        )
+
+    def checkpoint_show(self, work_item: str, instance: str = "") -> Dict[str, Any]:
+        member = self._checkpoint_member(work_item, instance)
+        if self.fleet.is_local(member):
+            return self.core.checkpoint_show(work_item)
+        return self._checkpoint_proxy(
+            member,
+            "GET",
+            "/api/v1/checkpoint",
+            seconds=0.0,
+            query={"workItem": work_item},
         )
 
     def close_session(

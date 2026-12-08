@@ -286,7 +286,11 @@ def _registry_keys() -> set:
         cwd=".",
     )
     session.channels = {"slack": {"cursors": {}}}
-    return set(session.record_dict())
+    # The carried sections (issue-566) are written beside the sessions by their
+    # own module, never from a Session, so they are named by the registry.
+    from the_loop.sessions.registry import CARRIED_SECTIONS
+
+    return set(session.record_dict()) | set(CARRIED_SECTIONS)
 
 
 def test_every_attribute_is_classified() -> None:

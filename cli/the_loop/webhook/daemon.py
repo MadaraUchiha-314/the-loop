@@ -458,6 +458,12 @@ def build_receiver(options: ReceiverOptions):
         on_event, dispatcher, routing_config, on_jira = _build_ingress(
             cli_config.load_routing_config(_config_path()), _load_config_defaults()
         )
+        # Before the port is bound: every work item this
+        # instance holds a session for is checked against its ownership
+        # comment, read in full, so an item another instance took while this
+        # machine was away is stood down before any event can reach it. Never
+        # raises; an unreadable item is not acted on until a check succeeds.
+        dispatcher.ownership.check_all()
         missing = check_dependencies(routing_config.web_terminal.enabled)
         if missing:  # R6.1: fail with per-platform guidance; R6.2: else silent
             for line in missing:

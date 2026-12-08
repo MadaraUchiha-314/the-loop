@@ -42,22 +42,102 @@ The harness's GitHub verbs (issue-447) are registered — comment, ticket, pull
 request, **merge included**: the merge is gated inside core by the operator's
 ``routing.mergeOnApproval``, read from this process's config, so a tool call can
 do nothing the ``the-loop pr merge`` verb could not.
+
+The ``checkpoint`` verbs are registered — ``checkpoint_save``,
+``checkpoint_resume`` and ``checkpoint_show`` — over the facade entries the routes
+call. **A take-over is excluded**: ``checkpoint_resume`` has no take-over input and
+its binding passes none. Taking a work item from an instance that is still marked
+``working`` gives up whatever that instance did not push, so it stays the act of a
+person at the CLI or the REST route, as ``graph force`` does. The SDK drops an
+argument a tool does not declare, which would turn "take it over" into a quiet
+plain resume; so a call to ``checkpoint_resume`` with any input it does not declare
+is **refused** before the tool runs (:class:`_Server`). Each call of the three tools
+is recorded in the event log as ``mcp.call`` (the tool, the work item, whether it
+succeeded), because an MCP call does not pass the route class that records
+``api.request``.
 """
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+import inspect
+import json
+from typing import Any, Dict, FrozenSet, List, Mapping, Optional
 
 from mcp.server import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 
-from .. import prompts
+from .. import eventlog, prompts, strings
 from ..cli_config import ConfigHolder, default_cli_config_path
 from .config import service_config
 from .facade import CoreFacade
 
 #: The path the MCP endpoint answers on, exactly — no trailing-slash redirect.
 MCP_PATH = "/mcp"
+
+
+#: The tools whose every call is recorded as ``mcp.call``: a tool call passes
+#: no route, so nothing else would record who moved a work item.
+AUDITED_TOOLS = frozenset({"checkpoint_save", "checkpoint_resume", "checkpoint_show"})
+
+
+class _Server(MCPServer):
+    """The SDK's server, with the two rules the ``checkpoint`` tools need.
+
+    ``call_tool`` is the one method every ``tools/call`` request passes, so both
+    rules are kept here and not in each tool body:
+
+    * a tool in ``closed`` is refused when the call carries an input the tool
+      does not declare — the SDK would drop it without a word;
+    * a tool in :data:`AUDITED_TOOLS` leaves an ``mcp.call`` event, refused,
+      failed or served.
+    """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        #: Tool name → the only inputs a call may carry.
+        self.closed: Dict[str, FrozenSet[str]] = {}
+
+    async def call_tool(
+        self, name: str, arguments: Dict[str, Any], context: Any = None
+    ):  # pyright: ignore[reportIncompatibleMethodOverride]
+        if name not in AUDITED_TOOLS:
+            return await super().call_tool(name, arguments, context)
+        ok = False
+        try:
+            undeclared = sorted(
+                set(arguments or {}) - self.closed.get(name, frozenset())
+            )
+            if name in self.closed and undeclared:
+                raise ValueError(
+                    strings.t(
+                        "mcp.undeclared-input", tool=name, inputs=", ".join(undeclared)
+                    )
+                )
+            result = await super().call_tool(name, arguments, context)
+            ok = not getattr(result, "is_error", False)
+            return result
+        finally:
+            given: Mapping[str, Any] = arguments or {}
+            eventlog.emit(
+                "mcp.call",
+                tool=name,
+                ok=ok,
+                work_item=str(given.get("work_item") or "") or None,
+                all_items=bool(given.get("all_items")) or None,
+                instance=str(given.get("instance") or "") or None,
+            )
+
+
+def _every_item(document: Dict[str, Any]) -> Dict[str, Any]:
+    """``document`` when every item succeeded; else a tool error that carries it.
+
+    A result an agent reads as a success must not hold a failed save, so
+    the document with ``ok: false`` is raised: the call comes back as an error
+    whose text is the whole document, naming each item and its reason.
+    """
+    if document.get("ok"):
+        return document
+    raise RuntimeError(json.dumps(document, indent=2))
 
 
 def build_server(cli_config: Optional[dict] = None, *, facade: Any = None) -> MCPServer:
@@ -69,7 +149,7 @@ def build_server(cli_config: Optional[dict] = None, *, facade: Any = None) -> MC
     """
     if facade is None:
         facade = CoreFacade(ConfigHolder(cli_config, default_cli_config_path()))
-    server = MCPServer(
+    server = _Server(
         name="the-loop",
         title="the-loop control plane",
         version="1",
@@ -400,6 +480,43 @@ def build_server(cli_config: Optional[dict] = None, *, facade: Any = None) -> MC
             instance=instance,
         )
 
+    # -- checkpoint: move a work item between machines --------------------------
+
+    def checkpoint_save(
+        work_item: str = "",
+        all_items: bool = False,
+        wait_seconds: Optional[float] = None,
+        instance: str = "",
+    ) -> Dict[str, Any]:
+        """Save one work item, or all, as `the-loop checkpoint save` does."""
+        return _every_item(
+            facade.checkpoint_save(
+                work_item,
+                all_items=all_items,
+                wait_seconds=wait_seconds,
+                instance=instance,
+            )
+        )
+
+    def checkpoint_resume(
+        work_item: str = "", all_items: bool = False, instance: str = ""
+    ) -> Dict[str, Any]:
+        """Resume one work item, or all. There is no take-over input, and none
+        is passed on: the facade's default, no take-over, is what runs."""
+        return _every_item(
+            facade.checkpoint_resume(work_item, all_items=all_items, instance=instance)
+        )
+
+    def checkpoint_show(work_item: str, instance: str = "") -> Dict[str, Any]:
+        """Who owns a work item and what a resume would do here. Changes nothing."""
+        return facade.checkpoint_show(work_item, instance=instance)
+
+    # Only these inputs may be on a `checkpoint_resume` call: a take-over is
+    # never asked for over MCP, and an argument that asks for one is refused.
+    server.closed["checkpoint_resume"] = frozenset(
+        inspect.signature(checkpoint_resume).parameters
+    )
+
     for fn in (
         list_work_items,
         get_work_item,
@@ -424,6 +541,9 @@ def build_server(cli_config: Optional[dict] = None, *, facade: Any = None) -> MC
         close_ticket,
         mark_pull_request_ready,
         merge_pull_request,
+        checkpoint_save,
+        checkpoint_resume,
+        checkpoint_show,
         list_standing_sessions,
         get_standing_session,
         say_to_standing_session,

@@ -14,6 +14,7 @@ for it. The standalone service and :class:`the_loop.sdk.TheLoop` call the same f
 
 from __future__ import annotations
 
+import asyncio
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -48,7 +49,7 @@ def build_lifespan(
     @asynccontextmanager
     async def lifespan(_app: Any = None):
         from ..cli_config import ConfigHolder, default_cli_config_path
-        from ..core import watchdog
+        from ..core import ownership_guard, watchdog
         from . import ingress as ingress_mod
 
         # The watcher runs with the service, not with an
@@ -67,6 +68,13 @@ def build_lifespan(
             holder.refresh()
             return holder.current
 
+        # Before the watcher, the routes or a hosted ingress act for any work
+        # item: the machine that wakes up after a take-over confirms, item by
+        # item, that it still owns what it holds a session
+        # for. Off the event loop — it reads the ticket of every such item —
+        # and never raises: an unreadable item is not acted on until a later
+        # check succeeds.
+        await asyncio.to_thread(ownership_guard.check_at_start, cli_config)
         watcher = watchdog.start_watcher(config_now, watching)
         hosted: Optional[ingress_mod.HostedIngresses] = None
         if host_ingresses:

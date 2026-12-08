@@ -55,6 +55,7 @@ __all__ = [
     "origin_github_repo",
     "origin_repo",
     "repo_slug",
+    "trusted_hosts",
 ]
 
 #: The public API's base, as the shipped config spells it. Any other base is
@@ -257,3 +258,17 @@ def github_host(
         return value
     logger.debug("github host is %s (default)", DEFAULT_GITHUB_HOST)
     return DEFAULT_GITHUB_HOST
+
+
+def trusted_hosts(cli_config: Optional[Mapping[str, Any]]) -> list:
+    """The GitHub hosts this instance may send its token to: github.com and the
+    operator's own (:func:`github_host` without a repository at hand).
+
+    Nothing a caller names can add to the list: a token sent to
+    ``https://<any host>/api/v3`` is a token handed to whoever runs that host.
+    """
+    hosts = [DEFAULT_GITHUB_HOST]
+    own = github_host(dict(cli_config or {}))
+    if own and own not in hosts:
+        hosts.append(own)
+    return hosts

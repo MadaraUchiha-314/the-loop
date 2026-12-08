@@ -51,7 +51,7 @@ condition. The words live in the files.
 
 **Areas today:** `webhook/`, `interaction/`, `graph-context/`, `assignment/`,
 `prnotice/`, `cimonitor/`, `attachments/`, `sessions/`, `standing/`, `selfdiagnosis/`,
-`mcp/`, `modelprobe/`, `codex/`.
+`mcp/`, `modelprobe/`, `codex/`, `checkpoint/`.
 
 - MCP tool descriptions SHALL be `prompts/mcp/tools/<tool>.md`, passed explicitly to the
   MCP SDK's `add_tool`.
@@ -123,4 +123,5 @@ operators and developers. These are diagnostics, and they stay greppable.
 
 | Work item | What changed | Links |
 |---|---|---|
+| issue-566 | The `checkpoint/` prompt area: the resumed message that `checkpoint resume` sends a session, built from fixed fragments and four checked values (the instance name, the process node, whether the conversation is new, commit ids). The descriptions of the three `checkpoint_*` MCP tools are in `mcp/tools/`. The catalog gains `checkpoint.*`, `cli.checkpoint.*`, `core.lease.*`, `core.ownership-guard.*`, `core.sessions.ownership.*` and `ownership.*`. The field names and the markers of the ownership comment stay in code, because every instance parses them | [spec](../specs/issue-566/) · [decision-160](../decisions/decision-160.md) |
 | issue-540 | Created: every prompt moved to Markdown files; every human-facing string of the CLI and the UI moved to the one string catalog | [spec](../specs/issue-540/requirements.md) · [#541](https://github.com/MadaraUchiha-314/the-loop/pull/541) |

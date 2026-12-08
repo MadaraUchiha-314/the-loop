@@ -61,17 +61,25 @@ def resolved_config(config: Optional[dict]) -> dict:
 class ApiError(RuntimeError):
     """The service answered with an error status."""
 
-    def __init__(self, status: int, detail: str):
+    def __init__(self, status: int, detail: str, body: Any = None):
         super().__init__(detail or f"HTTP {status}")
         self.status = status
         self.detail = detail
+        #: The parsed error document, when the service sent one. The
+        #: ``checkpoint`` operations answer 409 with their whole per-item
+        #: result in it.
+        self.body = body
+
+
+#: How long one request waits for the service unless the caller says otherwise.
+_REQUEST_TIMEOUT = 120.0
 
 
 def _request(
     method: str,
     url: str,
     body: Optional[dict] = None,
-    timeout: float = 120.0,
+    timeout: float = _REQUEST_TIMEOUT,
 ) -> Any:
     # No auth header: the service carries no in-app auth (the gateway owns it,
     # owner decision PR #162), and locally it is loopback-only.
@@ -83,11 +91,13 @@ def _request(
         with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 — http(s) URL built from config
             return json.loads(response.read().decode() or "null")
     except urllib.error.HTTPError as exc:
+        document: Any = None
         try:
-            detail = json.loads(exc.read().decode()).get("detail", "")
+            document = json.loads(exc.read().decode())
+            detail = document.get("detail", "")
         except Exception:
             detail = ""
-        raise ApiError(exc.code, detail) from exc
+        raise ApiError(exc.code, detail, document) from exc
     except (urllib.error.URLError, OSError, TimeoutError) as exc:
         raise ServiceUnavailable(str(exc)) from exc
 
@@ -148,16 +158,25 @@ class Client:
         self._config = _resolved(config)
         self._base = base_url(self._config)
 
-    def get(self, path: str, params: Optional[Dict[str, Any]] = None) -> Any:
+    def get(
+        self,
+        path: str,
+        params: Optional[Dict[str, Any]] = None,
+        timeout: float = _REQUEST_TIMEOUT,
+    ) -> Any:
         query = ""
         if params:
             filtered = {k: v for k, v in params.items() if v not in (None, "", [])}
             if filtered:
                 query = "?" + urllib.parse.urlencode(filtered, doseq=True)
-        return _request("GET", f"{self._base}/api/v1{path}{query}")
+        return _request("GET", f"{self._base}/api/v1{path}{query}", timeout=timeout)
 
-    def post(self, path: str, body: dict) -> Any:
-        return _request("POST", f"{self._base}/api/v1{path}", body=body)
+    def post(self, path: str, body: dict, timeout: float = _REQUEST_TIMEOUT) -> Any:
+        """``timeout`` is for an operation known to outlast a read, such as a
+        ``checkpoint save`` that waits for a running turn."""
+        return _request(
+            "POST", f"{self._base}/api/v1{path}", body=body, timeout=timeout
+        )
 
 
 def connect(config: Optional[dict] = None) -> Client:

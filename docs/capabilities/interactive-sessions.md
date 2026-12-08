@@ -604,6 +604,180 @@ stateDiagram-v2
   it. A restarted service therefore resumes every stall and every deadline, and
   repeats no nudge, notice, default or reminder.
 
+### Ownership, the saved state and standing down (issue-566)
+
+> [decision-160](../decisions/decision-160.md) ·
+> [`checkpoint`](../cli/commands/checkpoint.md) ·
+> [local ownership](../cli/state.md#local-ownership) · [instances](instances.md)
+
+One instance works a work item at a time. One comment on the ticket says which, and
+every instance checks it before it acts for the item.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Owner: first session start,<br/>or checkpoint resume
+    Owner --> Saved: checkpoint save
+    Saved --> Owner: checkpoint resume here
+    Owner --> StoodDown: a check finds another owner
+    Saved --> StoodDown: the check at daemon start<br/>finds another owner
+    StoodDown --> Owner: checkpoint resume here
+```
+
+#### The ownership comment
+
+- WHEN the first session of a work item starts THEN the instance SHALL create one
+  **ownership comment** on the ticket, on GitHub or on Jira. The instance SHALL change
+  that comment in place and SHALL NOT post a second one.
+- The comment SHALL carry two invisible markers: the agent-comment marker, so that no
+  instance reads it as an event, and `the-loop:ownership`, by which it is found. On Jira
+  both take the bracketed form that the-loop's other markers take there.
+- The comment SHALL state, as visible text with one field per line: `Owner` (an instance
+  name), `State` (`working` or `saved`), `Changed` (UTC, to the second) and one
+  `Checkout` line per checkout (`work item` or `PR #<n>`, the repository, the branch).
+- A comment SHALL be an ownership comment only when its whole body is that form: the
+  heading, the fields in order, the attribution and the two markers, and nothing else
+  but trailing white space.
+- A comment that carries the marker and is not the form SHALL be judged from its own
+  text, the same way for every reader. WHEN it has the comment's skeleton (the heading on
+  its first line and the ownership marker on a line of its own below it) THEN it is the
+  ownership comment damaged, for example by a note typed between its fields or after its
+  markers. WHEN no ownership comment is newer THEN ownership SHALL be unreadable for every
+  instance and every `checkpoint` verb, until a trusted account repairs the comment or
+  deletes it. WHEN the comment has no skeleton (a reply that quotes the ownership comment
+  in a code fence, in a block quote or inside a longer message) THEN it SHALL be ignored,
+  also when it is the newest marked comment.
+- WHEN the comment that an instance recorded as the lease still carries the marker and is
+  no longer the form THEN ownership SHALL be unreadable for that instance, whatever is left
+  of the skeleton. The `checkpoint` verbs SHALL name the recorded comment on every read
+  and write.
+- An ownership comment SHALL count only when the provider's own metadata names the-loop's
+  account or an authorized user as its author and, when the comment was edited, as its
+  last editor. The text of a comment SHALL NOT decide who wrote it.
+- WHEN a marked comment by a trusted author was last edited by someone who is not
+  trusted, and no ownership comment is newer, THEN ownership SHALL be unreadable until a
+  trusted account edits the comment or deletes it. The edited text SHALL NOT be believed,
+  and the comment SHALL NOT be treated as absent.
+- On GitHub the last editor SHALL be the editor of the latest edit that GitHub records.
+  WHEN GitHub records no edit of the comment THEN the author alone SHALL decide. The time
+  of the edit SHALL NOT be compared with the time the comment changed. WHEN the editor
+  cannot be looked up THEN ownership SHALL be unreadable, and the next check asks again.
+- WHEN the provider cannot say which account is the-loop's own, and a comment's author is
+  not an authorized user, THEN ownership SHALL be unreadable, and the instance SHALL NOT
+  post an ownership comment. The instance SHALL log this once, not once per event.
+- WHEN a work item is on a host the instance is not configured for THEN the instance SHALL
+  send no request to that host, and ownership SHALL be unreadable.
+- WHEN two valid ownership comments exist THEN the most recently updated one SHALL win,
+  and `checkpoint show` SHALL report the other.
+- An instance with no `instance.name` SHALL be named `default` in the comment.
+- The lease SHALL have no expiry and no heartbeat. Only a `checkpoint` verb changes the
+  owner or the state; the owner's check may update the list of checkouts.
+- A write to the comment SHALL read it immediately before and SHALL read it again after.
+  It SHALL refuse, and write nothing, when the comment is no longer the one the decision
+  was made on: another owner, or the same owner in another state. `save` and `resume`
+  SHALL also refuse when the `Changed` time moved. An instance that does not find its
+  own name in the second read SHALL undo what it started and stand down.
+- WHEN the write of `checkpoint resume` is refused THEN `resume` SHALL decide again from
+  the comment as it is now. An owner that went back to `working` SHALL need `--take-over`
+  like any other working owner.
+
+#### The check
+
+- The instance SHALL check ownership at three moments: at daemon start, for every work
+  item it holds a live session record for, a saved one included; for each event, in the
+  item's worker, before the acknowledging reaction; and before each start, respawn or
+  paste that is not that event (a graph assignment, an owner notification, a watcher
+  nudge, a respawn, an operator's `sessions reply`, `restart`, `start` or `resume`).
+- An answer SHALL be used for one act only. The worker MAY use the read that the intake
+  made for the same delivery, for 15 seconds. Every other start, respawn or paste SHALL
+  read the ticket itself, however recent the last answer is.
+- A saved or stood-down item SHALL cost no provider call per event: the instance refuses
+  it from its own record.
+- The event intake SHALL make no provider call for an ordinary event: it drops an event
+  for a saved or stood-down item from the local record and queues every other one.
+  WHEN the intake itself acts for the event (a control command, a quiz event, a close or
+  a reopen) THEN it SHALL read ownership first, within five seconds.
+- WHEN that read does not answer in time, or fails at the provider, THEN the intake SHALL
+  NOT act and SHALL NOT drop the event. It SHALL hand the rest of the event's intake to a
+  thread of its work item (`dispatch.intake_deferred`) and return at once. That thread
+  SHALL repeat the check with the normal timeout and the normal retries. Only the answer
+  of a completed check (another owner, saved, or unreadable after the retries) SHALL
+  settle the event.
+- The events of one work item SHALL keep their order: WHILE an item has deferred events
+  waiting, a later event for that item SHALL go behind them.
+- The check at daemon start, and the check in every `checkpoint` verb, SHALL read every
+  comment of the item. The check for an event SHALL read the known ownership comment and
+  the comments changed since the last check, and SHALL fall back to a full read when the
+  known comment is gone or the provider cannot list comments by change time. The last
+  editor of an edited comment SHALL be read once for each change of that comment.
+- WHEN the read for an event fails at the provider THEN the worker SHALL read again, at
+  most twice more, before it answers that ownership cannot be read.
+- WHEN ownership cannot be read THEN the instance SHALL NOT act for the item. The event
+  SHALL be dropped as `dispatch.dropped` with reason `ownership-unreadable`, and the
+  next event SHALL check again.
+- WHEN another instance owns an item of which this instance holds nothing THEN this
+  instance SHALL remember that answer for 60 seconds.
+- One lock per work item SHALL be shared by the daemon and the CLI on a machine. The
+  daemon SHALL hold it from the check until the act the check allowed is done. `save`
+  SHALL hold it for its whole run, the wait for a running turn included. `resume` SHALL
+  hold it from its read of the comment to its last paste.
+- WHEN the lock is not free in time THEN the instance SHALL NOT paste or write for the
+  item. A daemon act that is not an event SHALL wait up to 120 seconds, an operator's
+  session verb up to 10 seconds, and a `checkpoint` verb up to 120 seconds. The watcher
+  SHALL NOT wait for the lock: it skips the item for that cycle.
+- A held lock SHALL NOT be read as an answer about ownership. It has a bound and a
+  reason of its own. The worker that holds an event SHALL wait for the item's lock for
+  up to 1020 seconds and SHALL log once that it waits. The bound is the 900 seconds that
+  a caller allows one `checkpoint` operation plus the default 120 seconds of waiting for
+  a turn. WHEN that time passes THEN the event SHALL be dropped as `dispatch.dropped`
+  with reason `item-busy`, with a warning that names the item.
+- WHILE it waits, the worker SHALL read the item's local standing before each try. A
+  `save` that began meanwhile therefore ends the wait at once, with reason `item-saved`.
+- WHEN the intake acted without the lock and then pastes or writes THEN that paste SHALL
+  wait for the lock itself. It SHALL be refused only when the item is saved, owned by
+  another instance or unreadable, or when the lock stays held for the whole wait.
+- WHEN the daemon stops THEN it SHALL report, with the events still queued, each event
+  whose deferred intake is not finished and each event whose worker still waits for the
+  lock, and SHALL NOT act on a reported event afterwards.
+
+#### The saved state
+
+- WHEN `checkpoint save` marks an item saved on an instance THEN that instance SHALL be
+  silent for the item: it SHALL deliver no event to its sessions, post no reaction and no
+  reply, send no nudge and start no session. An event for the item SHALL be dropped as
+  `dispatch.dropped` with reason `item-saved`.
+- The saved state SHALL be decided from the instance's own record, without reading the
+  ticket for an event, and SHALL survive a daemon restart.
+- At daemon start the instance SHALL read the ticket of each saved item once. WHEN the
+  comment names another instance THEN this instance SHALL stand down for the item. WHEN
+  the comment still names this instance, is absent or cannot be read THEN the item SHALL
+  stay saved.
+- WHEN a check finds that the comment names this instance as `saved` and the local record
+  does not say so THEN the instance SHALL record the saved state and pause the item's
+  sessions.
+- A saved session SHALL stay as a pause leaves it: the tmux session and the harness
+  process keep running.
+- Only `checkpoint resume` on that instance SHALL end the saved state. For a saved or
+  stood-down item, `sessions start`, `sessions resume`, `sessions restart` and
+  `sessions reply` SHALL refuse, change nothing, and name `checkpoint resume`. For every
+  other item those verbs SHALL first read the ownership comment: they stand down and
+  refuse when it names another instance, and refuse when it cannot be read or when
+  another operation holds the item's lock.
+  `sessions restart --dry-run` SHALL NOT read the ticket and SHALL NOT stand the instance
+  down. WHEN `sessions restart` leaves a session alone because ownership could not be
+  confirmed THEN it SHALL exit non-zero, under `--all` too.
+- `sessions list` SHALL show `saved <time>` or `owned by <instance>` for such an item.
+
+#### Standing down
+
+- WHEN a check finds that the ownership comment names another instance THEN this
+  instance SHALL stand down for the item: it SHALL pause the item's sessions, record
+  the standing `stood-down` with the owner's name, emit `checkpoint.stood_down`, and
+  write nothing to the ticket.
+- A stood-down instance SHALL drop every event for the item as `dispatch.dropped` with
+  reason `not-owner`, and SHALL NOT end the sessions or delete the checkouts.
+- A stood-down instance SHALL stay stood down until `checkpoint resume` runs on it. The
+  comment naming it again SHALL NOT be enough.
+
 ## Design
 
 [`docs/specs/issue-32/design.md`](../specs/issue-32/design.md) ·
@@ -691,6 +865,7 @@ belongs to does not.
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
+| issue-566 | **One owner per work item** (2026-12-07): an ownership comment on the ticket, created at the first session start and edited in place, names the instance that works the item and says `working` or `saved`; every instance checks it at daemon start, for each event in the item's worker and before each start, respawn or paste that is not that event, and fails closed when it cannot be read; a damaged ownership comment makes ownership unreadable for every reader, and a quote of one is ignored; `checkpoint save` makes an instance silent for the item until `checkpoint resume` runs there; an instance that finds another owner pauses its sessions and stands down; `sessions start`, `resume`, `restart` and `reply` refuse a saved or stood-down item | [spec](../specs/issue-566/), [decision-160](../decisions/decision-160.md), [`checkpoint`](../cli/commands/checkpoint.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/566) |
 | issue-564 | **A respawn re-prepares a missing checkout** (2026-12-04): after `sessions cleanup` deleted a work item's checkout, the next event respawned the harness into the missing path; tmux fell back to `$HOME`, the harness stopped at its folder-trust prompt, and the log still said `workspace.trusted` and `session.respawned`. The respawn now prepares the checkout again (`workspace.prepared`, `respawn: true`) or fails visibly (`session.respawn_failed` plus one comment on the work item, no retry); trust is never seeded for a missing directory; and the tmux runner refuses to spawn into one | [spec](../specs/issue-564/), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/564) |
 | issue-551 | **A session never goes idle unnoticed** (2026-11-20): harness hooks record each turn's start and end; one watcher in the control-plane service derives every session's state from the event log, nudges a stalled session up to `routing.watchdog.maxNudges` times per node visit, then publishes `session.stalled` once; `the-loop wait` declares a wait that covers one stop; an ask's default is taken at its deadline and an ask with no deadline is reminded once. A session with no turn record is `not watched` | [spec](../specs/issue-551/), [decision-155](../decisions/decision-155.md), [process-graph](process-graph.md), [channels](channels.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/551) |
 | issue-533 | **Opt-in session credentials, never on argv** (2026-11-17): `env.sessionCredentials` lets an operator hand sessions named credentials, each from its own daemon-side source (`from`, for a narrower token) and optionally scoped to `repositories`. The value reaches the pane through a `0600` file a fixed `sh` loader reads, deletes and `exec`s past, so it is on no argv and in no tmux environment. The drift check treats an inherited name as expected, so a rotation reads `stale`. The service masks every value in session text, the event log masks it too, and `status`/`sessions list` show who holds what by fingerprint | [spec](../specs/issue-533/), [config](../config/cli/index.md#env-sessioncredentials), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/533) |

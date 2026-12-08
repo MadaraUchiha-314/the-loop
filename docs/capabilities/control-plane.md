@@ -187,6 +187,60 @@ package — there are no install extras (owner decision, PR #162).
   SHALL NOT be exposed as tools.
 - Every API operation SHALL land in the event log (`api.request`; tool calls as
   `mcp.call`), queryable via `the-loop events --source service`.
+- Three operations SHALL move a work item between instances (issue-566,
+  [decision-160](../decisions/decision-160.md)), each also an MCP tool and an SDK method
+  over one facade entry per verb:
+
+  | Operation | Route | MCP tool | SDK |
+  |---|---|---|---|
+  | `checkpointSave` | `POST /checkpoint/save` (`workItem` or `all`, `waitSeconds`) | `checkpoint_save` | `loop.checkpoint.save()` |
+  | `checkpointResume` | `POST /checkpoint/resume` (`workItem` or `all`, `takeOver`) | `checkpoint_resume` | `loop.checkpoint.resume()` |
+  | `checkpointShow` | `GET /checkpoint` (`workItem`) | `checkpoint_show` | `loop.checkpoint.show()` |
+
+  - Each SHALL apply the rules of the CLI verb and return, as structured data, every
+    fact the CLI verb prints. `save` and `resume` SHALL return `{items, ok}` with one
+    entry per selected work item; `show` SHALL return the document that
+    `checkpoint show --json` prints.
+  - A request with both `workItem` and `all`, with neither, or with a malformed ref
+    SHALL be answered `400` and SHALL change nothing.
+  - WHEN any selected item fails or is refused THEN the status SHALL be `409` and the
+    body SHALL be the same document with `ok: false`, plus a `detail` naming each failed
+    item and its reason. Each failed item SHALL name its checkout or session and the
+    reason. The status therefore says what the CLI's exit code says. As an MCP tool the
+    same result SHALL be a tool error whose text is that document.
+  - `checkpointShow` SHALL answer `200` for a ticket that cannot be read; the document
+    then says `lease.status: unreadable`.
+  - **No operation SHALL send the instance's token to a host a caller names.** A work
+    item on a host the instance is not configured for (github.com, its own GitHub host,
+    its Jira site) SHALL be refused before any request: `checkpointShow` with `400`, the
+    two changing operations as an item with `reason: untrusted-host`.
+  - `waitSeconds` SHALL be at most `1800`; absent, it is `120`. A larger value SHALL be
+    refused (`422`; a tool error over MCP) and SHALL change nothing.
+  - An instance with no `instance.name` SHALL refuse the two changing operations as an
+    item with `reason: unnamed`.
+  - A checkpoint commit SHALL leave out the files the acting instance keeps in the
+    checkout, by where its configuration puts them
+    ([`checkpoint`](../cli/commands/checkpoint.md) lists them).
+  - **The MCP tool `checkpoint_resume` SHALL NOT take an item over.** It has no
+    take-over input and its binding passes none. A call that carries an input the tool
+    does not declare SHALL be refused before the tool runs, so that a take-over argument
+    never becomes a plain resume without a word. A take-over gives up what the other
+    instance did not push, so it stays an act of a person at the CLI or the route.
+  - Each operation SHALL take the optional `instance`. A manager SHALL send a named
+    `workItem` to the instance that holds it, and SHALL act on itself for `all` or for
+    an item no instance holds. It SHALL hand on a member's `409` document whole.
+  - The two changing operations SHALL be recorded as `api.request` like every other
+    changing route. Each call of the three MCP tools SHALL be recorded as `mcp.call`
+    with the tool, the work item and whether it succeeded, a refused call included.
+  - The operations add no authentication of their own (decision-059).
+  - `POST /sessions/control` (for `start` and `resume`) and `POST /sessions/reply` SHALL
+    answer `400`, and change nothing, for an item this instance saved or stood down
+    from. For every other item they SHALL first confirm on the ticket that this
+    instance owns it, and SHALL answer `400` when another instance owns it, when
+    ownership cannot be read, or when another operation holds the item
+    ([interactive-sessions](interactive-sessions.md#ownership-the-saved-state-and-standing-down-issue-566)).
+  - The CLI verbs SHALL run through a running service and in-process without one
+    ([cli](cli.md)).
 - The service SHALL say **which instance it is** (issue-322): `GET /api/v1/instance`
   returns the instance's name, scope (`mode`, the declared `workItems` normalised to refs)
   and its managed set — one row per work item, sorted by ref, naming every source that
@@ -561,6 +615,7 @@ package — there are no install extras (owner decision, PR #162).
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
+| issue-566 | Three routes, three MCP tools and three SDK methods for the `checkpoint` verbs (2026-12-07): `POST /checkpoint/save`, `POST /checkpoint/resume` and `GET /checkpoint` over one facade entry per verb, on a worker and on a manager; per-item results with `409` when an item fails, `400` for a bad request or (for `show`) a host the instance is not configured for, and `422` for a `waitSeconds` above 1800; `checkpoint_resume` over MCP cannot take an item over and refuses an undeclared input; the three tools are recorded as `mcp.call`; the CLI verbs run through a running service | [spec](../specs/issue-566/), [decision-160](../decisions/decision-160.md), [`checkpoint`](../cli/commands/checkpoint.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/566) |
 | issue-551 | The service decides a stop and watches sessions (2026-11-20): `POST /sessions/stop-check`, `/sessions/turn-start` and `/sessions/wait`; `defaultAfterSeconds` on `/sessions/ask`; a `session` object on the check report and on each listed session; attention kinds `stalled` and `declared-wait`; an ask now closes on an authorized answer or its default as well as on a reply; the watcher runs in the service | [spec](../specs/issue-551/), [decision-155](../decisions/decision-155.md), [interactive-sessions](interactive-sessions.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/551) |
 | issue-496 | The gateway (2026-10-19): the `gateway-client` hosted ingress, `GET /api/v1/gateway` on the instance API and in `the-loop.v1.yaml`, the gateway's own contract `the-loop-gateway.v1.yaml` | [spec](../specs/issue-496/), [gateway](gateway.md) |
 | issue-462 | `GET /pull-requests/checks` (`listPullRequestChecks`) and the MCP tool `pull_request_checks` list a pull request's checks with failed jobs' log tails, over `core.github_ops.pull_request_checks`; read-only, so a manager runs it on the member it targets, like `pr status` | [spec](../specs/issue-462/), [cli](cli.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/462) |

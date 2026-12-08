@@ -90,6 +90,7 @@ _EVENT_NAMES: Tuple[str, ...] = (
     "dispatch.failed",
     "dispatch.error",
     "dispatch.abandoned",
+    "dispatch.intake_deferred",
     "reaction.added",
     "reaction.failed",
     # -- execution control (source: any; issue-106) ---------------------------
@@ -287,6 +288,15 @@ _EVENT_NAMES: Tuple[str, ...] = (
     # `the-loop graph pr-spec` recorded, or refused, a PR spec (issue-543)
     "graph.pr_spec_recorded",
     "graph.pr_spec_refused",
+    # -- checkpoint and ownership (source: any) ---------------------------------
+    # A check found another instance in the ownership comment: this one is
+    # silent for the item from here on.
+    "checkpoint.stood_down",
+    # `the-loop checkpoint save` / `resume` succeeded for a work item; a resume
+    # that took the item from an instance still marked working says so as well.
+    "checkpoint.saved",
+    "checkpoint.resumed",
+    "checkpoint.taken_over",
     # -- control-plane API service (source: service) — issue-161 --------------
     "api.request",
     "mcp.call",

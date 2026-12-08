@@ -218,6 +218,21 @@ def _background_work(stream: Any) -> bool:
     )
 
 
+def _ownership_cell(ownership: Dict[str, Any]) -> str:
+    """``saved <time>`` or ``owned by <instance>``; empty for any other item."""
+    standing = ownership.get("standing")
+    if standing == "saved":
+        return strings.t(
+            "cli.sessions.list.ownership.saved", time=ownership.get("since") or "-"
+        )
+    if standing == "stood-down":
+        return strings.t(
+            "cli.sessions.list.ownership.stood-down",
+            instance=ownership.get("owner") or "-",
+        )
+    return ""
+
+
 def _render(result: Dict[str, Any]) -> int:
     """Print core's ``messages`` on the streams they name; its exit code back.
 
@@ -830,6 +845,13 @@ class SessionsCommand(Command):
         if any(held):
             rows = [rows[0] + (strings.t("cli.sessions.list.column.credentials"),)] + [
                 row + (cell or "-",) for row, cell in zip(rows[1:], held)
+            ]
+        # The ownership column: shown only when this instance saved an
+        # item or stood down from one, so every other deployment sees today's table.
+        owned = [_ownership_cell(s.get("ownership") or {}) for s in sessions]
+        if any(owned):
+            rows = [rows[0] + (strings.t("cli.sessions.list.column.ownership"),)] + [
+                row + (cell or "-",) for row, cell in zip(rows[1:], owned)
             ]
         widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
         for row in rows:

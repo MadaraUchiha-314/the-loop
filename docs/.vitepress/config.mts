@@ -115,6 +115,7 @@ const cliSidebar = [
       { text: "status", link: "/cli/commands/status" },
       { text: "restart", link: "/cli/commands/restart" },
       { text: "sessions", link: "/cli/commands/sessions" },
+      { text: "checkpoint", link: "/cli/commands/checkpoint" },
       { text: "standing", link: "/cli/commands/standing" },
       { text: "instances", link: "/cli/commands/instances" },
       { text: "ask", link: "/cli/commands/ask" },

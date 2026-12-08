@@ -162,6 +162,49 @@ flowchart LR
   (`#/instances/<name>`) with its identity, daemons, config editor and restart. A worker
   shows itself as one row.
 
+### Ownership of a work item (issue-566)
+
+- A work item SHALL have one owning instance at a time, named in the ownership comment
+  on its ticket ([interactive-sessions](interactive-sessions.md#ownership-the-saved-state-and-standing-down-issue-566),
+  [decision-160](../decisions/decision-160.md)). Scope decides which events an instance
+  may take; ownership decides whether it acts for an item it holds.
+- The owner's name SHALL be `instance.name`. An instance with no name SHALL be called
+  `default` in the comment, and `checkpoint save` and `checkpoint resume` SHALL refuse
+  on it, because two unnamed machines would read as one owner. `checkpoint show` SHALL
+  work there. A named instance can take an item from `default`. The ownership check of
+  an unnamed instance SHALL use the name `default`, so one unnamed instance works as
+  before.
+- The three `checkpoint` verbs and the ownership check SHALL refuse a work item on a
+  host the instance is not configured for (github.com, its own GitHub host, its Jira
+  site), before any request, so the instance's token never goes to a host that a ref
+  names.
+- `checkpoint save` on the owner SHALL set the comment to `saved` and make that instance
+  silent for the item. `checkpoint resume` on any instance whose scope allows the item
+  SHALL make that instance the owner. An item that another instance is still `working`
+  SHALL be taken only with `--take-over`.
+- `checkpoint resume` SHALL run the scope decision before it reads the ticket and SHALL
+  refuse an item outside the instance's scope, with or without `--take-over`.
+- WHEN an instance finds another instance named as the owner THEN it SHALL stand down:
+  its sessions for the item are paused and it stays silent until `checkpoint resume`
+  runs on it. Instances still never talk to each other; the ticket is what they share.
+  An instance that saved an item SHALL read its ticket once at each daemon start, and
+  SHALL stand down when another instance owns the item by then.
+  `checkpoint resume --all` SHALL NOT select an item the instance stood down from; such
+  an item is resumed by its ref.
+- `checkpoint save` SHALL NOT commit to or push the remote's default branch: a checkout
+  on it that has work to publish fails. `checkpoint resume` SHALL use a pull request
+  that the pushed `work-item-state.json` lists only when it is on the work item's GitHub
+  host and in the work item's own repository, a declared repository, or the repository
+  of a pull request this instance already holds a record of for the item. It SHALL
+  give no checkout and no session to a pull request whose branch lives in a fork, and
+  SHALL name it ([`checkpoint`](../cli/commands/checkpoint.md)).
+- Two instances that resume one saved item in the same second can both start. The one
+  whose write came first SHALL stand down at its next check. This risk is accepted
+  (decision-160).
+- On a manager, each `checkpoint` operation SHALL take the optional `instance`
+  ([control-plane](control-plane.md)). A named work item goes to the instance that holds
+  it; resuming an item on an instance that has never seen it names that instance.
+
 ### What it does not do
 
 - Two `open` instances still take the same start; a work item declared on two instances
@@ -194,6 +237,7 @@ flowchart LR
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
+| issue-566 | Ownership of a work item (2026-12-07): one ownership comment on the ticket names the instance that works an item; `checkpoint save` and `checkpoint resume` move the item between instances and need `instance.name` (an unnamed instance is `default` in the comment and cannot save or resume); an instance that finds another owner stands down; `resume` checks the scope first, and the verbs refuse a work item on a host the instance is not configured for | [spec](../specs/issue-566/), [decision-160](../decisions/decision-160.md), [`checkpoint`](../cli/commands/checkpoint.md) |
 | issue-496 | The gateway (2026-10-19): an instance with a `gateway` block polls the gateway for its queue under `instance.name` beside its own receiver and poller, with only its Slack listener off; a fleet shares one Slack app and one webhook URL; a session's registration publishes a claim, `gateway.actors` routes the first event, `GET /api/v1/gateway` and the Gateway card show the client | [spec](../specs/issue-496/), [gateway](gateway.md), [decision-145](../decisions/decision-145.md) |
 | issue-374 | The manager (2026-09-30): `instance.role: manager` and the registry `instance.manager.instances` in the CLI config; one router over two facades so a manager serves the identical `/api/v1` — its own rows plus every live member's on a list read, a keyed operation routed to the instance that manages it (`409` on ambiguity), an optional `instance` on every keyed operation that a worker accepts as its own name; members trusted by a name-checked probe; the `instances` family on every role with `register`/`unregister` writing the registry through the config splice; the stream fanned in with a per-member cursor; `the-loop instances`; the dashboard's Instances tab, instance pane, chip and filter | [spec](../specs/issue-374/), [decision-138](../decisions/decision-138.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/374) |
 | issue-322 | The capability, whole (2026-09-08): the `instance` block, the derived managed set, the three modes, the address token, the dispatch-seam refusal that leaves no mark, `control.instance`, the token on posted keywords and the announcement, `THE_LOOP_INSTANCE` in a spawned session, `GET /api/v1/instance` and the `status` line | [spec](../specs/issue-322/), [decision-110](../decisions/decision-110.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/322) |

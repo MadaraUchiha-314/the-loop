@@ -405,6 +405,13 @@ class JiraComment:
     body_md: str
     created: str = ""
     url: str = ""
+    #: When it last changed, as Jira states it; equal to ``created`` until an
+    #: edit. It tells which of two ownership comments is the newer.
+    updated: str = ""
+    #: Who changed it last (Jira's ``updateAuthor``), in the form ``author_id``
+    #: takes; ``""`` when Jira names nobody. The author proves nothing about a
+    #: body somebody else edited.
+    update_author_id: str = ""
     #: Whether the-loop wrote it: a self-marker in the body, or the author is the
     #: service account (:meth:`JiraClient.comments`).
     is_self: bool = False
@@ -583,13 +590,16 @@ class JiraClient:
     ) -> JiraComment:
         author = raw.get("author") or {}
         author_id = str(author.get("accountId") or author.get("key") or "")
+        updater = raw.get("updateAuthor") or {}
         comment_id = str(raw.get("id") or "")
         return JiraComment(
+            update_author_id=str(updater.get("accountId") or updater.get("key") or ""),
             id=comment_id,
             author_id=author_id,
             body_md=self._markdown(raw.get("body"), markers=markers),
             created=str(raw.get("created") or ""),
             url=self.config.comment_url(key, comment_id),
+            updated=str(raw.get("updated") or raw.get("created") or ""),
         )
 
     # -- the operations ------------------------------------------------------------
@@ -756,6 +766,20 @@ class JiraClient:
         made = self._call("add comment", lambda j: j.add_comment(key, body))
         return replace(
             self._comment_of(key, getattr(made, "raw", {}) or {}), is_self=True
+        )
+
+    def edit_comment(self, key: str, comment_id: str, markdown: str) -> None:
+        """Replace one comment's body in place (``PUT issue/{key}/comment/{id}``),
+        in this deployment's format, as :meth:`add_comment` sends a new one.
+        A comment Jira no longer has is a 404 :class:`JiraApiError`.
+        """
+        key = self._key(key)
+        if not str(comment_id).isdigit():
+            raise JiraApiError(f"unusable Jira comment id {comment_id!r}")
+        body = self._body(markdown)
+        self._call(
+            "edit comment",
+            lambda j: j.comment(key, str(comment_id)).update(body=body),
         )
 
     def transitions(self, key: str) -> List[JiraTransition]:

@@ -2,7 +2,7 @@
 
 Two surfaces, one object:
 
-* **capabilities** — eight namespaces of plain method calls (``loop.work_items.list()``,
+* **capabilities** — ten namespaces of plain method calls (``loop.work_items.list()``,
   ``loop.graph.check(...)``) that reach :mod:`the_loop.core` directly. No HTTP, no
   subprocess, no running service.
 * **the HTTP seam** — :meth:`TheLoop.router`, :meth:`TheLoop.mcp_app`,
@@ -30,6 +30,7 @@ from typing import Any, Dict, List, Optional, Union
 
 from ..cli_config import ConfigHolder, default_cli_config_path, load_cli_config
 from ..core import attention as core_attention
+from ..core import checkpoint as core_checkpoint
 from ..core import config as core_config
 from ..core import daemons as core_daemons
 from ..core import events as core_events
@@ -123,6 +124,38 @@ class Sessions(_Namespace):
         return core_sessions.close_session(
             ref, keep_tmux=keep_tmux, config=self._config
         )
+
+
+class Checkpoint(_Namespace):
+    """Moving a work item between machines: the ``checkpoint`` verbs.
+
+    ``save`` and ``resume`` take one work item or ``all_items``, never both, and
+    return ``{"items": [...], "ok": bool}`` with one entry per selected item. A
+    failed item is in that document with its reason; it is not an exception.
+    """
+
+    def save(
+        self,
+        work_item: str = "",
+        all_items: bool = False,
+        wait_seconds: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        return core_checkpoint.save_items(
+            work_item,
+            all_items=all_items,
+            wait_seconds=wait_seconds,
+            config=self._config,
+        )
+
+    def resume(
+        self, work_item: str = "", all_items: bool = False, take_over: bool = False
+    ) -> Dict[str, Any]:
+        return core_checkpoint.resume_items(
+            work_item, all_items=all_items, take_over=take_over, config=self._config
+        )
+
+    def show(self, work_item: str) -> Dict[str, Any]:
+        return core_checkpoint.show_item(work_item, config=self._config)
 
 
 class Standing(_Namespace):
@@ -426,6 +459,7 @@ class TheLoop:
 
         self.work_items = WorkItems(self)
         self.sessions = Sessions(self)
+        self.checkpoint = Checkpoint(self)
         self.standing = Standing(self)
         self.graph = Graph(self)
         self.events = Events(self)

@@ -59,6 +59,9 @@ Publish = Callable[..., Any]
 #: A node's facts from the graph definition, with ``command`` as the session
 #: types it; ``{}`` for a node the graph does not have.
 Resolve = Callable[[Session, str], Mapping[str, Any]]
+#: The ownership guard for one work item: a context manager that
+#: holds the item's lock and yields a decision with an ``act`` flag.
+Admit = Callable[[Any], Any]
 
 
 # -- what the watcher types ---------------------------------------------------------
@@ -120,8 +123,18 @@ def run_cycle(
     deliver: Deliver,
     publish: Publish,
     resolve: Resolve,
+    admit: Optional[Admit] = None,
 ) -> None:
     """Derive every live session's state and perform what it owes.
+
+    ``admit`` is the ownership guard, asked only when a session
+    owes an act: a nudge, a notice and a default are acts for the work item,
+    and an instance that saved the item or lost it to another performs none of
+    them. The item's lock is held from the check until the acts are done.
+    ``None`` (a caller with no ticket to ask) performs them as before.
+    The watcher is one thread for every session, so ``admit`` must not wait:
+    an item whose lock is held (a delivery in progress, a ``checkpoint save``)
+    is refused for this cycle and is owed the same act at the next one.
 
     The whole log is read once, however many sessions are live; each act that
     is owed then costs one more pass that keeps its own work item's records
@@ -173,8 +186,25 @@ def run_cycle(
                     # the command of a graph it is not on (fail closed).
                     resolve=resolve if endpoint is record else _unresolved,
                 )
-                for due in state.due:
-                    cycle.perform(due)
+                if not state.due:
+                    continue
+                if admit is None:
+                    for due in state.due:
+                        cycle.perform(due)
+                    continue
+                with admit(record.work_item) as decision:
+                    if not decision.act:
+                        logger.info(
+                            "the watcher owes %s an act and performs none%s: %s",
+                            endpoint.work_item.ref,
+                            " this cycle (the item is busy)"
+                            if getattr(decision, "busy", False)
+                            else "",
+                            decision.reason,
+                        )
+                        continue
+                    for due in state.due:
+                        cycle.perform(due)
             except Exception:  # noqa: BLE001 — one session never stops the rest
                 logger.exception(
                     "the watcher's cycle failed for %s; continuing",
@@ -541,11 +571,15 @@ def _cycle(config: Optional[dict]) -> None:
     log, the tmux paste path and the channel bus it already has."""
     from ..channels.bus import publish as bus_publish
     from ..runner import TmuxRunner
+    from . import ownership_guard
 
     routing = core_sessions._routing(config)
+    registry = SessionRegistry(core_sessions._registry_dir(config))
+    # The ownership guard, over the same registry the cycle reads.
+    guard = ownership_guard.guard_for(config, registry=registry)
     run_cycle(
         now=datetime.now(timezone.utc),
-        registry=SessionRegistry(core_sessions._registry_dir(config)),
+        registry=registry,
         log_path=sessionsurface.log_path(config),
         watchdog=WatchdogConfig.from_mapping(routing.get("watchdog") or {}),
         asks=AsksConfig.from_mapping(routing.get("asks") or {}),
@@ -554,6 +588,9 @@ def _cycle(config: Optional[dict]) -> None:
             event, dict(config or {}), record=record
         ),
         resolve=_node,
+        # Never waits for an item's lock: this is the only thread the
+        # watcher has, and `checkpoint save` holds a lock for its whole run.
+        admit=lambda work_item: guard.acting(work_item, wait=0),
     )
 
 

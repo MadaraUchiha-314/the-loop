@@ -528,6 +528,66 @@ def _hermetic_watchdog(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def lease_tickets(monkeypatch):
+    """Every ownership guard built without a lease store reads an in-memory
+    ticket (issue-566).
+
+    Production always guards: a dispatcher, the watcher and the session verbs
+    ask the ticket's ownership comment before they act, through
+    ``core.lease.store_for``. Under test that would be a GitHub or Jira call
+    with no token, which fails closed — nothing would be delivered anywhere.
+    So the one name the guard resolves its default store through is replaced
+    with a permissive fake: one :class:`checkpoint_fakes.FakeLeaseProvider` per
+    ticket system, empty at the start of each test. A dispatcher that starts a
+    session creates its ownership comment there and goes on as its test
+    expects. Returned by provider name, so a test can read what was written; a
+    test about ownership itself injects its own store (``lease_stores=``).
+    """
+    from checkpoint_fakes import FakeLeaseProvider
+
+    from the_loop.core import ownership_guard
+    from the_loop.core.lease import LeaseStore
+
+    providers = {}
+
+    def store_for(ref, config=None, **_kwargs):
+        name = ref.provider
+        if name not in providers:
+            providers[name] = FakeLeaseProvider(name=name)
+        return LeaseStore(providers[name])
+
+    monkeypatch.setattr(ownership_guard, "store_for", store_for)
+    # A failed read is retried at once: no test waits out the real pauses.
+    monkeypatch.setattr(ownership_guard, "RETRY_PAUSES", (0.0, 0.0))
+    # What one process remembers of its reads does not outlive the test.
+    ownership_guard._MEMOS.clear()
+    return providers
+
+
+#: The check a service makes at its start, for the tests that are about it.
+REAL_CHECK_AT_START = None
+
+
+@pytest.fixture(autouse=True)
+def _hermetic_start_check(monkeypatch):
+    """No test's service checks the ownership of a real session (issue-566).
+
+    Every lifespan runs the check at start over the session registry its
+    config names — under test that can be the developer's own, and the check
+    writes each item's standing beside its session record. The lifespan still
+    calls it; it does nothing. The tests about the check call
+    ``conftest.REAL_CHECK_AT_START``, or a guard's ``check_all``, on a registry
+    under ``tmp_path``.
+    """
+    global REAL_CHECK_AT_START
+    from the_loop.core import ownership_guard
+
+    if REAL_CHECK_AT_START is None:
+        REAL_CHECK_AT_START = ownership_guard.check_at_start
+    monkeypatch.setattr(ownership_guard, "check_at_start", lambda *a, **k: {})
+
+
+@pytest.fixture(autouse=True)
 def _hermetic_lifecycle_hooks():
     """No lifecycle-hook runner leaks between tests (issue-344).
 
