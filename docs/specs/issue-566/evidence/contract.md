@@ -5,7 +5,7 @@ workItem: "issue-566"
 
 # T3 — contract: the three `checkpoint` operations
 
-Run at commit `9d3c6042` with `THE_LOOP_INSTANCE`, `THE_LOOP_WORK_ITEM` and
+Run at commit `4b72d6fa` with `THE_LOOP_INSTANCE`, `THE_LOOP_WORK_ITEM` and
 `THE_LOOP_CLI_CONFIG` unset.
 
 ```sh
@@ -14,7 +14,7 @@ cd cli && env -u THE_LOOP_INSTANCE -u THE_LOOP_WORK_ITEM -u THE_LOOP_CLI_CONFIG 
 
 ```text
 ............                                                             [100%]
-12 passed in 4.10s
+12 passed in 5.20s
 ```
 
 Exit code 0. The twelve tests, from `pytest --collect-only -q` at the same commit:

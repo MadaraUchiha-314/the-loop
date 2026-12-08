@@ -5,7 +5,8 @@ workItem: "issue-566"
 
 # T12 — the repository gate
 
-Run on the tree that commit `9d3c6042` holds, with `THE_LOOP_INSTANCE`,
+Run on the code that commit `4b72d6fa` holds (two documentation-only commits landed
+during the run and change no code), with `THE_LOOP_INSTANCE`,
 `THE_LOOP_WORK_ITEM` and `THE_LOOP_CLI_CONFIG` unset (this session runs under a
 the-loop daemon, and those variables would point the tests at its configuration).
 
@@ -34,7 +35,7 @@ VALID   .the-loop/cli-config.yaml
 VALID   skills/the-loop/templates/cli-config.yaml
 VALID   skills/the-loop/templates/gateway-config.yaml
 cd cli && uv run python -m pytest -q
-8778 passed, 2 skipped, 4 warnings in 349.80s (0:05:49)
+8778 passed, 2 skipped, 3 warnings in 340.95s (0:05:40)
 ```
 
 | Stage | Outcome |
@@ -46,7 +47,7 @@ cd cli && uv run python -m pytest -q
 | config validation | 7 files valid |
 | `pytest` (the whole suite, the parity tests included) | 8778 passed, 2 skipped, 0 failed |
 
-The four warnings are three pydantic `UnsupportedFieldAttributeWarning`s in
+The three warnings are two pydantic `UnsupportedFieldAttributeWarning`s in
 `tests/test_manager_integration.py` and one `DeprecationWarning` for `os.fork()` in
 `tests/test_runlock.py`. None is in a file of this change.
 

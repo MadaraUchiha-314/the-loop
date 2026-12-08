@@ -5,7 +5,7 @@ workItem: "issue-566"
 
 # T8 — abuse cases and the fail-closed rules
 
-Run at commit `9d3c6042` with `THE_LOOP_INSTANCE`, `THE_LOOP_WORK_ITEM` and
+Run at commit `4b72d6fa` with `THE_LOOP_INSTANCE`, `THE_LOOP_WORK_ITEM` and
 `THE_LOOP_CLI_CONFIG` unset.
 
 ```sh
@@ -51,7 +51,7 @@ tests/test_checkpoint_security.py::test_abuse_case_1_a_marked_comment_by_an_unau
 [... 41 more lines, each PASSED; the tables above list every test ...]
 tests/test_checkpoint_security.py::test_abuse_case_10_every_checkpoint_operation_leaves_an_audit_record PASSED [100%]
 
-============================== 43 passed in 7.52s ==============================
+============================== 43 passed in 7.67s ==============================
 ```
 
 Exit code 0: 43 test cases (37 for the ten abuse cases, 6 for the fail-closed rules in this file),

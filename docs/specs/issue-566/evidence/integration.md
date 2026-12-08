@@ -5,7 +5,7 @@ workItem: "issue-566"
 
 # T2 and T10 — integration: the move, the guard and the service surfaces
 
-Run at commit `9d3c6042` with `THE_LOOP_INSTANCE`, `THE_LOOP_WORK_ITEM` and
+Run at commit `4b72d6fa` with `THE_LOOP_INSTANCE`, `THE_LOOP_WORK_ITEM` and
 `THE_LOOP_CLI_CONFIG` unset. Every scenario builds two instances on one machine that
 share a local bare git repository and a fake ticket provider. git is real; tmux and
 the harness are the fake runner of the dispatcher tests.
@@ -65,7 +65,7 @@ with "(n cases)" is a parametrized test, and every case passed.
 | the CLI verb runs through a running service and in-process without one | R10.7. | PASSED |
 
 ```text
-============================= 45 passed in 14.92s ==============================
+============================= 45 passed in 15.68s ==============================
 ```
 
 Exit code 0: 41 scenarios, 45 test cases, no failure, no skip. The scenario "a saved
@@ -106,7 +106,7 @@ additions to the plan's list.
 
 The evidence plan names `the-loop scenarios --format markdown` as the source of the
 table. The command was tried at commit `5d48a110` and its output was not used, for two
-reasons. It was not tried again at `9d3c6042`, which does not change it.
+reasons. It was not tried again at `4b72d6fa`: no later commit changes it.
 
 1. Run as the plan implies, the command goes to the control-plane service that already
    runs on this machine, and that service resolves `--root .` in its own working
@@ -161,7 +161,7 @@ collecting ... collected 13 items / 11 deselected / 2 selected
 tests/test_ownership_guard_integration.py::test_migration_no_comment_an_item_with_a_session_gets_one_at_its_first_check PASSED [ 50%]
 tests/test_ownership_guard_integration.py::test_migration_old_state_a_file_without_the_ownership_section_is_checked_not_refused PASSED [100%]
 
-======================= 2 passed, 11 deselected in 0.26s =======================
+======================= 2 passed, 11 deselected in 0.37s =======================
 ```
 
 Exit code 0.
