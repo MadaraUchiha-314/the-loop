@@ -30,6 +30,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from ..cli_config import ConfigHolder
 from ..core import attention as core_attention
+from ..core import checkpoint as core_checkpoint
 from ..core import config as core_config
 from ..core import daemons as core_daemons
 from ..core import events as core_events
@@ -632,6 +633,44 @@ class CoreFacade:
     ) -> Dict[str, Any]:
         self._self(instance)
         return core_sessions.close_session(ref, keep_tmux=keep_tmux, config=self.config)
+
+    # -- checkpoint: move a work item between machines (issue-566) -----------------
+    #
+    # One entry per verb, and the only way any surface reaches the verb: the
+    # routes, the MCP tools and the CLI's routed path all call these (R10.4).
+    # Each answers `{items, ok}` with one document per selected item; a failed
+    # item is in the document, never an exception.
+
+    def checkpoint_save(
+        self,
+        work_item: str = "",
+        all_items: bool = False,
+        wait_seconds: Optional[float] = None,
+        instance: str = "",
+    ) -> Dict[str, Any]:
+        self._self(instance)
+        return core_checkpoint.save_items(
+            work_item,
+            all_items=all_items,
+            wait_seconds=wait_seconds,
+            config=self.config,
+        )
+
+    def checkpoint_resume(
+        self,
+        work_item: str = "",
+        all_items: bool = False,
+        take_over: bool = False,
+        instance: str = "",
+    ) -> Dict[str, Any]:
+        self._self(instance)
+        return core_checkpoint.resume_items(
+            work_item, all_items=all_items, take_over=take_over, config=self.config
+        )
+
+    def checkpoint_show(self, work_item: str, instance: str = "") -> Dict[str, Any]:
+        self._self(instance)
+        return core_checkpoint.show_item(work_item, config=self.config)
 
     # -- standing sessions ----------------------------------------------------------
 

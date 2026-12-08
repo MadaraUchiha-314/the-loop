@@ -166,6 +166,27 @@ file, no comment, no session and no branch.
 | `1` | a refusal or a failure for at least one item; for `show`, the ownership comment could not be read |
 | `2` | a usage error: a ref together with `--all`, neither of them, a ref or a `--wait` value that does not parse. Nothing was read or changed |
 
+## Through the service
+
+When the [control-plane service](/cli/service) is running, each verb runs through it.
+When it is not, the verb runs in the CLI's own process. The text and the exit code are
+the same on both paths, and the verb never starts a service.
+
+The same three verbs are operations of the HTTP API and tools of the MCP endpoint
+([control plane](/capabilities/control-plane)):
+
+| Verb | HTTP | MCP tool |
+|---|---|---|
+| `save` | `POST /api/v1/checkpoint/save` (`workItem` or `all`, `waitSeconds`) | `checkpoint_save` |
+| `resume` | `POST /api/v1/checkpoint/resume` (`workItem` or `all`, `takeOver`) | `checkpoint_resume` |
+| `show` | `GET /api/v1/checkpoint?workItem=…` | `checkpoint_show` |
+
+`save` and `resume` answer `{items, ok}` with one entry per item, holding the facts the
+CLI prints. The HTTP status is `200` when every item succeeded and `409` when one did
+not; the `409` body is the same document. The MCP tool `checkpoint_resume` cannot take
+an item over. It has no take-over input, and a call that carries one is refused. A
+take-over is an act of a person, at the CLI or over HTTP.
+
 ## While an item is saved
 
 On the machine that saved it, the item is silent: the daemon delivers no event to its

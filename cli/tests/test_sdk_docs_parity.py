@@ -42,6 +42,7 @@ pytestmark = pytest.mark.skipif(
 NAMESPACE_MODULES: Dict[str, str] = {
     "work_items": "the_loop.core.workitems",
     "sessions": "the_loop.core.sessions",
+    "checkpoint": "the_loop.core.checkpoint",
     "standing": "the_loop.core.standing",
     "graph": "the_loop.core.graphs",
     "events": "the_loop.core.events",
@@ -64,6 +65,7 @@ def _namespace_classes() -> Dict[str, type]:
         for name, attribute in (
             ("work_items", "WorkItems"),
             ("sessions", "Sessions"),
+            ("checkpoint", "Checkpoint"),
             ("standing", "Standing"),
             ("graph", "Graph"),
             ("events", "Events"),

@@ -98,6 +98,20 @@ that is not there.
 | `link_pr(ref, pull_request)` | record a pull request as delivering a work item, so its comments, reviews and CI route to that work item's session — the step a session runs as it opens the PR |
 | `close(ref, keep_tmux=None)` | close a session and release its resources |
 
+### `loop.checkpoint`
+
+The [`checkpoint` verbs](/cli/commands/checkpoint) (issue-566): move a work item from one
+machine to another. `save` and `resume` take one work item or `all_items=True`, never
+both. They return `{"items": [...], "ok": bool}` with one entry per selected item. An item
+that failed is in that document with its `reason` and `detail`; it is not an exception.
+A bad argument is a `ValueError`.
+
+| Method | Returns |
+|--------|---------|
+| `save(work_item="", all_items=False, wait_seconds=None)` | pause the item's sessions, commit and push each checkout, set the ownership comment to `saved`; per item, one row per checkout with the repository, branch, pushed head, whether a checkpoint commit was made and the untracked files it added |
+| `resume(work_item="", all_items=False, take_over=False)` | prepare the checkouts, start or un-pause every session, set the ownership comment to `working`; per item, one row per session. `take_over=True` takes the item from an instance still marked `working`, and what that instance never pushed is lost |
+| `show(work_item)` | the document `the-loop checkpoint show --json` prints: the ownership comment, this instance's sessions and checkouts, and what `resume` would do here. Changes nothing |
+
 ### `loop.standing`
 
 The sessions that belong to **no work item** ([standing sessions](/capabilities/standing-sessions),

@@ -610,141 +610,144 @@ def show(
 # -- show, for a person -------------------------------------------------------------
 
 
-def _lease_lines(read: LeaseRead) -> List[str]:
-    if read.unreadable:
-        return [strings.t("checkpoint.show.lease.unreadable", reason=read.reason)]
-    if not read.found:
+def _lease_lines(lease: Mapping[str, Any]) -> List[str]:
+    if lease["status"] == LEASE_UNREADABLE:
+        return [strings.t("checkpoint.show.lease.unreadable", reason=lease["reason"])]
+    if lease["status"] != lease_module.FOUND:
         return [strings.t("checkpoint.show.lease.absent")]
     lines = [
         strings.t(
             "checkpoint.show.lease.found",
-            owner=read.owner,
-            state=read.state,
-            changed=read.changed,
+            owner=lease["owner"],
+            state=lease["state"],
+            changed=lease["changed"],
         )
     ]
-    for checkout in read.checkouts:
+    for checkout in lease.get("checkouts") or ():
         lines.append(
             strings.t(
                 "checkpoint.show.lease.checkout",
-                label=checkout.label,
-                repository=checkout.repository,
-                branch=checkout.branch,
+                label=checkout["label"],
+                repository=checkout["repository"],
+                branch=checkout["branch"],
             )
         )
-    for copy in read.duplicates:
-        if copy.lease is None:
+    for copy in lease.get("duplicates") or ():
+        if not copy["readable"]:
             lines.append(
                 strings.t(
                     "checkpoint.show.lease.duplicate-unreadable",
-                    comment=copy.comment_id,
-                    author=copy.author,
-                    updated=copy.updated,
+                    comment=copy["commentId"],
+                    author=copy["author"],
+                    updated=copy["updated"],
                 )
             )
             continue
         lines.append(
             strings.t(
                 "checkpoint.show.lease.duplicate",
-                comment=copy.comment_id,
-                author=copy.author,
-                updated=copy.updated,
-                owner=copy.lease.owner,
-                state=copy.lease.state,
+                comment=copy["commentId"],
+                author=copy["author"],
+                updated=copy["updated"],
+                owner=copy["owner"],
+                state=copy["state"],
             )
         )
     return lines
 
 
-def _checkout_line(checkout: CheckoutReport) -> str:
-    status = checkout.status
-    if status is None:
-        if checkout.error == CHECKOUT_MISSING:
+def _checkout_line(checkout: Mapping[str, Any]) -> str:
+    if not checkout["exists"]:
+        if checkout["error"] == CHECKOUT_MISSING:
             return strings.t(
                 "checkpoint.show.local.checkout-missing",
-                label=checkout.label,
-                path=checkout.path,
+                label=checkout["label"],
+                path=checkout["path"],
             )
         return strings.t(
             "checkpoint.show.local.checkout-unreadable",
-            label=checkout.label,
-            path=checkout.path,
+            label=checkout["label"],
+            path=checkout["path"],
         )
     pushed = (
         strings.t("checkpoint.show.pushed.no")
-        if checkout.unpushed
+        if checkout["unpushed"]
         else strings.t("checkpoint.show.pushed.yes")
     )
     head = (
         strings.t("checkpoint.show.head.checkpoint")
-        if status.head_is_checkpoint
+        if checkout["headIsCheckpoint"]
         else strings.t("checkpoint.show.head.ordinary")
     )
-    if not checkout.branch:
+    if not checkout["branch"]:
         return strings.t(
             "checkpoint.show.local.checkout-detached",
-            label=checkout.label,
-            path=checkout.path,
+            label=checkout["label"],
+            path=checkout["path"],
             pushed=pushed,
             head=head,
         )
     return strings.t(
         "checkpoint.show.local.checkout",
-        label=checkout.label,
-        path=checkout.path,
-        branch=checkout.branch,
+        label=checkout["label"],
+        path=checkout["path"],
+        branch=checkout["branch"],
         pushed=pushed,
         head=head,
     )
 
 
-def _resume_line(decision: ResumeDecision) -> str:
-    if decision.action == UNREADABLE:
+def _resume_line(decision: Mapping[str, Any]) -> str:
+    action = decision["decision"]
+    if action == UNREADABLE:
         return strings.t("checkpoint.show.resume.unreadable")
-    if decision.action == REFUSE:
+    if action == REFUSE:
         return strings.t("checkpoint.show.resume.unnamed")
-    if decision.action == NEEDS_TAKE_OVER:
+    if action == NEEDS_TAKE_OVER:
         return strings.t(
-            "checkpoint.show.resume.needs-take-over", owner=decision.previous_owner
+            "checkpoint.show.resume.needs-take-over", owner=decision["previousOwner"]
         )
-    if decision.creates_comment:
+    if decision["createsComment"]:
         return strings.t("checkpoint.show.resume.proceed-create")
-    if decision.already_owner:
+    if decision["alreadyOwner"]:
         return strings.t("checkpoint.show.resume.proceed-owner")
-    return strings.t("checkpoint.show.resume.proceed", owner=decision.previous_owner)
+    return strings.t("checkpoint.show.resume.proceed", owner=decision["previousOwner"])
 
 
-def render_show(report: ShowReport) -> str:
+def render_show(report: Union[ShowReport, Mapping[str, Any]]) -> str:
     """``report`` as the text ``checkpoint show`` prints: the same facts as
-    :meth:`ShowReport.to_dict`, one per line."""
+    :meth:`ShowReport.to_dict`, one per line. Takes the report or that
+    document, so the text is the same on both sides of the service (R10.7)."""
+    doc = report if isinstance(report, Mapping) else report.to_dict()
+    local = doc["local"]
     processes = strings.section("checkpoint.show.process")
     lines = [
         strings.t(
             "checkpoint.show.title",
-            ref=report.work_item,
-            instance=report.instance or strings.t("checkpoint.show.unnamed"),
+            ref=doc["workItem"],
+            instance=doc["instance"] or strings.t("checkpoint.show.unnamed"),
         )
     ]
-    lines += _lease_lines(report.lease)
+    lines += _lease_lines(doc["lease"])
     lines.append(
-        strings.t("checkpoint.show.local.standing", standing=report.local.standing)
+        strings.t("checkpoint.show.local.standing", standing=local["standing"])
     )
-    if not report.sessions:
+    if not local["sessions"]:
         lines.append(strings.t("checkpoint.show.local.no-sessions"))
-    for session in report.sessions:
+    for session in local["sessions"]:
         lines.append(
             strings.t(
                 "checkpoint.show.local.session",
-                label=session.label,
-                ref=session.ref,
-                status=session.status,
-                process=processes.get(session.process, session.process),
+                label=session["label"],
+                ref=session["ref"],
+                status=session["status"],
+                process=processes.get(session["process"], session["process"]),
             )
         )
-    if not report.checkouts:
+    if not local["checkouts"]:
         lines.append(strings.t("checkpoint.show.local.no-checkouts"))
-    lines += [_checkout_line(checkout) for checkout in report.checkouts]
-    lines.append(_resume_line(report.resume))
+    lines += [_checkout_line(checkout) for checkout in local["checkouts"]]
+    lines.append(_resume_line(doc["resume"]))
     return "\n".join(lines)
 
 
@@ -1216,67 +1219,68 @@ def _yes_no(value: bool) -> str:
     return strings.t("checkpoint.word.no")
 
 
-def render_save(report: SaveReport) -> str:
+def _document(report: Any) -> Mapping[str, Any]:
+    """``report`` as its document. The renderers work from the document and not
+    from the report object, so a report that crossed the service prints the same
+    text as one made in this process (R10.4, R10.7)."""
+    return report if isinstance(report, Mapping) else report.to_dict()
+
+
+def render_save(report: Union[SaveReport, Mapping[str, Any]]) -> str:
     """``report`` as the block ``checkpoint save`` prints for one item: one row
-    per checkout, then the result line (R2.14, R3.6)."""
-    lines = [
-        strings.t(
-            "checkpoint.save.title", ref=report.work_item, instance=report.instance
-        )
-    ]
-    if report.wait_limit_reached:
+    per checkout, then the result line (R2.14, R3.6). Takes the report or its
+    :meth:`SaveReport.to_dict` document."""
+    doc = _document(report)
+    ref = doc["workItem"]
+    lines = [strings.t("checkpoint.save.title", ref=ref, instance=doc["instance"])]
+    if doc.get("waitLimitReached"):
         lines.append(
-            strings.t("checkpoint.save.wait-limit", limit=f"{report.wait_seconds:g}")
+            strings.t(
+                "checkpoint.save.wait-limit",
+                limit=f"{float(doc.get('waitSeconds') or 0):g}",
+            )
         )
-    for checkout in report.checkouts:
-        if not checkout.ok:
+    for checkout in doc.get("checkouts") or ():
+        if not checkout["ok"]:
             lines.append(
                 strings.t(
                     "checkpoint.save.checkout-failed",
-                    label=checkout.label,
-                    path=checkout.path,
-                    repository=checkout.repository or "-",
-                    branch=checkout.branch or "-",
-                    error=checkout.error,
+                    label=checkout["label"],
+                    path=checkout["path"],
+                    repository=checkout["repository"] or "-",
+                    branch=checkout["branch"] or "-",
+                    error=checkout["error"],
                 )
             )
             continue
         lines.append(
             strings.t(
                 "checkpoint.save.checkout",
-                label=checkout.label,
-                repository=checkout.repository or "-",
-                branch=checkout.branch,
-                head=checkout.pushed_head,
-                commit=_yes_no(checkout.checkpoint_commit),
+                label=checkout["label"],
+                repository=checkout["repository"] or "-",
+                branch=checkout["branch"],
+                head=checkout["pushedHead"],
+                commit=_yes_no(checkout["checkpointCommit"]),
             )
         )
         lines += [
             strings.t("checkpoint.save.untracked", path=path)
-            for path in checkout.untracked_added
+            for path in checkout.get("untrackedAdded") or ()
         ]
-    if report.ok and report.already_saved:
-        lines.append(strings.t("checkpoint.save.result.already", ref=report.work_item))
-    elif report.ok:
-        lines.append(strings.t("checkpoint.save.result.saved", ref=report.work_item))
-    elif report.outcome == OUTCOME_REFUSED:
+    if doc["ok"] and doc.get("alreadySaved"):
+        lines.append(strings.t("checkpoint.save.result.already", ref=ref))
+    elif doc["ok"]:
+        lines.append(strings.t("checkpoint.save.result.saved", ref=ref))
+    elif doc["outcome"] == OUTCOME_REFUSED:
         lines.append(
-            strings.t(
-                "checkpoint.save.result.refused",
-                ref=report.work_item,
-                detail=report.detail,
-            )
+            strings.t("checkpoint.save.result.refused", ref=ref, detail=doc["detail"])
         )
     else:
         lines.append(
-            strings.t(
-                "checkpoint.save.result.failed",
-                ref=report.work_item,
-                detail=report.detail,
-            )
+            strings.t("checkpoint.save.result.failed", ref=ref, detail=doc["detail"])
         )
-        if report.next_step:
-            lines.append(report.next_step)
+        if doc.get("nextStep"):
+            lines.append(doc["nextStep"])
     return "\n".join(lines)
 
 
@@ -2697,95 +2701,86 @@ def resume(
         run.close()
 
 
-def _resume_checkout_line(checkout: ResumedCheckout) -> str:
-    if not checkout.ok:
+def _resume_checkout_line(checkout: Mapping[str, Any]) -> str:
+    if not checkout["ok"]:
         return strings.t(
             "checkpoint.resume.checkout-failed",
-            label=checkout.label,
-            path=checkout.path or "-",
-            repository=checkout.repository or "-",
-            branch=checkout.branch or "-",
-            error=checkout.error,
+            label=checkout["label"],
+            path=checkout["path"] or "-",
+            repository=checkout["repository"] or "-",
+            branch=checkout["branch"] or "-",
+            error=checkout["error"],
         )
     return strings.t(
         "checkpoint.resume.checkout",
-        label=checkout.label,
-        path=checkout.path,
-        repository=checkout.repository or "-",
-        branch=checkout.branch or "-",
-        head=checkout.head or "-",
+        label=checkout["label"],
+        path=checkout["path"],
+        repository=checkout["repository"] or "-",
+        branch=checkout["branch"] or "-",
+        head=checkout["head"] or "-",
     )
 
 
-def _resume_session_line(session: ResumedSession) -> str:
-    if not session.action:
+def _resume_session_line(session: Mapping[str, Any]) -> str:
+    if not session["action"]:
         return strings.t(
             "checkpoint.resume.session-failed",
-            label=session.label,
-            ref=session.ref,
-            error=session.error,
+            label=session["label"],
+            ref=session["ref"],
+            error=session["error"],
         )
     line = strings.t(
         "checkpoint.resume.session",
-        label=session.label,
-        ref=session.ref,
-        checkout=session.checkout or "-",
-        conversation=_yes_no(session.new_conversation),
-        checkpoint=_yes_no(session.head_is_checkpoint),
+        label=session["label"],
+        ref=session["ref"],
+        checkout=session["checkout"] or "-",
+        conversation=_yes_no(session["newConversation"]),
+        checkpoint=_yes_no(session["headIsCheckpoint"]),
     )
-    if session.ok:
+    if session["ok"]:
         return line
-    return strings.t("checkpoint.resume.session-untold", line=line, error=session.error)
+    return strings.t(
+        "checkpoint.resume.session-untold", line=line, error=session["error"]
+    )
 
 
-def render_resume(report: ResumeReport) -> str:
+def render_resume(report: Union[ResumeReport, Mapping[str, Any]]) -> str:
     """``report`` as the block ``checkpoint resume`` prints for one item: one
-    row per checkout that failed, one row per session, then the result line."""
-    lines = [
-        strings.t(
-            "checkpoint.resume.title", ref=report.work_item, instance=report.instance
-        )
-    ]
-    lines += [_resume_checkout_line(checkout) for checkout in report.checkouts]
-    lines += [_resume_session_line(session) for session in report.sessions]
-    if report.no_saved_work:
+    row per checkout that failed, one row per session, then the result line.
+    Takes the report or its :meth:`ResumeReport.to_dict` document."""
+    doc = _document(report)
+    ref = doc["workItem"]
+    lines = [strings.t("checkpoint.resume.title", ref=ref, instance=doc["instance"])]
+    lines += [_resume_checkout_line(one) for one in doc.get("checkouts") or ()]
+    lines += [_resume_session_line(one) for one in doc.get("sessions") or ()]
+    if doc.get("noSavedWork"):
         lines.append(strings.t("checkpoint.resume.no-saved-work"))
-    if report.created_comment:
+    if doc.get("createdComment"):
         lines.append(strings.t("checkpoint.resume.created-comment"))
-    if report.unrecoverable:
+    if doc.get("unrecoverable"):
         lines.append(
-            strings.t("checkpoint.resume.unrecoverable", owner=report.previous_owner)
+            strings.t("checkpoint.resume.unrecoverable", owner=doc["previousOwner"])
         )
-    if report.outcome == OUTCOME_ALREADY:
-        lines.append(report.detail)
-    elif report.outcome == OUTCOME_REFUSED:
+    if doc["outcome"] == OUTCOME_ALREADY:
+        lines.append(doc["detail"])
+    elif doc["outcome"] == OUTCOME_REFUSED:
         lines.append(
-            strings.t(
-                "checkpoint.resume.result.refused",
-                ref=report.work_item,
-                detail=report.detail,
-            )
+            strings.t("checkpoint.resume.result.refused", ref=ref, detail=doc["detail"])
         )
-    elif report.outcome == OUTCOME_FAILED:
+    elif doc["outcome"] == OUTCOME_FAILED:
         lines.append(
-            strings.t(
-                "checkpoint.resume.result.failed",
-                ref=report.work_item,
-                detail=report.detail,
-            )
+            strings.t("checkpoint.resume.result.failed", ref=ref, detail=doc["detail"])
         )
-    elif report.ok:
-        if report.detail:
-            lines.append(report.detail)
-        lines.append(
-            strings.t("checkpoint.resume.result.resumed", ref=report.work_item)
-        )
+    elif doc["ok"]:
+        if doc["detail"]:
+            lines.append(doc["detail"])
+        lines.append(strings.t("checkpoint.resume.result.resumed", ref=ref))
     else:
         lines.append(
             strings.t(
                 "checkpoint.resume.result.resumed-untold",
-                ref=report.work_item,
-                detail=report.detail,
+                ref=ref,
+                detail=doc["detail"],
             )
         )
     return "\n".join(lines)
@@ -2842,3 +2837,111 @@ def select_for_resume(
         if saved or not running:
             selected.append(session.work_item.ref)
     return sorted(selected)
+
+
+# -- one entry per verb, for every surface ----------------------------------------------
+#
+# The CLI, the HTTP routes, the MCP tools and the SDK all call these three
+# (R10.4): the rules for the arguments, the selection under ``all`` and the
+# shape of the answer are written once, so no surface can differ from another.
+
+#: How long a caller of the service waits for a ``checkpoint`` operation before
+#: it gives up, on top of the turn wait: the pushes, the clones and the session
+#: starts of every selected item. A bound on the caller only; the service goes on.
+SERVICE_SECONDS = 900.0
+
+#: The verb raised for this item: it has no report, only the error.
+OUTCOME_ERROR = "error"
+
+
+def _selected(work_item: str, all_items: bool) -> str:
+    """The canonical ref of the one named item, or ``""`` for ``all``.
+
+    One ref or ``all``, never both and never neither (R1.5); a ref that does
+    not parse is refused too. Each is a :class:`ValueError` raised before
+    anything is read or changed.
+    """
+    if work_item and all_items:
+        raise ValueError(strings.t("checkpoint.request.both"))
+    if not work_item and not all_items:
+        raise ValueError(strings.t("checkpoint.request.neither"))
+    return _item(work_item).ref if work_item else ""
+
+
+def _each_item(
+    refs: Sequence[str],
+    act: Callable[[str], Any],
+    failed: Callable[[str, Exception], Any],
+) -> Dict[str, Any]:
+    """``act`` on every ref. One item's failure does not stop the rest (R1.6),
+    and ``ok`` is true only when every item succeeded (R1.7)."""
+    items: List[Dict[str, Any]] = []
+    for one in refs:
+        try:
+            report = act(one)
+        except Exception as exc:  # noqa: BLE001 — this item failed; go on
+            logger.warning("checkpoint: %s failed: %s", one, exc)
+            report = failed(one, exc)
+        items.append(report.to_dict())
+    return {"items": items, "ok": all(item["ok"] for item in items)}
+
+
+def save_items(
+    work_item: str = "",
+    *,
+    all_items: bool = False,
+    wait_seconds: Optional[float] = None,
+    config: Optional[Mapping[str, Any]] = None,
+) -> Dict[str, Any]:
+    """``checkpoint save`` for one item or for ``all``: ``{items, ok}``, one
+    :meth:`SaveReport.to_dict` document per selected item.
+
+    ``wait_seconds`` bounds the wait for a running turn; ``None`` is the
+    default of :data:`DEFAULT_WAIT_SECONDS`. A bad argument raises
+    :class:`ValueError`. An item whose save raised is reported with the
+    outcome :data:`OUTCOME_ERROR` and the error as its ``detail``.
+    """
+    ref = _selected(work_item, all_items)
+    wait = DEFAULT_WAIT_SECONDS if wait_seconds is None else float(wait_seconds)
+    if wait < 0:
+        raise ValueError(strings.t("checkpoint.request.wait"))
+    name = this_instance(config)
+    return _each_item(
+        [ref] if ref else select_for_save(config=config),
+        lambda one: save(one, config=config, wait_seconds=wait),
+        lambda one, exc: SaveReport(
+            one, name, OUTCOME_ERROR, reason=OUTCOME_ERROR, detail=str(exc)
+        ),
+    )
+
+
+def resume_items(
+    work_item: str = "",
+    *,
+    all_items: bool = False,
+    take_over: bool = False,
+    config: Optional[Mapping[str, Any]] = None,
+) -> Dict[str, Any]:
+    """``checkpoint resume`` for one item or for ``all``: ``{items, ok}``, one
+    :meth:`ResumeReport.to_dict` document per selected item. Arguments and
+    errors as :func:`save_items`."""
+    ref = _selected(work_item, all_items)
+    name = this_instance(config)
+    return _each_item(
+        [ref] if ref else select_for_resume(config=config),
+        lambda one: resume(one, config=config, take_over=bool(take_over)),
+        lambda one, exc: ResumeReport(
+            one, name, OUTCOME_ERROR, reason=OUTCOME_ERROR, detail=str(exc)
+        ),
+    )
+
+
+def show_item(
+    work_item: str, *, config: Optional[Mapping[str, Any]] = None
+) -> Dict[str, Any]:
+    """``checkpoint show`` for one item: the :meth:`ShowReport.to_dict`
+    document. Changes nothing. A missing or malformed ref raises
+    :class:`ValueError`."""
+    if not work_item:
+        raise ValueError(strings.t("checkpoint.request.no-ref"))
+    return show(_item(work_item).ref, config=config).to_dict()

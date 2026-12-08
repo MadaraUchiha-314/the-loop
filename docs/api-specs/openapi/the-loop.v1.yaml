@@ -1325,6 +1325,207 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/checkpoint/save:
+    post:
+      summary: Checkpoint Save
+      operationId: checkpointSave
+      description: |
+        `the-loop checkpoint save` (issue-566): stop this instance for a work item
+        and leave its work in git. For each selected item it pauses the item's
+        sessions, waits at most `waitSeconds` for a running turn, commits unfinished
+        work in each checkout as a checkpoint commit, pushes every branch without
+        force, and only then sets the ownership comment on the ticket to `saved`.
+
+        Give `workItem` or `all: true`, never both and never neither (400). `all`
+        selects every work item this instance owns and has a session for. One
+        item's failure does not stop the others.
+
+        The status says what the CLI's exit code says: `200` only when every
+        selected item succeeded, `409` when any did not. An empty selection under
+        `all` is `200` with no items. The operation is recorded in the event log as
+        `api.request`, and each saved item as `checkpoint.saved`.
+
+        On a manager, a named `workItem` goes to the instance that holds it; `all`
+        acts on the manager itself unless `instance` names a member.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckpointSaveBody'
+        required: true
+      responses:
+        '200':
+          description: |
+            `{items, ok}`. `items` has one entry per selected work item:
+            `workItem`, `instance` (the name this instance has in the ownership
+            comment), `outcome` (`saved` | `failed` | `refused` | `error`), `ok`,
+            `reason` (a machine word, empty when saved), `detail` (the same as a
+            sentence), `alreadySaved`, `waitLimitReached`, `waitSeconds`,
+            `nextStep` (what to run after a failure that left the item paused) and
+            `checkouts`. Each checkout has `label` (`work item` or `PR #<n>`),
+            `path`, `repository`, `branch`, `pushedHead`, `checkpointCommit`
+            (whether this run made one), `headIsCheckpoint`, `untrackedAdded` (the
+            untracked files the checkpoint commit added), `ok`, `reason` and
+            `error`. `outcome: error` means the verb raised for that item; `detail`
+            is the error.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Checkpointsave
+        '409':
+          description: |
+            At least one selected work item failed or was refused. The body is the
+            same `{items, ok}` document as a `200`, with `ok: false`, plus `detail`:
+            one `<work item>: <reason>` clause per item that did not succeed. Every
+            item that was selected is in `items`, the ones that succeeded included.
+            On a manager a `409` without `items` is the fleet's own: the work item is
+            held by several instances, and `candidates` names them.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/checkpoint/resume:
+    post:
+      summary: Checkpoint Resume
+      operationId: checkpointResume
+      description: |
+        `the-loop checkpoint resume` (issue-566): bring a work item back to work on
+        this instance. For each selected item it reads the ownership comment,
+        prepares the checkouts at the pushed branch heads, starts or un-pauses
+        every session, sets the ownership comment to `working` for this instance,
+        and tells each session that it was resumed.
+
+        Give `workItem` or `all: true`, never both and never neither (400). `all`
+        selects every work item this instance holds a session record for that it
+        saved, or that has no running session.
+
+        `takeOver: true` takes the item from an instance that is still marked
+        `working`. Work that instance never pushed cannot be recovered; the item's
+        entry then says `unrecoverable: true` and names `previousOwner`. Without
+        it, such an item is refused. The MCP tool `checkpoint_resume` has no
+        take-over input: a take-over is made here or at the CLI.
+
+        Statuses and the audit record are those of `checkpointSave`; a resumed item
+        is recorded as `checkpoint.resumed`, a take-over also as
+        `checkpoint.taken_over`.
+
+        On a manager, a named `workItem` goes to the instance that holds its
+        session record. To resume an item on an instance that has never seen it,
+        name that `instance`.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckpointResumeBody'
+        required: true
+      responses:
+        '200':
+          description: |
+            `{items, ok}`. `items` has one entry per selected work item:
+            `workItem`, `instance`, `outcome` (`resumed` | `already-working` |
+            `failed` | `refused` | `error`), `ok`, `reason`, `detail`, `takeOver`,
+            `previousOwner`, `unrecoverable`, `createdComment`, `noSavedWork`,
+            `checkouts` and `sessions`. Each checkout has `label`, `repository`,
+            `branch`, `path`, `head`, `headIsCheckpoint`, `prepared` (`cloned` |
+            `updated` | `current` | `local`), `ok`, `reason` and `error`. Each
+            session has `ref`, `label`, `checkout`, `action` (`kept` | `continued` |
+            `new`), `newConversation`, `headIsCheckpoint`, `tmuxTarget`, `ok`,
+            `reason` and `error`.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Checkpointresume
+        '409':
+          description: |
+            At least one selected work item failed or was refused. The body is the
+            same `{items, ok}` document as a `200`, with `ok: false`, plus `detail`:
+            one `<work item>: <reason>` clause per item that did not succeed. Every
+            item that was selected is in `items`, the ones that succeeded included.
+            On a manager a `409` without `items` is the fleet's own: the work item is
+            held by several instances, and `candidates` names them.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/checkpoint:
+    get:
+      summary: Checkpoint Show
+      operationId: checkpointShow
+      description: |
+        `the-loop checkpoint show --json` (issue-566): who owns a work item and
+        what `resume` would do on this instance. Changes nothing, on the ticket or
+        on this machine, and contacts no git remote.
+
+        400 on a malformed ref. A ticket that cannot be read is still `200`: the
+        document says `lease.status: unreadable` with the `reason`, and
+        `resume.decision: unreadable`. The CLI verb exits non-zero for that
+        document.
+      parameters:
+      - name: workItem
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Workitem
+      - name: instance
+        in: query
+        required: false
+        description: |
+          Which instance this operation is for (issue-374). Empty: this one. On a
+          manager, a registered instance's name proxies the operation to it; on a
+          worker, only its own name is accepted (404 otherwise).
+        schema:
+          type: string
+          default: ''
+          title: Instance
+      responses:
+        '200':
+          description: |
+            One document. `workItem`; `instance` (this instance's name in the
+            ownership comment, empty when it has none); `lease` — `status`
+            (`found` | `absent` | `unreadable`), `owner`, `state` (`working` |
+            `saved`), `changed`, `checkouts` (`label`, `repository`, `branch`),
+            `commentId`, `commentUrl`, `reason` and `duplicates` (every other
+            valid ownership comment on the ticket); `local` — `standing`
+            (`owner` | `saved` | `stood-down` | `unknown`), `owner`,
+            `leaseState`, `commentId`, `checkedAt`, `changedAt`, `sessions`
+            (`ref`, `label`, `status`, `harness`, `checkout`, `tmuxTarget`,
+            `process`, `running`) and `checkouts` (`label`, `path`,
+            `repository`, `branch`, `exists`, `error`, `head`, `dirty`, `ahead`,
+            `behind`, `unpushed`, `headIsCheckpoint`); and `resume` —
+            `decision` (`proceed` | `refuse` | `needs-take-over` |
+            `unreadable`), `takeOver`, `alreadyOwner`, `createsComment`,
+            `previousOwner`, `previousOwnerWorking` and `detail`.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Checkpointshow
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/standing-sessions:
     get:
       summary: List Standing Sessions
@@ -2727,6 +2928,56 @@ components:
       - name
       - text
       title: StandingSayBody
+    CheckpointSaveBody:
+      properties:
+        workItem:
+          type: string
+          title: Workitem
+          default: ''
+          description: The work item to save. Give this or `all`, never both.
+        all:
+          type: boolean
+          title: All
+          default: false
+          description: Save every work item this instance owns and has a session for.
+        waitSeconds:
+          anyOf:
+          - type: number
+            minimum: 0
+          - type: 'null'
+          title: Waitseconds
+          description: The bound on the wait for a running turn. Absent means 120.
+        instance:
+          type: string
+          title: Instance
+          default: ''
+          description: Which instance this operation is for (issue-374); empty means this one.
+      type: object
+      title: CheckpointSaveBody
+    CheckpointResumeBody:
+      properties:
+        workItem:
+          type: string
+          title: Workitem
+          default: ''
+          description: The work item to resume. Give this or `all`, never both.
+        all:
+          type: boolean
+          title: All
+          default: false
+          description: Resume every work item this instance saved, or holds with no running session.
+        takeOver:
+          type: boolean
+          title: Takeover
+          default: false
+          description: Take the item from an instance still marked `working`. What it never pushed is lost.
+        instance:
+          type: string
+          title: Instance
+          default: ''
+          description: Which instance this operation is for (issue-374); empty means this one.
+      type: object
+      title: CheckpointResumeBody
     SessionCloseBody:
       properties:
         instance:

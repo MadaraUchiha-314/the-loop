@@ -32,6 +32,12 @@ surface over its own state plus the registered instances', is
 a worker accepts only as its own name; two more mappings, ``Conflict`` → 409 and
 ``MemberUnavailable`` → 502, are the manager's outcomes; and a list read that could not
 reach every member names them in ``The-Loop-Instances-Unreachable`` (R2.9).
+
+**The ``checkpoint`` operations answer per item** (issue-566, R10.5). ``checkpointSave``
+and ``checkpointResume`` return ``{items, ok}``. When any item failed the status is
+``409`` and the body is still the whole document, plus a ``detail`` that names each
+failed item and its reason — so the status says what the CLI's exit code says, and no
+caller has to read a ``200`` to learn that a save did not happen.
 """
 
 from __future__ import annotations
@@ -365,6 +371,27 @@ class PullRequestMergeBody(BaseModel):
     method: str = "merge"
     # The head the caller reviewed; GitHub refuses the merge if it moved.
     sha: str = ""
+    instance: str = ""
+
+
+class CheckpointSaveBody(BaseModel):
+    # One work item or `all`, never both and never neither (issue-566 R1.5):
+    # core refuses the other shapes with a 400.
+    workItem: str = ""
+    all: bool = False
+    # The bound on the wait for a running turn; absent means the CLI's default.
+    waitSeconds: Optional[float] = Field(default=None, ge=0)
+    # Which instance this is for (issue-374 R2.6): empty means this one.
+    instance: str = ""
+
+
+class CheckpointResumeBody(BaseModel):
+    workItem: str = ""
+    all: bool = False
+    # Take the item from an instance still marked `working` (R7.1). Work that
+    # instance never pushed cannot be recovered. Not offered over MCP (R10.3).
+    takeOver: bool = False
+    # Which instance this is for (issue-374 R2.6): empty means this one.
     instance: str = ""
 
 
@@ -1023,6 +1050,71 @@ def build_router(
         return facade.close_session(
             body.ref, keep_tmux=body.keepTmux, instance=body.instance
         )
+
+    # -- checkpoint: move a work item between machines (issue-566, R10) ----------
+
+    def per_item(document: Dict[str, Any]) -> Any:
+        """``document`` as the answer of a changing ``checkpoint`` operation: 200
+        when every item succeeded, else 409 with the same document and a
+        ``detail`` naming each failed item (R10.5)."""
+        if document.get("ok"):
+            return document
+        detail = "; ".join(
+            f"{item.get('workItem')}: {item.get('detail') or item.get('outcome')}"
+            for item in document.get("items") or []
+            if not item.get("ok")
+        )
+        return JSONResponse(status_code=409, content={**document, "detail": detail})
+
+    not_every_item: Dict[Any, Dict[str, Any]] = {
+        409: {
+            "description": "At least one work item failed or was refused",
+            "content": {
+                "application/json": {
+                    "schema": {"type": "object", "additionalProperties": True}
+                }
+            },
+        }
+    }
+
+    @router.post(
+        f"{API_PREFIX}/checkpoint/save",
+        operation_id="checkpointSave",
+        responses=not_every_item,
+    )
+    def checkpoint_save(body: CheckpointSaveBody) -> Dict[str, Any]:
+        """`the-loop checkpoint save`, for one work item or for all."""
+        return per_item(
+            facade.checkpoint_save(
+                body.workItem,
+                all_items=body.all,
+                wait_seconds=body.waitSeconds,
+                instance=body.instance,
+            )
+        )
+
+    @router.post(
+        f"{API_PREFIX}/checkpoint/resume",
+        operation_id="checkpointResume",
+        responses=not_every_item,
+    )
+    def checkpoint_resume(body: CheckpointResumeBody) -> Dict[str, Any]:
+        """`the-loop checkpoint resume`, for one work item or for all."""
+        return per_item(
+            facade.checkpoint_resume(
+                body.workItem,
+                all_items=body.all,
+                take_over=body.takeOver,
+                instance=body.instance,
+            )
+        )
+
+    @router.get(f"{API_PREFIX}/checkpoint", operation_id="checkpointShow")
+    def checkpoint_show(
+        workItem: str = Query(...), instance: str = Query("")
+    ) -> Dict[str, Any]:
+        """`the-loop checkpoint show --json`. Changes nothing."""
+        return facade.checkpoint_show(workItem, instance=instance)
 
     @router.get(
         f"{API_PREFIX}/standing-sessions",

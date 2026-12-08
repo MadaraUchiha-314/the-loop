@@ -8,11 +8,17 @@ resumed. ``show`` prints who owns the item and what ``resume`` would do here,
 and changes nothing.
 
 This module is a renderer: the three verbs are
-:func:`the_loop.core.checkpoint.save`, :func:`~the_loop.core.checkpoint.resume`
-and :func:`~the_loop.core.checkpoint.show`. What is here is the argument rules
-(one ref or ``--all``, never both and never neither), the selection under
-``--all``, one block per item, and the exit code: zero only when every step for
+:func:`the_loop.core.checkpoint.save_items`,
+:func:`~the_loop.core.checkpoint.resume_items` and
+:func:`~the_loop.core.checkpoint.show_item`, the entries every surface calls.
+What is here is the argument rules (one ref or ``--all``, never both and never
+neither), one block per item, and the exit code: zero only when every step for
 every selected item succeeded.
+
+**Routing** is :func:`~the_loop.client.routing.running_routed` (R10.7): through
+the control-plane service when one is running, and in-process otherwise. Both
+paths return the same document and this module prints from the document, so
+the text and the exit code are the same on both.
 
 Spec: docs/specs/issue-566/design.md § CLI.
 """
@@ -22,10 +28,12 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from typing import Any, Callable, List
+from typing import Any, Callable, Dict
 
 from .base import Command, register
 from .. import cli_config, durations, eventlog, strings
+from ..client import ApiError
+from ..client.routing import running_routed, service_error
 from ..core import checkpoint as core_checkpoint
 from ..sessions import WorkItemRef
 
@@ -40,6 +48,22 @@ def _cli_config() -> dict:
 def _usage(message: str) -> int:
     print(message, file=sys.stderr)
     return USAGE
+
+
+def _routed(
+    remote: Callable[[Any], Any], local: Callable[[], Any], config: dict
+) -> Dict[str, Any]:
+    """The verb's document, from the service or from this process.
+
+    The service answers 409 with the whole per-item document when an item
+    failed; that document is the result here too, not an error to print.
+    """
+    try:
+        return running_routed(remote, local, config)
+    except ApiError as exc:
+        if exc.status == 409 and isinstance(exc.body, dict) and "items" in exc.body:
+            return exc.body
+        raise
 
 
 @register
@@ -125,53 +149,70 @@ class CheckpointCommand(Command):
                 return _usage(strings.t("cli.checkpoint.error", error=exc))
         eventlog.configure_from_file("cli")
         config = _cli_config()
-        if verb == "save":
-            return self._each(
-                [ref] if ref else core_checkpoint.select_for_save(config=config),
-                lambda one: core_checkpoint.save(one, config=config, wait_seconds=wait),
-                core_checkpoint.render_save,
+        everything = bool(args.all_items)
+        try:
+            if verb == "save":
+                document = _routed(
+                    lambda service: service.post(
+                        "/checkpoint/save",
+                        {"workItem": ref, "all": everything, "waitSeconds": wait},
+                        timeout=wait + core_checkpoint.SERVICE_SECONDS,
+                    ),
+                    lambda: core_checkpoint.save_items(
+                        ref, all_items=everything, wait_seconds=wait, config=config
+                    ),
+                    config,
+                )
+                return self._print(document, core_checkpoint.render_save)
+            take_over = bool(args.take_over)
+            document = _routed(
+                lambda service: service.post(
+                    "/checkpoint/resume",
+                    {"workItem": ref, "all": everything, "takeOver": take_over},
+                    timeout=core_checkpoint.SERVICE_SECONDS,
+                ),
+                lambda: core_checkpoint.resume_items(
+                    ref, all_items=everything, take_over=take_over, config=config
+                ),
+                config,
             )
-        return self._each(
-            [ref] if ref else core_checkpoint.select_for_resume(config=config),
-            lambda one: core_checkpoint.resume(
-                one, config=config, take_over=bool(args.take_over)
-            ),
-            core_checkpoint.render_resume,
-        )
+            return self._print(document, core_checkpoint.render_resume)
+        except Exception as exc:  # noqa: BLE001 — only a service failure is rendered
+            return _service_failure(exc)
 
     @staticmethod
-    def _each(
-        refs: List[str],
-        act: Callable[[str], Any],
-        render: Callable[[Any], str],
-    ) -> int:
-        """Apply ``act`` to every ref, one block per item. One item's failure
-        does not stop the rest (R1.6); zero only when every item succeeded
-        (R1.7)."""
-        if not refs:
+    def _print(document: Dict[str, Any], render: Callable[[Any], str]) -> int:
+        """One block per item, then the count under ``--all``. One item's
+        failure does not stop the rest (R1.6); zero only when every item
+        succeeded (R1.7)."""
+        items = document["items"]
+        if not items:
             print(strings.t("cli.checkpoint.nothing-selected"))
             return 0
         failed = 0
-        for index, one in enumerate(refs):
+        for index, item in enumerate(items):
             if index:
                 print()
-            try:
-                report = act(one)
-            except Exception as exc:  # noqa: BLE001 — this item failed; go on
-                # In the item's own block, where its result line belongs.
+            if item["outcome"] == core_checkpoint.OUTCOME_ERROR:
+                # The verb raised for this item: its block is the error.
+                print(
+                    strings.t(
+                        "cli.checkpoint.item-error",
+                        ref=item["workItem"],
+                        error=item["detail"],
+                    )
+                )
+            else:
+                print(render(item))
+            if not item["ok"]:
                 failed += 1
-                print(strings.t("cli.checkpoint.item-error", ref=one, error=exc))
-                continue
-            print(render(report))
-            if not report.ok:
-                failed += 1
-        if len(refs) > 1:
+        if len(items) > 1:
             print()
             print(
                 strings.t(
                     "cli.checkpoint.summary",
-                    succeeded=len(refs) - failed,
-                    total=len(refs),
+                    succeeded=len(items) - failed,
+                    total=len(items),
                 )
             )
         return 1 if failed else 0
@@ -184,10 +225,29 @@ class CheckpointCommand(Command):
             ref = WorkItemRef.parse(args.work_item).ref
         except ValueError as exc:
             return _usage(strings.t("cli.checkpoint.error", error=exc))
-        report = core_checkpoint.show(ref, config=_cli_config())
+        config = _cli_config()
+        try:
+            document = _routed(
+                lambda service: service.get("/checkpoint", {"workItem": ref}),
+                lambda: core_checkpoint.show_item(ref, config=config),
+                config,
+            )
+        except Exception as exc:  # noqa: BLE001 — only a service failure is rendered
+            return _service_failure(exc)
         if args.as_json:
-            print(json.dumps(report.to_dict(), indent=2))
+            print(json.dumps(document, indent=2))
         else:
-            print(core_checkpoint.render_show(report))
+            print(core_checkpoint.render_show(document))
         # A lease that cannot be read is a step that did not succeed (R1.7).
-        return 1 if report.lease.unreadable else 0
+        return 1 if document["lease"]["status"] == core_checkpoint.UNREADABLE else 0
+
+
+def _service_failure(exc: Exception) -> int:
+    """The exit code for a failure of the service itself, printed on stderr.
+    Anything else is not this module's to render and is raised again."""
+    rendered = service_error(exc)
+    if rendered is None:
+        raise exc
+    message, code = rendered
+    print(message, file=sys.stderr)
+    return code

@@ -42,7 +42,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .. import eventlog
-from ..api.errors import Conflict, MemberUnavailable
+from ..api.errors import Conflict, Incomplete, MemberUnavailable
 from ..core.instance import instance_config
 from ..instance import NAME_RE, WORKER, InstanceConfig, ManagerConfig, Member
 
@@ -423,6 +423,7 @@ class Fleet:
         body: Optional[Mapping[str, Any]] = None,
         expect: type = dict,
         operation: str = "",
+        timeout: Optional[float] = None,
     ) -> Any:
         """One request to a live member; the member's error is the manager's error.
 
@@ -430,6 +431,11 @@ class Fleet:
         a :class:`Conflict`, any other non-2xx a :class:`MemberUnavailable` — so a
         worker's own words reach the caller with the status they had — and a transport
         failure is :class:`MemberUnavailable` and marks the member unreachable.
+        A ``409`` that carries per-item results is :class:`Incomplete`, with the
+        member's whole document (issue-566).
+
+        ``timeout`` replaces ``manager.timeoutSeconds`` for an operation that is
+        known to take longer than a read, and is never shorter than it.
         """
         if not self.probe(member).live:
             raise MemberUnavailable(
@@ -443,7 +449,13 @@ class Fleet:
             if filtered:
                 url += "?" + urllib.parse.urlencode(filtered, doseq=True)
         return self._request(
-            member, method, url, body=body, expect=expect, operation=operation or path
+            member,
+            method,
+            url,
+            body=body,
+            expect=expect,
+            operation=operation or path,
+            timeout=timeout,
         )
 
     def _request(
@@ -455,9 +467,10 @@ class Fleet:
         body: Optional[Mapping[str, Any]] = None,
         expect: type = dict,
         operation: str = "",
+        timeout: Optional[float] = None,
     ) -> Any:
         payload = json.dumps(dict(body)).encode() if body is not None else None
-        timeout = self.config.timeout_seconds
+        timeout = max(self.config.timeout_seconds, timeout or 0.0)
         try:
             status, raw = self._transport(method, member.url + path, payload, timeout)
         except TransportError as exc:
@@ -496,6 +509,9 @@ class Fleet:
             raise ValueError(message)
         if status == 404:
             raise LookupError(message)
+        if status == 409 and isinstance(data, dict) and "items" in data:
+            # The operation ran and an item failed: the document is the answer.
+            raise Incomplete(message, data)
         if status == 409:
             candidates = data.get("candidates") if isinstance(data, dict) else None
             raise Conflict(message, candidates or ())

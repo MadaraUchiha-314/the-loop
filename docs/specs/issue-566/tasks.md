@@ -162,7 +162,7 @@ Each task starts with its test, which must fail before the code is written.
   - _Requirements:_ R5.4, R5.5, R7.6, non-functional (existing verbs keep their meaning)
   - _Test:_ T2 — `tests/test_checkpoint_integration.py`: "an existing session verb
     refuses a saved item and is unchanged for any other item"
-- [ ] 13. The HTTP API and the CLI's routing
+- [x] 13. The HTTP API and the CLI's routing
   - The three operations written into the authored OpenAPI contract first, then served
     from the router over one facade entry per verb, on a worker and on a manager. The
     CLI verbs run through a running service and in-process without one. The two
@@ -173,7 +173,7 @@ Each task starts with its test, which must fail before the code is written.
     `tests/test_checkpoint_api_integration.py`: "save and resume over the HTTP API give
     the result of the CLI verbs", "the CLI verb runs through a running service and
     in-process without one"; T8 — abuse case 10
-- [ ] 14. The MCP tools and the SDK
+- [x] 14. The MCP tools and the SDK
   - `checkpoint_save`, `checkpoint_resume` with no take-over input, and
     `checkpoint_show`, over the same facade entries. The SDK's three operations and
     their documentation.
@@ -182,7 +182,7 @@ Each task starts with its test, which must fail before the code is written.
   - _Test:_ T2 — `tests/test_checkpoint_api_integration.py`: "the MCP tools save, show
     and resume, and refuse a take-over"; T3 — `tests/test_sdk_docs_parity.py`; T8 —
     abuse case 9
-- [ ] 15. Documentation and the decision record
+- [x] 15. Documentation and the decision record
   - `docs/cli/state.md` § Carrying state to another machine. The capability documents
     for sessions, instances, the CLI and the control plane. Decision-160, with its
     relation to decision-046 and decision-141 and the accepted risk of two resumes at
@@ -190,7 +190,7 @@ Each task starts with its test, which must fail before the code is written.
   - _Depends on:_ 11, 13, 14
   - _Requirements:_ R9.2–R9.4
   - _Test:_ T12 — `make check` (the docs and writing parity tests)
-- [ ] 16. The repository gate
+- [x] 16. The repository gate
   - `make check` is green with everything above in place.
   - _Depends on:_ 6, 12, 15
   - _Requirements:_ all

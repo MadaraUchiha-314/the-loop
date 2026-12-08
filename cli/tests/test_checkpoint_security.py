@@ -630,3 +630,134 @@ def test_fail_closed_a_verb_refuses_an_instance_with_no_name(move, verb):
     assert "instance.name" in report.detail
     assert move.provider.reads == reads
     _untouched(unnamed, move.provider, writes)
+
+
+# -- task 13 and 14: the service surfaces (abuse cases 9 and 10) -------------------
+
+from checkpoint_service import audit_of, record_events, wire  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from test_mcp_integration import BASE_URL, McpClient  # noqa: E402
+
+from the_loop.api import routes as api_routes  # noqa: E402
+
+
+def _call(mcp, name, **arguments):
+    """One MCP tool call: ``(is error, the text of the result)``."""
+    result = mcp.request("tools/call", {"name": name, "arguments": arguments})["result"]
+    text = "".join(part.get("text", "") for part in result.get("content") or [])
+    return bool(result.get("isError")), text
+
+
+@pytest.mark.parametrize("argument", ["take_over", "takeOver", "take-over"])
+def test_abuse_case_9_an_mcp_caller_cannot_take_an_item_over(
+    move, monkeypatch, argument
+):
+    """
+    Feature: A ticket comment cannot move a work item to another instance by itself
+    Scenario: abuse case 9 — an MCP caller asks `checkpoint_resume` for a take-over
+      Given the ownership comment says `laptop` is working the item
+      When an MCP caller calls `checkpoint_resume` on `desktop` with a take-over argument
+      Then the call is refused and names the argument
+      And `resume` is never run, with or without a take-over
+      And the ownership comment still names `laptop`, and `desktop` starts nothing
+      And the refused call is in the audit trail
+      When the caller calls it without the argument
+      Then the item is refused as one that another instance is working, and is not taken
+    Requirement: docs/specs/issue-566/requirements.md#security-considerations (abuse case 9), R10.3
+    """
+    wiring = wire(monkeypatch)
+    desktop = wiring.add(move.machine("desktop"))
+    move.saved_by("laptop", ITEM_LINE, state="working")
+    events = record_events(monkeypatch)
+    writes = move.provider.writes
+
+    with TestClient(wiring.app(desktop), base_url=BASE_URL) as client:
+        mcp = McpClient(client)
+
+        failed, text = _call(
+            mcp, "checkpoint_resume", work_item=REF, **{argument: True}
+        )
+
+        assert failed and argument in text
+        assert wiring.resumes == []
+        _untouched(desktop, move.provider, writes)
+        [record] = audit_of(events, "mcp.call")
+        assert record["tool"] == "checkpoint_resume" and record["ok"] is False
+        assert record["work_item"] == REF
+
+        # Without the argument the tool runs, and the facade's default applies.
+        failed, text = _call(mcp, "checkpoint_resume", work_item=REF)
+
+        assert failed and REF in text and "laptop" in text
+        assert wiring.resumes == [(REF, False)]
+    read = desktop.store.read(REF, full=True)
+    assert (read.owner, read.state) == ("laptop", "working")
+    assert desktop.tmux.spawns == [] and desktop.tmux.pastes == []
+    assert move.provider.writes == writes
+
+
+def test_abuse_case_10_every_checkpoint_operation_leaves_an_audit_record(
+    move, monkeypatch
+):
+    """
+    Feature: A ticket comment cannot move a work item to another instance by itself
+    Scenario: abuse case 10 — a `checkpoint` operation over HTTP or MCP leaves a trace
+      Given `laptop` works an item, and `desktop` has never seen it
+      When `checkpointSave` and `checkpointResume` are called over the HTTP API, one that succeeds and one that is refused
+      Then each call is in the service's audit record of API requests, with its path and its status
+      And neither operation is exempt from that record
+      When `checkpoint_save` and `checkpoint_resume` are called as MCP tools
+      Then each call is in the audit record of MCP calls, with the tool, the work item and whether it succeeded
+    Requirement: docs/specs/issue-566/requirements.md#security-considerations (abuse case 10), R10.4
+    """
+    wiring = wire(monkeypatch)
+    laptop = wiring.add(move.machine("laptop"))
+    desktop = wiring.add(move.machine("desktop"))
+    work = laptop.checkout(BRANCH)
+    commit_file(work, "work.txt", "not pushed\n")
+    laptop.start(REF, work)
+    events = record_events(monkeypatch)
+
+    assert not {"checkpointSave", "checkpointResume"} & api_routes._UNAUDITED_OPERATIONS
+
+    # A refused resume, then a save, then a resume, over HTTP.
+    on_laptop, on_desktop = wiring.client(laptop), wiring.client(desktop)
+    stray = move.saved_by("tablet", ITEM_LINE, state="working")
+    refused = on_desktop.post("/api/v1/checkpoint/resume", json={"workItem": REF})
+    move.provider.delete(REF, stray.id)
+    saved = on_laptop.post("/api/v1/checkpoint/save", json={"workItem": REF})
+    resumed = on_desktop.post("/api/v1/checkpoint/resume", json={"workItem": REF})
+
+    assert [refused.status_code, saved.status_code, resumed.status_code] == [
+        409,
+        200,
+        200,
+    ]
+    assert [
+        (one["method"], one["path"], one["status"])
+        for one in audit_of(events, "api.request")
+    ] == [
+        ("POST", "/api/v1/checkpoint/resume", 409),
+        ("POST", "/api/v1/checkpoint/save", 200),
+        ("POST", "/api/v1/checkpoint/resume", 200),
+    ]
+
+    # The same two operations as MCP tools: back to the laptop, refused first.
+    events.clear()
+    with (
+        TestClient(wiring.app(laptop), base_url=BASE_URL) as one,
+        TestClient(wiring.app(desktop), base_url=BASE_URL) as two,
+    ):
+        failed_resume, _ = _call(McpClient(one), "checkpoint_resume", work_item=REF)
+        failed_save, _ = _call(McpClient(two), "checkpoint_save", work_item=REF)
+        failed_back, _ = _call(McpClient(one), "checkpoint_resume", work_item=REF)
+
+    assert [failed_resume, failed_save, failed_back] == [True, False, False]
+    assert [
+        (one["tool"], one["work_item"], one["ok"])
+        for one in audit_of(events, "mcp.call")
+    ] == [
+        ("checkpoint_resume", REF, False),
+        ("checkpoint_save", REF, True),
+        ("checkpoint_resume", REF, True),
+    ]

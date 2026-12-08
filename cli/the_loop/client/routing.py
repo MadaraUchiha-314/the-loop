@@ -150,6 +150,42 @@ def harness_routed(
     return local()
 
 
+def running_routed(
+    remote: Callable[[Any], Any],
+    local: Callable[[], Any],
+    config: Optional[dict] = None,
+) -> Any:
+    """``remote`` through a **running** service, else ``local()`` — and say nothing.
+
+    The ``checkpoint`` verbs (issue-566, R10.7). They act on this machine's own
+    sessions and checkouts with this machine's own credentials, so the service
+    adds no credential here; what it adds is one process doing the work while
+    the daemon it hosts is up. They must also work on a machine where nothing
+    runs, which is where a saved item is often resumed, so they never start a
+    service and never fail for the lack of one. Both paths call the same core
+    entry and print the same text, so there is no note to print.
+
+    A service that answers ``/health`` but predates the verb is treated as no
+    service, as :func:`harness_routed` treats it.
+    """
+    if not via_service():
+        return local()
+    from .. import client
+
+    resolved = client.resolved_config(config)
+    if not client.healthy(resolved):
+        return local()
+    try:
+        return remote(client.Client(resolved))
+    except client.ApiError as exc:
+        if exc.status in (404, 405) and exc.detail in (
+            "Not Found",
+            "Method Not Allowed",
+        ):
+            return local()
+        raise
+
+
 def service_error(exc: Exception) -> Optional[Tuple[str, int]]:
     """``(message, exit code)`` for a client-side failure, or ``None``.
 
