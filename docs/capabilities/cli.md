@@ -198,6 +198,15 @@ self-learning/ML capabilities.
   item from an instance still marked `working`. Both SHALL refuse on an instance with
   no `instance.name`. `show [--json]` SHALL print the ownership comment, this
   instance's sessions and checkouts and what `resume` would do, and SHALL change nothing.
+  Each verb SHALL run through the control-plane service when one is running and
+  in-process otherwise, SHALL never start a service, and SHALL print the same text and
+  return the same exit code on both paths ([control-plane](control-plane.md)).
+- For a work item this instance saved or stood down from (issue-566), `sessions start`,
+  `sessions resume`, `sessions restart` and `sessions reply` SHALL refuse, change
+  nothing, and name `checkpoint resume`. `sessions list` SHALL show `saved <time>` or
+  `owned by <instance>` for it. For every other item these verbs are unchanged. The
+  ownership comment, the saved state and the stand-down rule are in
+  [interactive-sessions](interactive-sessions.md#ownership-the-saved-state-and-standing-down-issue-566).
 - `the-loop sessions reset --work-item <ref> [--work-item …] | --all [--dry-run]` SHALL
   remove everything this machine remembers about a work item (issue-137,
   [decision-050](../decisions/decision-050.md)) — the verb for "I fixed a bug in the-loop
@@ -636,7 +645,7 @@ self-learning/ML capabilities.
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
-| issue-566 | The `checkpoint` command group (2026-12-07): `save`, `resume` and `show`, with `--all`, `--wait` and `--take-over`; the checkpoint commit and the ownership comment they act on | [spec](../specs/issue-566/), [`checkpoint`](../cli/commands/checkpoint.md) |
+| issue-566 | The `checkpoint` command group (2026-12-07): `save`, `resume` and `show`, with `--all`, `--wait` and `--take-over`; the checkpoint commit and the ownership comment they act on; the verbs run through a running service and in-process without one; `sessions start`, `resume`, `restart` and `reply` refuse a saved or stood-down item, and `sessions list` shows its ownership | [spec](../specs/issue-566/), [decision-160](../decisions/decision-160.md), [`checkpoint`](../cli/commands/checkpoint.md) |
 | issue-551 | A session's state on the CLI (2026-11-20): `the-loop wait` declares a wait; `ask --after` gives a default a deadline; `sessions stop-check` and `sessions turn-start` serve the harness hooks; `check` prints a `session:` line and `sessions list` a State column | [spec](../specs/issue-551/), [decision-155](../decisions/decision-155.md), [interactive-sessions](interactive-sessions.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/551) |
 | issue-517 | Conversation handoff (2026-10-21): the `handoff` command (`post`, `show`, `import [--from-dir]`, `note`); `ticket create --issue-type --parent` for a Jira ticket, mirrored in `POST /work-items/tickets` and the MCP tool as `issueType` and `parent`; the read-only `ticket projects` | [spec](../specs/issue-517/), [`handoff`](../cli/commands/handoff.md), [ticket](../cli/commands/ticket.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/517) |
 | issue-496 | The gateway (2026-10-19): the `gateway` command family; the `status`/`start` wording for an instance behind a gateway; the doctor's gateway section | [spec](../specs/issue-496/), [`gateway`](../cli/commands/gateway.md) |

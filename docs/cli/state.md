@@ -1209,6 +1209,51 @@ state an older version left behind.
 
 ## Carrying state to another machine
 
+To move **a work item**, use the [`checkpoint`](/cli/commands/checkpoint) verbs
+([issue-566](https://github.com/MadaraUchiha-314/the-loop/issues/566)). Run
+`the-loop checkpoint save <ref>` on the machine you are leaving and
+`the-loop checkpoint resume <ref>` on the machine you are moving to. `--all` moves every
+item.
+
+```bash
+# on the machine you are leaving
+the-loop checkpoint save --all
+
+# on the machine you are moving to
+the-loop checkpoint resume github:OWNER/REPO#N
+```
+
+The verbs copy no state file. Two things carry the item, and both are already shared:
+
+- **Git carries the work.** `save` commits unfinished work in each checkout as a
+  checkpoint commit and pushes every branch. `resume` checks those branches out again.
+  The process node and the linked pull requests travel in `work-item-state.json`, which
+  is a file on the branch.
+- **The ticket carries the owner.** One ownership comment on the work item names the
+  instance that holds it and says `working` or `saved`. The machine that does not hold
+  the item reads the comment and stays silent for that item.
+
+`resume` rebuilds the session records on the new machine, so `local/` still never
+moves. The same service operations exist over the
+[HTTP API and as MCP tools](/capabilities/control-plane), so the move needs no shell on
+either machine.
+
+### What the `checkpoint` verbs do not move
+
+The verbs move a work item's code, its process state and its ownership. The rest moves
+only by the recipe below, or not at all:
+
+| What | How it moves |
+|---|---|
+| `portable/`: the control records and the poll ledgers | Tracked in git, by the recipe below. With it, the new machine knows which items are armed and which comments it has already seen |
+| The poll clocks | They do not move. The new machine dates them from its own clock |
+| [Standing sessions](/cli/commands/standing) | They do not move. They belong to no work item; declare them in the CLI config of the new machine |
+| Harness transcripts and conversations | They do not move. A session on another machine starts a new conversation and reads the thread |
+| Files that git ignores in a checkout, such as build output and `.env` files | They do not move. A checkpoint commit holds tracked changes and untracked files that git does not ignore |
+| The event log and the-loop's own files in a checkout (`.the-loop/local/`) | They do not move. They describe one machine |
+
+### The manual recipe
+
 Track `portable/` in git. Paste this into the `.gitignore` of the repository your
 `state.root` lives in — it is the block this repository uses for its own state:
 
@@ -1231,7 +1276,9 @@ temporaries — a crash between `mkstemp` and `os.replace` leaves one behind.
 
 ### The hand-off
 
-The daemon never commits anything. Carrying state is a deliberate moment:
+The daemon never commits anything. Carrying `portable/` is a deliberate moment. It moves
+the control records and the poll ledgers, and it moves no session and no unfinished work;
+for those, run `checkpoint save` first and `checkpoint resume` after:
 
 ```bash
 # on the machine you are stopping

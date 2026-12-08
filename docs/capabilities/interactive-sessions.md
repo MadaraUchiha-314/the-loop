@@ -604,6 +604,94 @@ stateDiagram-v2
   it. A restarted service therefore resumes every stall and every deadline, and
   repeats no nudge, notice, default or reminder.
 
+### Ownership, the saved state and standing down (issue-566)
+
+> [decision-160](../decisions/decision-160.md) ·
+> [`checkpoint`](../cli/commands/checkpoint.md) ·
+> [local ownership](../cli/state.md#local-ownership) · [instances](instances.md)
+
+One instance works a work item at a time. One comment on the ticket says which, and
+every instance checks it before it acts for the item.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Owner: first session start,<br/>or checkpoint resume
+    Owner --> Saved: checkpoint save
+    Saved --> Owner: checkpoint resume here
+    Owner --> StoodDown: a check finds another owner
+    Saved --> StoodDown: a check finds another owner
+    StoodDown --> Owner: checkpoint resume here
+```
+
+#### The ownership comment
+
+- WHEN the first session of a work item starts THEN the instance SHALL create one
+  **ownership comment** on the ticket, on GitHub or on Jira. The instance SHALL change
+  that comment in place and SHALL NOT post a second one.
+- The comment SHALL carry two invisible markers: the agent-comment marker, so that no
+  instance reads it as an event, and `the-loop:ownership`, by which it is found. On Jira
+  both take the bracketed form that the-loop's other markers take there.
+- The comment SHALL state, as visible text with one field per line: `Owner` (an instance
+  name), `State` (`working` or `saved`), `Changed` (UTC, to the second) and one
+  `Checkout` line per checkout (`work item` or `PR #<n>`, the repository, the branch).
+  A marked comment that does not parse SHALL count as unreadable.
+- A marked comment SHALL count only when the provider's own metadata names the-loop's
+  account or an authorized user as its author. The text of a comment SHALL NOT decide
+  who wrote it.
+- WHEN two valid ownership comments exist THEN the most recently updated one SHALL win,
+  and `checkpoint show` SHALL report the other.
+- An instance with no `instance.name` SHALL be named `default` in the comment.
+- The lease SHALL have no expiry and no heartbeat. Only a `checkpoint` verb changes the
+  owner or the state; the owner's check may update the list of checkouts.
+- A write to the comment SHALL read it immediately before, SHALL refuse when the owner
+  is not the one the decision was made on, and SHALL read it again after. An instance
+  that does not find its own name in the second read SHALL undo what it started and
+  stand down.
+
+#### The check
+
+- The instance SHALL check ownership at three moments: at daemon start, for every work
+  item it holds a live session record for; at event intake, before the acknowledging
+  reaction; and before each paste that is not an event (a graph assignment, an owner
+  notification, a watcher nudge, a respawn).
+- The check at daemon start, and the check in every `checkpoint` verb, SHALL read every
+  comment of the item. The check at intake SHALL read the known ownership comment and the
+  comments changed since the last check, and SHALL fall back to a full read when the
+  known comment is gone or the provider cannot list comments by change time.
+- WHEN ownership cannot be read THEN the instance SHALL NOT act for the item. The event
+  SHALL be dropped as `dispatch.dropped` with reason `ownership-unreadable`, and the
+  next event SHALL check again.
+- One lock per work item SHALL be shared by the daemon and the CLI on a machine. The
+  daemon SHALL hold it from the check until the act the check allowed is done. `save`
+  and `resume` SHALL hold it while they change the local standing or a session.
+
+#### The saved state
+
+- WHEN `checkpoint save` marks an item saved on an instance THEN that instance SHALL be
+  silent for the item: it SHALL deliver no event to its sessions, post no reaction and no
+  reply, send no nudge and start no session. An event for the item SHALL be dropped as
+  `dispatch.dropped` with reason `item-saved`.
+- The saved state SHALL be decided from the instance's own record, without reading the
+  ticket, and SHALL survive a daemon restart.
+- A saved session SHALL stay as a pause leaves it: the tmux session and the harness
+  process keep running.
+- Only `checkpoint resume` on that instance SHALL end the saved state. For a saved or
+  stood-down item, `sessions start`, `sessions resume`, `sessions restart` and
+  `sessions reply` SHALL refuse, change nothing, and name `checkpoint resume`. For every
+  other item those verbs SHALL be unchanged.
+- `sessions list` SHALL show `saved <time>` or `owned by <instance>` for such an item.
+
+#### Standing down
+
+- WHEN a check finds that the ownership comment names another instance THEN this
+  instance SHALL stand down for the item: it SHALL pause the item's sessions, record
+  the standing `stood-down` with the owner's name, emit `checkpoint.stood_down`, and
+  write nothing to the ticket.
+- A stood-down instance SHALL drop every event for the item as `dispatch.dropped` with
+  reason `not-owner`, and SHALL NOT end the sessions or delete the checkouts.
+- A stood-down instance SHALL stay stood down until `checkpoint resume` runs on it. The
+  comment naming it again SHALL NOT be enough.
+
 ## Design
 
 [`docs/specs/issue-32/design.md`](../specs/issue-32/design.md) ·
@@ -691,6 +779,7 @@ belongs to does not.
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
+| issue-566 | **One owner per work item** (2026-12-07): an ownership comment on the ticket, created at the first session start and edited in place, names the instance that works the item and says `working` or `saved`; every instance checks it at daemon start, at event intake and before each paste, and fails closed when it cannot be read; `checkpoint save` makes an instance silent for the item until `checkpoint resume` runs there; an instance that finds another owner pauses its sessions and stands down; `sessions start`, `resume`, `restart` and `reply` refuse a saved or stood-down item | [spec](../specs/issue-566/), [decision-160](../decisions/decision-160.md), [`checkpoint`](../cli/commands/checkpoint.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/566) |
 | issue-564 | **A respawn re-prepares a missing checkout** (2026-12-04): after `sessions cleanup` deleted a work item's checkout, the next event respawned the harness into the missing path; tmux fell back to `$HOME`, the harness stopped at its folder-trust prompt, and the log still said `workspace.trusted` and `session.respawned`. The respawn now prepares the checkout again (`workspace.prepared`, `respawn: true`) or fails visibly (`session.respawn_failed` plus one comment on the work item, no retry); trust is never seeded for a missing directory; and the tmux runner refuses to spawn into one | [spec](../specs/issue-564/), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/564) |
 | issue-551 | **A session never goes idle unnoticed** (2026-11-20): harness hooks record each turn's start and end; one watcher in the control-plane service derives every session's state from the event log, nudges a stalled session up to `routing.watchdog.maxNudges` times per node visit, then publishes `session.stalled` once; `the-loop wait` declares a wait that covers one stop; an ask's default is taken at its deadline and an ask with no deadline is reminded once. A session with no turn record is `not watched` | [spec](../specs/issue-551/), [decision-155](../decisions/decision-155.md), [process-graph](process-graph.md), [channels](channels.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/551) |
 | issue-533 | **Opt-in session credentials, never on argv** (2026-11-17): `env.sessionCredentials` lets an operator hand sessions named credentials, each from its own daemon-side source (`from`, for a narrower token) and optionally scoped to `repositories`. The value reaches the pane through a `0600` file a fixed `sh` loader reads, deletes and `exec`s past, so it is on no argv and in no tmux environment. The drift check treats an inherited name as expected, so a rotation reads `stale`. The service masks every value in session text, the event log masks it too, and `status`/`sessions list` show who holds what by fingerprint | [spec](../specs/issue-533/), [config](../config/cli/index.md#env-sessioncredentials), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/533) |

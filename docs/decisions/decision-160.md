@@ -1,0 +1,169 @@
+<!-- Written per the `the-loop:writing` skill. -->
+
+# Decision 160: git carries a saved work item, and one comment on its ticket names the owner
+
+- **Status:** accepted
+- **Date:** 2026-12-07
+- **Deciders:** MadaraUchiha-314 (filed the issue, answered the brainstorm's questions
+  and approved the requirements and the design on PR #567), the-loop (the design)
+- **Work item:** [issue-566](https://github.com/MadaraUchiha-314/the-loop/issues/566)
+  (PR #567)
+- **Spec:** [`docs/specs/issue-566/`](../specs/issue-566/)
+- **Related:** [decision-046](decision-046.md) (state is organised by portability; this
+  record states which of its rules stand), [decision-141](decision-141.md) (a work item
+  is registered on the instance that accepted it), [decision-110](decision-110.md)
+  (instances), [decision-059](decision-059.md) (the deployment owns authentication)
+
+## The short version
+
+`the-loop checkpoint save` stops a work item on one machine and
+`the-loop checkpoint resume` continues it on another. Two things carry the item, and
+both were already shared: the git remote holds the work, and one comment on the ticket
+names the instance that owns it.
+
+```mermaid
+flowchart LR
+    A["instance laptop"] -- "save: checkpoint commit, push" --> G["git remote"]
+    A -- "save: State saved" --> T["ownership comment<br/>on the ticket"]
+    G -- "resume: fetch, check out" --> B["instance desktop"]
+    T -- "resume: Owner desktop, State working" --> B
+    T -- "every check" --> A
+```
+
+The cost is one accepted risk: two instances that resume the same saved item in the
+same second can both start. The first writer stands down at its next check.
+
+Check first that the rules of decision-046 still hold as stated under
+[How this relates to decision-046](#how-this-relates-to-decision-046).
+
+## Context
+
+Decision-046 made a machine move a hand-written recipe: commit `portable/`, pull it on
+the other machine, start the daemon. The recipe moves which items are armed and which
+comments were seen. It moves no session, no unfinished work and no statement of which
+machine works an item. An operator who closed a laptop and opened a desktop had to push
+every branch by hand and stop one daemon before starting the other. When they forgot,
+two daemons answered the same ticket.
+
+Issue-566 asks for two verbs that make the move one act on each side, and for the
+machine left behind to stay silent without being told.
+
+## Decision
+
+1. **Git carries the work, as a visible commit.** `save` records unfinished work in each
+   checkout as one **checkpoint commit** and pushes the branch without force. It is an
+   ordinary commit by the operator's git identity, visible in the branch and in its pull
+   request. The trailer `The-Loop-Checkpoint: <ref>` is what the-loop recognises it by;
+   `The-Loop-Instance: <name>` says where it was made.
+2. **One comment on the ticket is the lease.** The comment carries the invisible marker
+   `the-loop:ownership` and states, as visible lines, the owner, the state (`working` or
+   `saved`), the time of the last change and each checkout's repository and branch. It is
+   created when an item's first session starts and is edited in place.
+3. **Every parsed comment carries a marker that names its purpose.** This is the author's
+   rule, set on PR #567: every comment the-loop expects on a work item and parses for
+   its logic carries an invisible marker naming what it is for. The ownership comment
+   has its own marker and does not reuse another comment's.
+4. **The lease has no expiry and no heartbeat.** An instance holds the item until a
+   `checkpoint` verb writes another state. A machine that sleeps for a week keeps its
+   item unless someone takes it.
+5. **The check runs at three moments:** at daemon start, at event intake before the
+   acknowledging reaction, and before each paste that is not an event.
+6. **The check fails closed.** When ownership cannot be read, the instance does not act
+   for the item. A verb that cannot read or write the comment fails and reports no
+   success.
+7. **A write is read, write, read again.** Neither provider edits a comment on a
+   condition. An instance that does not find its own name after its write has lost; it
+   undoes what it started and stands down.
+8. **One lock per work item is shared by the CLI and the daemon** on a machine, so an
+   event the daemon admitted before `save` finishes before the item is marked saved, and
+   none is admitted after.
+9. **An unnamed instance is called `default` in the lease and cannot `save` or
+   `resume`.** Two unnamed machines would read as one owner. `show` works there, and a
+   named instance can take an item from `default`.
+10. **Hooks are skipped for checkpoint commits and pushes.** A checkpoint records work
+    that is unfinished by definition. A commit hook that runs a linter or a test would
+    refuse it, and the item could then never be saved.
+11. **The MCP tool `checkpoint_resume` cannot take an item over.** A take-over gives up
+    what the other machine did not push, so it stays an act of a person at the CLI or
+    the HTTP route. The tool has no such input, and a call that carries one is refused.
+12. **`resume` is stricter than a normal start about the harness, the model and the
+    effort.** The pushed `work-item-state.json` names them, and it is a file anyone with
+    push access can write. `resume` refuses to start a session with a choice this
+    instance's configuration does not allow. A normal start falls back to the default.
+
+## The accepted risk
+
+Two instances that resume one saved item within the same second can both pass the read
+before the write, and both can find their own name for a moment. Both then start work.
+The instance whose write came first reads the other's name at its next check, which is
+its next event or its next daemon start. It pauses its sessions and stands down.
+
+Closing the window needs a second lock object: a lock comment, or a lock branch. Either
+is a second source of truth beside the ownership comment, which the author ruled out.
+The window needs two operators acting on one item in one second, and its outcome is
+duplicate work for the time until the next event, not lost work.
+
+## How this relates to decision-046
+
+Three rules of decision-046 stand unchanged.
+
+- **The session registry stays machine-local.** `resume` builds new session records on
+  the machine it runs on. No record is copied. The new local `ownership` section is this
+  machine's belief about the lease, so it is local too.
+- **There is no `state export` or `state import`.** The verbs move a work item through
+  git and the ticket. They read and write no bundle, and `portable/` still travels by
+  the recipe in [`docs/cli/state.md`](../cli/state.md).
+- **The daemon commits nothing.** No event and no background process creates a commit.
+
+A checkpoint commit does not break the third rule, for three reasons. An explicit
+request creates it: `the-loop checkpoint save` at the CLI, `POST /checkpoint/save` or
+the `checkpoint_save` tool. The request names the work item, or says `all`. And the
+commit goes into the work item's own checkout and branch, where the agent's commits
+already go, not into the operator's state repository. What decision-046 refused was a
+daemon that writes commits into an operator's repository as a side effect of running.
+A service that runs `save` for a caller does what the caller asked, once.
+
+Decision-046 called a hand-off "a human moment". It still is one. `save` and `resume`
+are the two acts of that moment, with the push and the stop done for the operator.
+
+## How this relates to decision-141
+
+Decision-141 says a work item is registered on the instance that accepted it, and that
+a record counts only on the instance that wrote it. The local ownership record follows
+the same reading: it states what this instance believes, and it is compared against the
+instance's own configured name, never against a name a file supplies.
+
+Ownership is a second, separate question. Registration says whether this instance may
+run a lifecycle act for an item. Ownership says whether it acts for the item now. A
+saved or stood-down instance keeps its registration and its session records, and stays
+silent.
+
+## Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| Ownership in a file on the branch | An instance would have to fetch every branch before every event. The ticket is the one place every instance already reads |
+| Ownership in the gateway or a shared store | The verbs would need a service that many deployments do not run. The requirement is git and the ticket only |
+| A timed lease with a heartbeat | A sleeping machine would lose its item by silence, and a heartbeat is a comment edit every few minutes on every ticket |
+| A check at daemon start only | It misses the machine that stayed up while another took the item over |
+| A hidden ref, a bundle or a stash for the work | The author chose visible and attributed. A hidden ref is work that no reviewer sees |
+| A lock comment or a lock branch for the two-writer window | A second source of truth beside the ownership comment |
+| Take-over over MCP | An agent could give up another machine's unpushed work |
+| `state export` and `state import` | Decision-046 refused them, and nothing here needs them |
+
+## Consequences
+
+- A machine move is `checkpoint save --all` on one side and `checkpoint resume` on the
+  other. Nothing is copied by hand.
+- A ticket that the-loop works carries one more comment, and a pull request that was
+  saved with unfinished work shows a checkpoint commit in its history.
+- A machine that comes back after a take-over stays silent for the item without being
+  told. Its sessions are paused, not ended, and its checkouts are kept.
+- Every event now costs one read of the known comment and of the comments changed since
+  the last check. A provider that cannot list by change time is read in full.
+- An instance needs a name to save or resume. A deployment of one unnamed instance works
+  as before and gains `show` only.
+- `checkpoint resume` is the one way out of the saved and the stood-down state. The
+  session verbs that used to restart an item refuse there and name it.
+- A repository whose hooks must run on every commit gets checkpoint commits that
+  skipped them. The commit is marked, so a later hook or a reviewer can find it.
