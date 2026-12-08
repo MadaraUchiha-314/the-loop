@@ -118,6 +118,7 @@ class FakeLeaseProvider:
             created=row["created"],
             updated=row["updated"],
             url=f"https://tickets.example/comment/{row['id']}",
+            editor=row.get("editor") or row["author"],
         )
 
     def _stored(self, body: str, author: str) -> str:
@@ -189,12 +190,15 @@ class FakeLeaseProvider:
         self, ref: Any, comment_id: str, body: str, *, editor: str = "", at: str = ""
     ) -> None:
         """Replace a comment's body. The author stays who first wrote it, as on a
-        real tracker; ``editor`` only decides how a Jira body reads back."""
+        real tracker; ``editor`` (the author, when not given) is who the ticket
+        system then names as the last to change it, and decides how a Jira body
+        reads back."""
         with self._state(write=True) as state:
             for row in state["threads"].get(_key(ref), []):
                 if row["id"] == str(comment_id):
                     row["body"] = self._stored(body, editor or row["author"])
                     row["updated"] = self._stamp(state, at)
+                    row["editor"] = editor or row["author"]
                     return
         raise LookupError(f"no comment {comment_id} on {_key(ref)}")
 

@@ -136,7 +136,10 @@ _BRANCH_RE = re.compile(r"^(?![-/])(?!.*\.\.)(?!.*//)[A-Za-z0-9._/-]{1,255}(?<![
 #: A commit SHA, abbreviated or full.
 _SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 # The ``since`` of a comment listing: a UTC second, the only shape sent (issue-566).
-_SINCE_RE = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+# ASCII digits only: ``\d`` would also pass the digits of other scripts.
+_SINCE_RE = re.compile(
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$", re.ASCII
+)
 
 #: A failed job's log (issue-462): how much of it is read, how much is held, and in
 #: what chunks. The download streams; only the tail stays in memory.
@@ -271,6 +274,17 @@ query($id: ID!, $first: Int!) {
 }
 """
 
+# Who changed one conversation comment last, and when: the two facts the REST
+# listing leaves out. Not the edit history — that is a page of a connection
+# whose order GitHub does not document — but the comment's own two fields.
+_COMMENT_LAST_EDITOR_QUERY = """
+query($id: ID!) {
+  node(id: $id) {
+    ... on IssueComment { lastEditedAt editor { login } }
+  }
+}
+"""
+
 #: What GitHub says about a repository whose Issues are turned off, in the REST
 #: answer (410) and in this module's own rendering of ``hasIssuesEnabled: false``.
 ISSUES_DISABLED_MESSAGE = "Issues are disabled for this repo"
@@ -322,6 +336,7 @@ class GhIssueComment:
     updated_at: str
     url: str = ""
     number: str = ""  # the issue or pull request it sits on, from ``issue_url``
+    node_id: str = ""  # the GraphQL id, which the edit history is asked by
 
 
 @dataclass(frozen=True)
@@ -1131,6 +1146,24 @@ class GitHubClient:
             edits=edits,
         )
 
+    def comment_last_editor(self, node_id: str, host: str = "") -> Tuple[str, str]:
+        """``(login, edited at)`` of one conversation comment's last edit.
+
+        ``("", "")`` for a comment nobody edited; a login of ``""`` with a time
+        for an editor GitHub no longer resolves (a deleted account). A caller
+        that decides trust on the answer reads both as "nobody to trust".
+        """
+        if not str(node_id or "").strip():
+            raise GitHubApiError("a comment node id is required", status=400)
+        data = self.graphql(_COMMENT_LAST_EDITOR_QUERY, {"id": str(node_id)}, host=host)
+        node = data.get("node")
+        if not isinstance(node, Mapping):
+            raise GitHubApiError(f"comment {node_id} not found", status=404)
+        edited_at = node.get("lastEditedAt")
+        if not edited_at:
+            return ("", "")
+        return (_login(node.get("editor")), _iso(edited_at))
+
     def list_reviews(
         self, owner: str, repo: str, number: int, host: str = ""
     ) -> List[GhComment]:
@@ -1376,6 +1409,7 @@ class GitHubClient:
             updated_at=_iso(row.get("updated_at")),
             url=str(row.get("html_url") or ""),
             number=str(row.get("issue_url") or "").rstrip("/").rpartition("/")[2],
+            node_id=str(row.get("node_id") or ""),
         )
 
     def list_issue_comments_rest(

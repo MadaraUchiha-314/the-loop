@@ -634,10 +634,22 @@ stateDiagram-v2
 - The comment SHALL state, as visible text with one field per line: `Owner` (an instance
   name), `State` (`working` or `saved`), `Changed` (UTC, to the second) and one
   `Checkout` line per checkout (`work item` or `PR #<n>`, the repository, the branch).
-  A marked comment that does not parse SHALL count as unreadable.
-- A marked comment SHALL count only when the provider's own metadata names the-loop's
-  account or an authorized user as its author. The text of a comment SHALL NOT decide
-  who wrote it.
+- A comment SHALL be an ownership comment only when its whole body is that form: the
+  heading, the fields in order, the attribution and the two markers, and nothing else
+  but trailing white space. A comment that carries the marker and is not the form (a
+  reply that quotes the comment, prose added to it) SHALL be ignored. One exception:
+  WHEN the comment that an instance last read as the lease stops being the form THEN
+  ownership SHALL be unreadable for that instance.
+- An ownership comment SHALL count only when the provider's own metadata names the-loop's
+  account or an authorized user as its author and, when the comment was edited, as its
+  last editor. The text of a comment SHALL NOT decide who wrote it.
+- WHEN a marked comment by a trusted author was last edited by someone who is not
+  trusted, and no ownership comment is newer, THEN ownership SHALL be unreadable until a
+  trusted account edits the comment or deletes it. The edited text SHALL NOT be believed,
+  and the comment SHALL NOT be treated as absent.
+- WHEN the provider cannot say which account is the-loop's own, and a comment's author is
+  not an authorized user, THEN ownership SHALL be unreadable, and the instance SHALL NOT
+  post an ownership comment. The instance SHALL log this once, not once per event.
 - WHEN two valid ownership comments exist THEN the most recently updated one SHALL win,
   and `checkpoint show` SHALL report the other.
 - An instance with no `instance.name` SHALL be named `default` in the comment.
@@ -651,19 +663,32 @@ stateDiagram-v2
 #### The check
 
 - The instance SHALL check ownership at three moments: at daemon start, for every work
-  item it holds a live session record for; at event intake, before the acknowledging
-  reaction; and before each paste that is not an event (a graph assignment, an owner
-  notification, a watcher nudge, a respawn).
+  item it holds a live session record for; for each event, in the item's worker, before
+  the acknowledging reaction; and before each paste that is not an event (a graph
+  assignment, an owner notification, a watcher nudge, a respawn, an operator's
+  `sessions reply`, `restart`, `start` or `resume`).
+- The event intake SHALL make no provider call for an ordinary event: it drops an event
+  for a saved or stood-down item from the local record and queues every other one.
+  WHEN the intake itself acts for the event (a control command, a quiz event, a close or
+  a reopen) THEN it SHALL read ownership first, within five seconds, and SHALL NOT act
+  when the read does not answer in that time.
 - The check at daemon start, and the check in every `checkpoint` verb, SHALL read every
-  comment of the item. The check at intake SHALL read the known ownership comment and the
-  comments changed since the last check, and SHALL fall back to a full read when the
-  known comment is gone or the provider cannot list comments by change time.
+  comment of the item. The check for an event SHALL read the known ownership comment and
+  the comments changed since the last check, and SHALL fall back to a full read when the
+  known comment is gone or the provider cannot list comments by change time. The last
+  editor of an edited comment SHALL be read once for each change of that comment.
+- WHEN the read for an event fails at the provider THEN the worker SHALL read again, at
+  most twice more, before it answers that ownership cannot be read.
 - WHEN ownership cannot be read THEN the instance SHALL NOT act for the item. The event
   SHALL be dropped as `dispatch.dropped` with reason `ownership-unreadable`, and the
   next event SHALL check again.
+- WHEN another instance owns an item of which this instance holds nothing THEN this
+  instance SHALL remember that answer for 60 seconds.
 - One lock per work item SHALL be shared by the daemon and the CLI on a machine. The
   daemon SHALL hold it from the check until the act the check allowed is done. `save`
   and `resume` SHALL hold it while they change the local standing or a session.
+- WHEN the lock is not free in time THEN the instance SHALL NOT paste or write for the
+  item. The watcher SHALL NOT wait for the lock: it skips the item for that cycle.
 
 #### The saved state
 
@@ -678,7 +703,8 @@ stateDiagram-v2
 - Only `checkpoint resume` on that instance SHALL end the saved state. For a saved or
   stood-down item, `sessions start`, `sessions resume`, `sessions restart` and
   `sessions reply` SHALL refuse, change nothing, and name `checkpoint resume`. For every
-  other item those verbs SHALL be unchanged.
+  other item those verbs SHALL first read the ownership comment: they stand down and
+  refuse when it names another instance, and refuse when it cannot be read.
 - `sessions list` SHALL show `saved <time>` or `owned by <instance>` for such an item.
 
 #### Standing down

@@ -23,7 +23,9 @@ from jirafakes import FakeJiraClient, FakeJiraSDK, cloud_config
 
 from the_loop import ownership, strings
 from the_loop.authz import (
+    JIRA_SELF_ATTRIBUTION,
     JIRA_SELF_MARKER,
+    SELF_COMMENT_ATTRIBUTION,
     SELF_COMMENT_MARKER,
     is_self_authored,
 )
@@ -62,8 +64,14 @@ LEASE = Lease(
 
 
 def github_body(*fields: str, marker: str = ownership.OWNERSHIP_MARKER) -> str:
-    """A comment made by hand: ``fields`` as its lines, then the marker."""
-    return "a heading\n\n" + "\n".join(fields) + f"\n\n{marker}\n"
+    """A comment made by hand, in the form the-loop writes: the heading,
+    ``fields`` as its lines, the attribution, the agent marker, then ``marker``."""
+    return (
+        strings.t("ownership.comment.heading")
+        + "\n\n"
+        + "\n".join(fields)
+        + f"\n\n{SELF_COMMENT_ATTRIBUTION}\n{SELF_COMMENT_MARKER}\n{marker}\n"
+    )
 
 
 GOOD = ("Owner: laptop", "State: working", f"Changed: {T0}")
@@ -184,7 +192,14 @@ def test_the_jira_sentinel_is_only_text_on_github():
     body = github_body(*GOOD, marker=ownership.JIRA_OWNERSHIP_MARKER)
     assert not ownership.is_marked(body)
     assert ownership.parse(body) == ownership.Parsed(marked=False)
-    assert ownership.parse(body, "jira").lease is not None
+    on_jira = (
+        strings.t("ownership.comment.heading")
+        + "\n\n"
+        + "\n".join(GOOD)
+        + f"\n\n{ownership.JIRA_OWNERSHIP_MARKER}\n\n{JIRA_SELF_ATTRIBUTION}\n"
+    )
+    assert ownership.parse(on_jira, "jira").lease is not None
+    assert ownership.parse(on_jira) == ownership.Parsed(marked=False)
 
 
 # -- the text: what does not parse --------------------------------------------------
@@ -610,12 +625,18 @@ def test_a_lease_that_cannot_be_rendered_is_an_error_and_writes_nothing(ticket, 
 def test_the_newest_valid_comment_that_does_not_parse_makes_ownership_unreadable(
     ticket, store
 ):
-    """An authorized hand broke the comment: no older comment is guessed from."""
-    store.create(REF, LEASE)
-    ticket.post(REF, github_body("Owner: laptop", "State: on fire"), "operator")
+    """An authorized hand broke the ownership comment itself: nothing is guessed
+    from it, and no older comment either."""
+    made = store.create(REF, LEASE)
+    ticket.edit(
+        REF,
+        made.comment_id,
+        github_body("Owner: laptop", "State: on fire"),
+        editor="operator",
+    )
     read = store.read(REF, full=True)
     assert read.unreadable and read.lease is None and read.reason
-    assert read.comment_id and len(read.duplicates) == 1
+    assert read.comment_id == made.comment_id
 
 
 def test_a_comment_with_no_author_is_never_an_ownership_comment(ticket, store):

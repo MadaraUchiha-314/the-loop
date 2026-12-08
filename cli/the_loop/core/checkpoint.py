@@ -32,10 +32,10 @@ prints them. A verb that hands one to git validates it first
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
-import subprocess
 import time
 import uuid
 from dataclasses import dataclass, replace
@@ -256,42 +256,13 @@ def _label(record: Session, endpoint: Session) -> str:
     return Checkout.pull_request(number, "-", "-").label
 
 
-_ORIGIN_PATH = re.compile(r"[:/]([^/:\s]+/[^/:\s]+?)(?:\.git)?/?$")
-_GIT_POINTERS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR")
-_ORIGIN_TIMEOUT = 10.0
-
-
-def _origin_repository(path: str) -> str:
-    """``<owner>/<repo>`` from the checkout's ``origin`` URL, or ``""``.
-
-    Only for an item whose ref names no repository (a Jira ticket). Reads git's
-    configuration and nothing else.
-    """
-    try:
-        proc = subprocess.run(
-            ["git", "-C", path, "config", "--get", "remote.origin.url"],
-            capture_output=True,
-            text=True,
-            timeout=_ORIGIN_TIMEOUT,
-            stdin=subprocess.DEVNULL,
-            env={k: v for k, v in os.environ.items() if k not in _GIT_POINTERS},
-        )
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    match = _ORIGIN_PATH.search(proc.stdout.strip()) if proc.returncode == 0 else None
-    if match is None:
-        return ""
-    try:
-        return checkpoint_git.validate_repository(match.group(1))
-    except checkpoint_git.CheckpointGitError:
-        return ""
-
-
 def _repository(endpoint: Session) -> str:
+    """``<owner>/<repo>`` of the endpoint's checkout: the ref's own, or, for an
+    item whose ref names none (a Jira ticket), the one its ``origin`` names."""
     item = endpoint.work_item
     if item.repo:
         return f"{item.owner}/{item.repo}"
-    return _origin_repository(endpoint.cwd) if endpoint.cwd else ""
+    return checkpoint_git.origin_repository(endpoint.cwd) if endpoint.cwd else ""
 
 
 def _endpoints(record: Session) -> List[Session]:
@@ -526,10 +497,9 @@ def _read_lease(
         logger.debug("no lease store for %s: %s", item.ref, exc)
         return LeaseRead(
             LEASE_UNREADABLE,
+            # The exception's own text is in the log; the report names its kind.
             reason=strings.t(
-                "core.lease.read-failed",
-                ref=item.ref,
-                error=str(exc).strip() or exc.__class__.__name__,
+                "core.lease.read-failed", ref=item.ref, error=exc.__class__.__name__
             ),
         )
     return store.read(item, full=True)
@@ -780,11 +750,38 @@ CHECKOUT_STILL_WRITTEN = "still-being-written"
 CHECKOUT_TIME_LIMIT = "time-limit"
 CHECKOUT_GIT_FAILED = "git-failed"
 CHECKOUT_INVALID_NAME = "invalid-name"
+#: The checkout is on the remote's default branch and has work to publish.
+CHECKOUT_DEFAULT_BRANCH = "default-branch"
+
+
+def _invalid_value(exc: checkpoint_git.InvalidValueError) -> str:
+    """The sentence for a refused value, from its kind and code. A kind or a
+    code the catalogue does not know is shown as the code itself: both are
+    closed vocabularies of :mod:`the_loop.checkpoint_git`, never text that was
+    read from a comment or a file."""
+    kinds = strings.section("checkpoint.kind")
+    reasons = strings.section("checkpoint.invalid")
+    template = reasons.get(exc.code, exc.code)
+    try:
+        reason = template.format(**exc.attributes)
+    except (KeyError, IndexError, ValueError):
+        reason = exc.code
+    return strings.t(
+        "checkpoint.failure.invalid-name",
+        kind=kinds.get(exc.kind, exc.kind),
+        reason=reason,
+    )
 
 
 def _git_failure(exc: checkpoint_git.CheckpointGitError) -> Tuple[str, str]:
     """``(reason, text)`` of a git error: the machine word, and the sentence a
-    person reads. Built from the error's attributes; its message is for logs."""
+    person reads.
+
+    The sentence is the catalogue's, filled from the error's attributes; the
+    error's own message is for the log and is never shown. The one free text
+    that is shown is git's own output for a command git itself failed, quoted
+    as the detail.
+    """
     if isinstance(exc, checkpoint_git.GitTimeoutError):
         return CHECKOUT_TIME_LIMIT, strings.t(
             "checkpoint.failure.time-limit", command=exc.command, limit=f"{exc.limit:g}"
@@ -796,18 +793,27 @@ def _git_failure(exc: checkpoint_git.CheckpointGitError) -> Tuple[str, str]:
             "checkpoint.failure.push-rejected", branch=exc.branch, reason=exc.reason
         )
     if isinstance(exc, checkpoint_git.InvalidValueError):
-        return CHECKOUT_INVALID_NAME, strings.t(
-            "checkpoint.failure.invalid-name", kind=exc.kind, reason=exc.reason
-        )
+        return CHECKOUT_INVALID_NAME, _invalid_value(exc)
     if isinstance(exc, checkpoint_git.GitCommandError):
+        if exc.code == checkpoint_git.COMMAND_NO_COMMIT:
+            return CHECKOUT_GIT_FAILED, strings.t(
+                "checkpoint.failure.no-commit",
+                branch=str(exc.attributes.get("branch") or "-"),
+            )
+        if exc.code == checkpoint_git.COMMAND_REMOTE_BRANCH_MISSING:
+            return CHECKOUT_GIT_FAILED, strings.t(
+                "checkpoint.failure.remote-branch-missing",
+                remote=str(exc.attributes.get("remote") or "-"),
+                branch=str(exc.attributes.get("branch") or "-"),
+            )
+        if exc.code:
+            return CHECKOUT_GIT_FAILED, strings.t(
+                "checkpoint.failure.not-run", command=exc.command
+            )
         return CHECKOUT_GIT_FAILED, strings.t(
             "checkpoint.failure.git", command=exc.command, reason=exc.reason
         )
-    return CHECKOUT_GIT_FAILED, strings.t(
-        "checkpoint.failure.git",
-        command="git",
-        reason=str(getattr(exc, "reason", "")) or exc.__class__.__name__,
-    )
+    return CHECKOUT_GIT_FAILED, strings.t("checkpoint.failure.not-run", command="git")
 
 
 def _event_log_path(config: Optional[Mapping[str, Any]]) -> str:
@@ -955,6 +961,30 @@ def _save_one(
         if before.branch is None:
             raise checkpoint_git.NotOnBranchError(path)
         row = replace(row, branch=checkpoint_git.validate_ref_name(before.branch))
+        if before.branch == checkpoint_git.default_branch(path):
+            # A fresh clone, or the shared spawn directory, sits on the default
+            # branch. Unfinished work is never published there: the checkpoint
+            # commit of one item would become everybody's history.
+            unpublished = (
+                before.dirty
+                or before.head is None
+                or before.remote_head is None
+                or bool(before.ahead)
+            )
+            if unpublished:
+                return replace(
+                    row,
+                    reason=CHECKOUT_DEFAULT_BRANCH,
+                    error=strings.t(
+                        "checkpoint.failure.default-branch", branch=row.branch
+                    ),
+                )
+            # Nothing to commit and nothing to push: listed as it is.
+            return replace(
+                row,
+                pushed_head=before.head or "",
+                head_is_checkpoint=before.head_is_checkpoint,
+            )
         commit = checkpoint_git.checkpoint_commit(
             path,
             work_item_ref=item.ref,
@@ -1079,6 +1109,15 @@ def save(
     after the pause leaves the item paused and the lease as it was (R2.9, R2.10).
     A second run repeats only what is not done (R2.11).
 
+    A checkout on the remote's default branch is never committed to or pushed:
+    with anything to commit or to push it fails as a checkout, and clean and
+    up to date it is only listed.
+
+    The whole run holds the item's lock on this machine, from the first read of
+    the lease to the write of it, so a ``resume`` of the same item here cannot
+    run in the middle. A run that cannot take the lock in ``lock_seconds``
+    refuses and has changed nothing.
+
     Every collaborator has a production default built from ``config``; a test
     hands in its own. A malformed ``ref`` raises :class:`ValueError`.
     """
@@ -1089,7 +1128,36 @@ def save(
             item, name, REASON_UNNAMED, strings.t("checkpoint.refused.unnamed")
         )
     registry = registry or registry_for(config)
-    read = _read_lease(item, config, store)
+    # Judged once before the lock, so that a refusal changes no file at all —
+    # not even the lock's own — and again under it, where the answer is acted on.
+    refusal = _save_refusal(item, name, _read_lease(item, config, store), registry)
+    if refusal is not None:
+        return refusal
+    try:
+        with ownership_local.item_lock(registry, item, timeout=lock_seconds):
+            return _save_locked(
+                item,
+                name,
+                config=config,
+                wait_seconds=wait_seconds,
+                store=store,
+                registry=registry,
+                runner=runner,
+                turn_running=turn_running,
+                poll_seconds=poll_seconds,
+                sleep=sleep,
+                clock=clock,
+            )
+    except ownership_local.ItemLockTimeout:
+        return _refused_save(item, name, REASON_LOCK, _lock_refusal(item, lock_seconds))
+
+
+def _save_refusal(
+    item: WorkItemRef, name: str, read: LeaseRead, registry: SessionRegistry
+) -> Optional[SaveReport]:
+    """Why this instance may not save the item, or ``None`` when it may: the
+    lease cannot be read (R4.9), this instance holds no session of the item
+    (R2.13), or the lease names another instance (R2.12)."""
     if read.unreadable:
         return _refused_save(
             item,
@@ -1097,8 +1165,7 @@ def save(
             UNREADABLE,
             strings.t("checkpoint.refused.unreadable", reason=read.reason),
         )
-    record = _record(item, registry, include_closed=False)
-    if record is None:
+    if _record(item, registry, include_closed=False) is None:
         return _refused_save(
             item,
             name,
@@ -1114,23 +1181,47 @@ def save(
                 "checkpoint.save.refused.other-owner", ref=item.ref, owner=read.owner
             ),
         )
+    return None
+
+
+def _save_locked(
+    item: WorkItemRef,
+    name: str,
+    *,
+    config: Optional[Mapping[str, Any]],
+    wait_seconds: float,
+    store: Optional[LeaseStore],
+    registry: SessionRegistry,
+    runner: Optional[SessionProbe],
+    turn_running: Optional[Callable[[str], bool]],
+    poll_seconds: float,
+    sleep: Callable[[float], None],
+    clock: Callable[[], float],
+) -> SaveReport:
+    """:func:`save`, with the item's lock held by the caller for all of it."""
+    read = _read_lease(item, config, store)
+    refusal = _save_refusal(item, name, read, registry)
+    record = _record(item, registry, include_closed=False)
+    if refusal is not None or record is None:
+        return refusal or _refused_save(
+            item,
+            name,
+            REASON_NO_SESSION,
+            strings.t("checkpoint.save.refused.no-session", ref=item.ref),
+        )
     store = store or lease_module.store_for(item, config)
     next_step = strings.t("checkpoint.save.next", ref=item.ref)
 
     # From here the item is silent on this machine: the guard drops every event
     # for a saved item, so whatever fails below leaves it paused (R2.10).
-    try:
-        with ownership_local.item_lock(registry, item, timeout=lock_seconds):
-            ownership_local.mark_saved(
-                registry,
-                item,
-                owner=name,
-                lease_state=read.state or None,
-                comment_id=read.comment_id or None,
-            )
-            registry.pause(item)
-    except ownership_local.ItemLockTimeout:
-        return _refused_save(item, name, REASON_LOCK, _lock_refusal(item, lock_seconds))
+    ownership_local.mark_saved(
+        registry,
+        item,
+        owner=name,
+        lease_state=read.state or None,
+        comment_id=read.comment_id or None,
+    )
+    registry.pause(item)
 
     probe: SessionProbe = runner or TmuxRunner()
     in_turn = turn_running or (lambda one: _turn_running(one, config))
@@ -1177,30 +1268,30 @@ def save(
             )
             for row, endpoint in zip(rows, endpoints)
         )
-        with ownership_local.item_lock(registry, item, timeout=lock_seconds):
-            result, already = _write_saved(item, store, read, name, checkouts)
-            if result is not None and not result.ok:
-                return report(
-                    OUTCOME_FAILED,
-                    REASON_LEASE_WRITE,
-                    strings.t("checkpoint.failed.lease-write", reason=result.reason),
-                )
-            ownership_local.mark_saved(
-                registry,
-                item,
-                owner=name,
-                lease_state=STATE_SAVED,
-                comment_id=(result.comment_id if result else read.comment_id) or None,
+        result, already = _write_saved(item, store, read, name, checkouts)
+        if result is not None and not result.ok:
+            return report(
+                OUTCOME_FAILED,
+                REASON_LEASE_WRITE,
+                strings.t("checkpoint.failed.lease-write", reason=result.reason),
             )
-    except ownership_local.ItemLockTimeout:
-        return report(OUTCOME_FAILED, REASON_LOCK, _lock_refusal(item, lock_seconds))
+        ownership_local.mark_saved(
+            registry,
+            item,
+            owner=name,
+            lease_state=STATE_SAVED,
+            comment_id=(result.comment_id if result else read.comment_id) or None,
+        )
     except ValueError as exc:
         # A repository or branch the comment cannot state: nothing was written.
         logger.warning("could not state the checkouts of %s: %s", item.ref, exc)
         return report(
             OUTCOME_FAILED,
             REASON_LEASE_WRITE,
-            strings.t("checkpoint.failed.lease-write", reason=str(exc)),
+            strings.t(
+                "checkpoint.failed.lease-write",
+                reason=strings.t("checkpoint.failed.checkouts-not-statable"),
+            ),
         )
     eventlog.emit(
         "checkpoint.saved",
@@ -1294,6 +1385,21 @@ REASON_SESSION = "session-failed"
 REASON_LEASE_LOST = "lease-lost"
 REASON_START = "start-failed"
 REASON_PASTE = "paste-failed"
+#: The pushed ``work-item-state.json`` could not be read or interpreted.
+REASON_STATE = "state-unreadable"
+
+#: Why the pushed state file was refused: the suffix of its sentence in the
+#: catalogue (``checkpoint.resume.state.<code>``).
+STATE_NOT_A_FILE = "not-a-file"
+STATE_TOO_LARGE = "too-large"
+STATE_UNREADABLE = "unreadable"
+STATE_NOT_JSON = "not-json"
+STATE_NOT_OBJECT = "not-object"
+STATE_INVALID = "invalid"
+
+#: The most bytes of a pushed state file ``resume`` reads. The file is written
+#: by whoever can push to the branch; a real one is a few kilobytes.
+STATE_FILE_LIMIT = 4 * 1024 * 1024
 
 #: Why ``resume`` refused one checkout.
 CHECKOUT_REPOSITORY = "repository-not-allowed"
@@ -1305,6 +1411,10 @@ CHECKOUT_WORKSPACE = "workspace-failed"
 CHECKOUT_PROVIDER = "provider-failed"
 CHECKOUT_NOT_NAMED = "not-named"
 CHECKOUT_SHARED = "shared-worktree"
+
+#: Why a pull request got no checkout and no session, without failing the item.
+SKIPPED_FORK = "fork"
+SKIPPED_REPOSITORY = CHECKOUT_REPOSITORY
 
 #: How a checkout came to be at the remote head.
 PREPARED_CLONED = "cloned"
@@ -1326,7 +1436,6 @@ SESSION_PASTE_FAILED = "paste-failed"
 #: Seconds allowed to one session step: a harness start, a paste, a kill.
 DEFAULT_SESSION_SECONDS = 120.0
 
-_COMMIT_ID_RE = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 _NODE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
 
@@ -1358,9 +1467,7 @@ def render_resumed_message(
         if new_conversation
         else prompts.load("checkpoint/resumed-conversation-continued", inline=True)
     )
-    ids = [
-        sha for sha in commits if isinstance(sha, str) and _COMMIT_ID_RE.fullmatch(sha)
-    ]
+    ids = [sha for sha in commits if checkpoint_git.is_commit_id(sha)]
     if ids:
         listed = "".join(
             prompts.render("checkpoint/resumed-commit", commit=sha) for sha in ids
@@ -1395,6 +1502,11 @@ class ResumedCheckout:
     prepared: str = ""
     reason: str = ""
     error: str = ""
+    #: Why there is no checkout, and no session, for this pull request although
+    #: nothing failed (``fork`` | ``repository-not-allowed``), and the sentence.
+    #: Both empty for a checkout that was prepared or that failed.
+    skipped: str = ""
+    note: str = ""
 
     @property
     def ok(self) -> bool:
@@ -1412,6 +1524,8 @@ class ResumedCheckout:
             "ok": self.ok,
             "reason": self.reason,
             "error": self.error,
+            "skipped": self.skipped,
+            "note": self.note,
         }
 
 
@@ -1500,9 +1614,32 @@ class PullState(NamedTuple):
 
     open: bool
     head_branch: str
+    #: The head branch is in another repository than the pull request's own:
+    #: a fork, or a fork that was deleted. Its name says nothing about the
+    #: branches of the base repository.
+    fork: bool = False
 
 
 PullLookup = Callable[[WorkItemRef], PullState]
+
+
+def _head_is_elsewhere(data: Mapping[str, Any], pr: WorkItemRef) -> bool:
+    """Whether the provider places the head branch outside the base repository.
+
+    GitHub states the head's repository beside its branch, and states ``null``
+    for a fork that no longer exists. A reply that does not state it at all is
+    not taken for a fork.
+    """
+    head = data.get("head")
+    if not isinstance(head, Mapping) or "repo" not in head:
+        return False
+    repo = head.get("repo")
+    name = repo.get("full_name") if isinstance(repo, Mapping) else ""
+    base = data.get("base")
+    base_repo = base.get("repo") if isinstance(base, Mapping) else None
+    own = base_repo.get("full_name") if isinstance(base_repo, Mapping) else ""
+    own = str(own or f"{pr.owner}/{pr.repo}")
+    return not name or str(name).lower() != own.lower()
 
 
 def _provider_pulls(
@@ -1522,6 +1659,7 @@ def _provider_pulls(
         return PullState(
             open=data.get("state") == "open" and not data.get("merged"),
             head_branch=str(branch or ""),
+            fork=_head_is_elsewhere(data, pr),
         )
 
     return look
@@ -1560,6 +1698,11 @@ class _Held:
     #: The record to write once the lease names this instance; ``None`` for a
     #: session that was running and is only un-paused.
     session: Optional[Session] = None
+    #: The adapter of a harness this run started with a new conversation and
+    #: no prompt, and the identity it was launched with: what the first prompt
+    #: typed into it is marked with (``HarnessAdapter.first_prompt``).
+    adapter: Optional[Any] = None
+    launch_id: str = ""
 
 
 class _Resume:
@@ -1599,6 +1742,8 @@ class _Resume:
         #: run created it.
         self.comment_id = ""
         self.created = False
+        #: The pushed state file, once it was read and found to be one.
+        self.pushed_state: Optional[Any] = None
 
     # -- collaborators -------------------------------------------------------------
 
@@ -1666,6 +1811,24 @@ class _Resume:
                     scope=scope,
                 ),
             )
+        # The item's lock is held from the read of the lease to the last paste,
+        # so a `save` of the same item on this machine cannot run in the middle.
+        try:
+            with ownership_local.item_lock(
+                self.registry, item, timeout=self.lock_seconds
+            ):
+                report = self._locked_run()
+        except ownership_local.ItemLockTimeout:
+            return self.refused(REASON_LOCK, _lock_refusal(item, self.lock_seconds))
+        # Not under the item's lock: a first start takes it itself, on the
+        # dispatcher's own thread.
+        return self._first_start() if report is None else report
+
+    def _locked_run(self) -> Optional[ResumeReport]:
+        """The run under the item's lock; ``None`` when the item has no
+        ownership comment and no checkout here, and is to be started from its
+        ticket instead."""
+        item, name = self.item, self.name
         read = _read_lease(item, self.config, self.given_store)
         self.decision = decision = decide_resume(
             read, this_instance=name, take_over=self.take_over
@@ -1693,16 +1856,8 @@ class _Resume:
                 detail=strings.t("checkpoint.resume.already-working", ref=item.ref),
             )
         if read.absent and not self._has_local_checkout(record):
-            # Not under the item's lock: a first start takes it itself, on the
-            # dispatcher's own thread.
-            return self._first_start()
-        try:
-            with ownership_local.item_lock(
-                self.registry, item, timeout=self.lock_seconds
-            ):
-                return self._held_run(read, record)
-        except ownership_local.ItemLockTimeout:
-            return self.refused(REASON_LOCK, _lock_refusal(item, self.lock_seconds))
+            return None
+        return self._held_run(read, record)
 
     def _already_working(self, read: LeaseRead, record: Optional[Session]) -> bool:
         """This instance owns the item ``working`` and all its sessions run (R6.14)."""
@@ -1730,7 +1885,21 @@ class _Resume:
     # -- the held state --------------------------------------------------------------
 
     def _held_run(self, read: LeaseRead, record: Optional[Session]) -> ResumeReport:
-        """Everything from the first pause to the last paste, under the item's lock."""
+        """Everything from the first pause to the last paste, under the item's lock.
+
+        Whatever way the run leaves before its sessions are registered — a
+        refusal, an error, an interrupt — the sessions it started are ended and
+        the ones that were running stay paused (R6.13). Nothing is left in a
+        tmux target that a later ``resume`` would find occupied.
+        """
+        try:
+            return self._build(read, record)
+        finally:
+            # Empty once `_release` has registered the sessions, or `_fail`
+            # has ended them.
+            self._end_started()
+
+    def _build(self, read: LeaseRead, record: Optional[Session]) -> ResumeReport:
         item = self.item
         if record is not None:
             # Whatever runs here stays held until the lease names this instance.
@@ -1738,6 +1907,19 @@ class _Resume:
         own = self._work_item_checkout(read, record)
         if not own.ok:
             return self._fail(REASON_CHECKOUT, [own], [])
+        unreadable = self._read_pushed_state(own.path)
+        if unreadable:
+            return self._fail(
+                REASON_STATE,
+                [own],
+                [],
+                strings.t(
+                    "checkpoint.resume.failed.state",
+                    reason=strings.section("checkpoint.resume.state").get(
+                        unreadable, unreadable
+                    ),
+                ),
+            )
         planned = self._pull_request_checkouts(read, record, own)
         rows = [own] + [row for _, row in planned]
         if any(not row.ok for row in rows):
@@ -1765,12 +1947,7 @@ class _Resume:
         detail: str = "",
     ) -> ResumeReport:
         """End the sessions this run started and leave the rest paused (R6.13)."""
-        for target in self.started:
-            try:
-                self.dispatcher.tmux.kill_target(target, timeout=self.session_seconds)
-            except Exception as exc:  # noqa: BLE001 — the failure is reported anyway
-                logger.warning("could not end tmux session %s: %s", target, exc)
-        self.started = []
+        self._end_started()
         if not detail:
             failed = sum(1 for row in rows if not row.ok)
             detail = (
@@ -1785,6 +1962,62 @@ class _Resume:
             checkouts=tuple(rows),
             sessions=tuple(sessions),
         )
+
+    def _end_started(self) -> None:
+        """End every tmux session this run started and has not registered."""
+        started, self.started = self.started, []
+        for target in started:
+            try:
+                self.dispatcher.tmux.kill_target(target, timeout=self.session_seconds)
+            except Exception as exc:  # noqa: BLE001 — the failure is reported anyway
+                logger.warning("could not end tmux session %s: %s", target, exc)
+
+    # -- the pushed state file -------------------------------------------------------
+
+    def _read_pushed_state(self, own_path: str) -> str:
+        """Read the pushed ``work-item-state.json`` of the work item's checkout.
+
+        ``""`` when there is none or it was read (it is then
+        ``self.pushed_state``); else why it was refused, as one of the
+        ``STATE_*`` codes. The file is written by whoever can push to the
+        branch, so nothing about it is assumed: it must be a regular file of at
+        most :data:`STATE_FILE_LIMIT` bytes that holds a JSON object the state
+        reader accepts. Every other reader of the file in this run comes after
+        this one, so none of them meets a file this refused.
+        """
+        from ..graph.state import WorkItemState
+
+        spec_dir = self.dispatcher._spec_dir_for(self.item, own_path)
+        if spec_dir is None:
+            return ""
+        path = WorkItemState.existing_path(spec_dir)
+        if path is None:
+            return ""
+        try:
+            if path.is_symlink():
+                return STATE_NOT_A_FILE
+            if path.stat().st_size > STATE_FILE_LIMIT:
+                return STATE_TOO_LARGE
+            with path.open("rb") as handle:
+                raw = handle.read(STATE_FILE_LIMIT + 1)
+        except OSError as exc:
+            logger.warning("could not read the pushed state file %s: %s", path, exc)
+            return STATE_UNREADABLE
+        if len(raw) > STATE_FILE_LIMIT:
+            return STATE_TOO_LARGE
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (ValueError, RecursionError) as exc:
+            logger.warning("the pushed state file %s is not JSON: %s", path, exc)
+            return STATE_NOT_JSON
+        if not isinstance(data, dict):
+            return STATE_NOT_OBJECT
+        try:
+            self.pushed_state = WorkItemState.load(spec_dir, spec_dir.name)
+        except Exception as exc:  # noqa: BLE001 — any shape the reader rejects
+            logger.warning("the pushed state file %s is not a state: %s", path, exc)
+            return STATE_INVALID
+        return ""
 
     # -- checkouts -----------------------------------------------------------------
 
@@ -1862,6 +2095,10 @@ class _Resume:
         The branch must exist on the remote and is never created (abuse case
         3). A checkout this machine holds only ever moves forward; one with
         commits or changes the remote lacks is named and left alone (R6.16).
+        The same holds for a local branch that has no checkout: where a new
+        worktree would be built on a branch of this machine's clone that has
+        commits the remote lacks, the clone is named and nothing is built,
+        because building it would move that branch to the remote head.
         """
         from ..webhook.dispatcher import _repo_payload
         from ..workspace import WorkspaceError
@@ -1898,6 +2135,18 @@ class _Resume:
             prepared = ""
             if path is None:
                 assert workspace is not None  # decided above, with `target`
+                clone = self._clone_with_unpushed_branch(workspace, target, branch)
+                if clone:
+                    return replace(
+                        row,
+                        path=clone,
+                        reason=CHECKOUT_LOCAL_WORK,
+                        error=strings.t(
+                            "checkpoint.resume.checkout.local-branch",
+                            path=clone,
+                            branch=branch,
+                        ),
+                    )
                 path = Path(
                     workspace.prepare(
                         target,
@@ -1935,10 +2184,11 @@ class _Resume:
             reason, error = _git_failure(exc)
             return replace(row, reason=reason, error=error)
         except WorkspaceError as exc:
+            logger.warning("could not prepare the checkout of %s: %s", ref.ref, exc)
             return replace(
                 row,
                 reason=CHECKOUT_WORKSPACE,
-                error=strings.t("checkpoint.resume.checkout.workspace", error=str(exc)),
+                error=strings.t("checkpoint.resume.checkout.workspace"),
             )
         return replace(
             row,
@@ -1948,48 +2198,163 @@ class _Resume:
             or (PREPARED_UPDATED if moved.updated else PREPARED_CURRENT),
         )
 
+    def _clone_with_unpushed_branch(
+        self, workspace: Any, target: Any, branch: str
+    ) -> str:
+        """The directory of this machine's clone when a worktree on ``branch``
+        would be built over a local branch that has commits the remote lacks;
+        ``""`` otherwise (R6.16).
+
+        Only the worktree strategy shares one clone between work items, so only
+        there can a local branch outlive its worktree: cleanup removes the
+        worktree and keeps the branch.
+        """
+        if getattr(workspace, "strategy", "") != "worktree":
+            return ""
+        clone = Path(workspace.repo_dir(target))
+        if not (clone / ".git").exists():
+            return ""
+        unpushed = checkpoint_git.local_branch_unpushed(
+            clone, branch, timeout=self.git_seconds
+        )
+        return str(clone) if unpushed else ""
+
+    def _trusted_repositories(self, record: Optional[Session]) -> Tuple[str, set]:
+        """``(host, repositories)``: the GitHub host of the work item, and the
+        repositories on it that this instance itself associates with the item,
+        as lower-case ``owner/repo``. ``("", set())`` for an item this instance
+        cannot place (a Jira project it has no mapping for).
+
+        Every source is this machine's own; none is read from the branch:
+
+        * the work item's own repository — for a Jira ticket, the one its
+          project maps to in this instance's configuration;
+        * the repositories this instance declares (``repositories``);
+        * the repository of each pull request in this instance's session
+          record of the item;
+        * the repository of each pull request in this instance's portable
+          record of the item (its poll ledgers).
+        """
+        from ..repos import declared_repositories
+        from ..sessions.refs import DEFAULT_GITHUB_HOST, origin_ref
+        from ..workitem import PULL_REQUESTS
+
+        def host_of(ref: WorkItemRef) -> str:
+            return (ref.host or DEFAULT_GITHUB_HOST).lower()
+
+        try:
+            origin = origin_ref(self.item, self.config)
+        except ValueError as exc:
+            logger.warning("%s names no repository: %s", self.item.ref, exc)
+            return "", set()
+        host = host_of(origin)
+        trusted = {f"{origin.owner}/{origin.repo}".lower()}
+        known: List[WorkItemRef] = []
+        for declared in declared_repositories(self.config):
+            if declared.host.lower() == host:
+                trusted.add(f"{declared.owner}/{declared.repo}".lower())
+        if record is not None:
+            known += [endpoint.work_item for endpoint in record.pull_requests]
+        try:
+            ledgers = self.dispatcher.control_store.store.read(self.item).get(
+                PULL_REQUESTS
+            )
+        except Exception as exc:  # noqa: BLE001 — no record adds no repository
+            logger.debug("no portable record of %s: %s", self.item.ref, exc)
+            ledgers = None
+        for key in ledgers if isinstance(ledgers, Mapping) else ():
+            try:
+                known.append(WorkItemRef.parse(str(key)))
+            except ValueError:
+                continue
+        for ref in known:
+            if ref.provider == "github" and host_of(ref) == host:
+                trusted.add(f"{ref.owner}/{ref.repo}".lower())
+        return host, trusted
+
     def _linked_pull_requests(
-        self, record: Optional[Session], own: ResumedCheckout
-    ) -> Dict[str, WorkItemRef]:
-        """The pull requests already linked to the item: those the pushed
-        ``work-item-state.json`` lists, and those this instance holds a session
-        for. The state file is untrusted: an entry that does not parse as a
-        pull-request ref is skipped."""
-        from ..graph.state import WorkItemState
+        self, record: Optional[Session]
+    ) -> Tuple[Dict[str, WorkItemRef], List[WorkItemRef]]:
+        """``(linked, refused)``: the pull requests ``resume`` may act on, and
+        those the pushed state file lists that it may not.
+
+        The pushed ``work-item-state.json`` is written by whoever can push to
+        the branch, so it proposes pull requests and decides nothing (abuse
+        case 2). A pull request it lists is **linked** only when
+
+        * its host is the work item's GitHub host, **and**
+        * its repository is the work item's own (for a Jira ticket, the one its
+          project maps to in this instance's configuration), or one this
+          instance's own configuration or own records already associate with
+          the item (:meth:`_trusted_repositories`).
+
+        Any other is **refused**: the caller names it, and nothing is cloned,
+        fetched or asked of the provider for it. A pull request this instance
+        holds a session for is linked from that record, which is this
+        machine's own. An entry that does not parse as a GitHub pull-request
+        ref is dropped.
+
+        The same set is what a ``Checkout:`` line of the lease is checked
+        against, so a line cannot name a repository that only the pushed file
+        knows.
+        """
+        from ..sessions.refs import DEFAULT_GITHUB_HOST
 
         linked: Dict[str, WorkItemRef] = {}
-        spec_dir = self.dispatcher._spec_dir_for(self.item, own.path)
-        if spec_dir is not None:
+        refused: List[WorkItemRef] = []
+        host, trusted = self._trusted_repositories(record)
+        state = self.pushed_state
+        for entry in state.pull_requests if state is not None else ():
+            if entry.is_self:
+                continue
             try:
-                entries = WorkItemState.load(spec_dir, spec_dir.name).pull_requests
-            except (OSError, ValueError) as exc:
-                logger.debug("could not read the pushed state file: %s", exc)
-                entries = []
-            for entry in entries:
-                if entry.is_self:
-                    continue
-                try:
-                    ref = WorkItemRef.parse(entry.ref)
-                except ValueError:
-                    continue
-                if ref.provider == "github" and ref.ref != self.item.ref:
-                    linked.setdefault(ref.ref, ref)
+                ref = WorkItemRef.parse(entry.ref)
+            except ValueError:
+                continue
+            if ref.provider != "github" or ref.ref == self.item.ref:
+                continue
+            allowed = (ref.host or DEFAULT_GITHUB_HOST).lower() == host and (
+                f"{ref.owner}/{ref.repo}".lower() in trusted
+            )
+            if allowed:
+                linked.setdefault(ref.ref, ref)
+            elif ref.ref not in {one.ref for one in refused}:
+                refused.append(ref)
         for endpoint in record.pull_requests if record is not None else []:
             if endpoint.is_live:
                 linked.setdefault(endpoint.work_item.ref, endpoint.work_item)
-        return linked
+        return linked, refused
 
     def _pull_request_checkouts(
         self, read: LeaseRead, record: Optional[Session], own: ResumedCheckout
     ) -> List[Tuple[Optional[WorkItemRef], ResumedCheckout]]:
         """A checkout for each open pull request that has a session of its own
-        (R6.6), and a refusal for each checkout line of the lease that names a
-        repository no linked pull request is in (abuse case 2)."""
+        (R6.6), and a refusal for each checkout line of the lease, and each pull
+        request of the pushed state file, that is outside the repositories this
+        instance associates with the item (abuse case 2;
+        :meth:`_linked_pull_requests` states the rule).
+
+        A row with no ref has no session. It is a refusal when it has a reason,
+        and otherwise a pull request that is only reported: one whose branch
+        lives in a fork has no branch in the repository this instance clones,
+        so it gets no checkout and no session, and the item goes on without it.
+        """
         from ..webhook.dispatcher import _same_path
 
         dispatcher = self.dispatcher
-        linked = self._linked_pull_requests(record, own)
+        linked, refused = self._linked_pull_requests(record)
         rows: List[Tuple[Optional[WorkItemRef], ResumedCheckout]] = []
+        tmux = dispatcher._tmux_for(self.item, own.path)
+        for ref in refused:
+            label = Checkout.pull_request(ref.number, "-", "-").label
+            text = strings.t("checkpoint.resume.checkout.pushed-repository")
+            row = ResumedCheckout(label, repository=f"{ref.owner}/{ref.repo}")
+            if tmux.splits_pull_requests:
+                # It would have been given a checkout and a session: refuse.
+                row = replace(row, reason=CHECKOUT_REPOSITORY, error=text)
+            else:
+                row = replace(row, skipped=SKIPPED_REPOSITORY, note=text)
+            rows.append((None, row))
         for line in read.checkouts:
             number = line.pr_number
             if number is None:
@@ -2009,9 +2374,8 @@ class _Resume:
                         ),
                     )
                 )
-        if rows:
+        if any(not row.ok for _, row in rows):
             return rows
-        tmux = dispatcher._tmux_for(self.item, own.path)
         for ref in linked.values():
             endpoint = record.endpoint_for(ref) if record is not None else None
             local = ""
@@ -2045,13 +2409,28 @@ class _Resume:
                             reason=CHECKOUT_PROVIDER,
                             error=strings.t(
                                 "checkpoint.resume.checkout.provider",
-                                error=str(exc).strip() or exc.__class__.__name__,
+                                error=exc.__class__.__name__,
                             ),
                         ),
                     )
                 )
                 continue
             if not pull.open:
+                continue
+            if pull.fork:
+                # The head branch is not in the repository this instance
+                # clones. A branch of the same name there is another branch.
+                rows.append(
+                    (
+                        None,
+                        replace(
+                            row,
+                            path="",
+                            skipped=SKIPPED_FORK,
+                            note=strings.t("checkpoint.resume.checkout.fork"),
+                        ),
+                    )
+                )
                 continue
             try:
                 row = replace(
@@ -2167,13 +2546,25 @@ class _Resume:
         if existing is not None and existing.harness_session_id:
             # The conversation this machine recorded, by the path a respawn
             # uses — with an empty prompt, so nothing is said yet (R6.9).
-            session_id = (
-                dispatcher._try_resume(replace(existing, cwd=row.path), adapter, "")
-                or ""
-            )
+            try:
+                session_id = (
+                    dispatcher._try_resume(replace(existing, cwd=row.path), adapter, "")
+                    or ""
+                )
+            except BaseException:
+                # The attempt may have left a session at the target.
+                self.started.append(target)
+                raise
         action = SESSION_CONTINUED if session_id else SESSION_NEW
-        if not session_id:
-            session_id = str(uuid.uuid4())
+        launch_id = ""
+        if session_id:
+            self.started.append(target)
+        else:
+            # A new conversation, started with no prompt: no harness begins a
+            # turn before the lease names this instance. A harness that names
+            # its own conversation (Codex) is found again through the marker
+            # its first prompt carries, which `_tell` types after the write.
+            launch_id = session_id = str(uuid.uuid4())
             result = dispatcher.tmux.spawn(
                 ref,
                 adapter,
@@ -2182,6 +2573,13 @@ class _Resume:
                 session_id=session_id,
                 timeout=self.session_seconds,
             )
+            if not result.ok and getattr(result, "session_exists", False):
+                # Something this instance has no record of holds the name. It
+                # is never ended here: it may be an agent at work.
+                return failed(
+                    SESSION_START_FAILED,
+                    strings.t("checkpoint.resume.session.occupied", target=target),
+                )
             if not result.ok:
                 return failed(
                     SESSION_START_FAILED,
@@ -2189,8 +2587,8 @@ class _Resume:
                         "checkpoint.resume.session.start-failed", error=result.error
                     ),
                 )
+            self.started.append(target)
             session_id = adapter.resolve_session_id(row.path, session_id) or session_id
-        self.started.append(target)
         session = Session(
             work_item=ref,
             harness=harness,
@@ -2209,7 +2607,7 @@ class _Resume:
             new_conversation=action == SESSION_NEW,
             tmux_target=target,
         )
-        return _Held(ref, row, report, session)
+        return _Held(ref, row, report, session, adapter=adapter, launch_id=launch_id)
 
     # -- the lease -----------------------------------------------------------------
 
@@ -2250,8 +2648,7 @@ class _Resume:
         except Exception as exc:  # noqa: BLE001 — unwritable is a failure (R4.9)
             logger.warning("could not write the lease of %s: %s", item.ref, exc)
             return REASON_LEASE_WRITE, strings.t(
-                "checkpoint.failed.lease-write",
-                reason=str(exc).strip() or exc.__class__.__name__,
+                "checkpoint.failed.lease-write", reason=exc.__class__.__name__
             )
         if result.ok:
             self.comment_id = result.comment_id
@@ -2451,13 +2848,43 @@ class _Resume:
             )
             error = "" if result.ok else result.error
         except Exception as exc:  # noqa: BLE001 — named, never raised
-            error = str(exc).strip() or exc.__class__.__name__
+            logger.warning("could not paste into %s: %s", report.tmux_target, exc)
+            error = exc.__class__.__name__
         if not error:
             return report
         return replace(
             report,
             reason=SESSION_PASTE_FAILED,
             error=strings.t("checkpoint.resume.session.paste-failed", error=error),
+        )
+
+    def _bind_conversation(self, one: _Held) -> None:
+        """Record the conversation id a harness minted for itself, once its
+        first prompt was typed.
+
+        One attempt: a harness that has not written its transcript yet answers
+        nothing, the session keeps the identity it was launched with, and the
+        dispatcher binds it at the item's next event, as it does for a session
+        it started itself. A harness that takes a pre-assigned id answers with
+        that id, and nothing changes.
+        """
+        session, adapter = one.session, one.adapter
+        if session is None or adapter is None or not one.launch_id:
+            return
+        try:
+            native = adapter.resolve_session_id(session.cwd, one.launch_id)
+        except Exception as exc:  # noqa: BLE001 — bound later, by the dispatcher
+            logger.debug("could not resolve the conversation of %s: %s", one.ref, exc)
+            return
+        if not native or native == session.harness_session_id:
+            return
+        session.harness_session_id = native
+        self.registry.save_endpoint(self.item, session)
+        eventlog.emit(
+            "session.identity_bound",
+            work_item=session.work_item.ref,
+            harness=session.harness,
+            harness_session_id=native,
         )
 
     def _tell(
@@ -2469,9 +2896,15 @@ class _Resume:
         report = one.report
         ctx = self._context(one, own_path)
         if report.new_conversation and start_prompt:
-            report = self._paste(report, self._start_prompt(one, ctx))
+            prompt = self._start_prompt(one, ctx)
+            if one.adapter is not None and one.launch_id:
+                # The harness was started with nothing: this is its first
+                # prompt, and what a self-naming harness is found again by.
+                prompt = one.adapter.first_prompt(prompt, one.launch_id)
+            report = self._paste(report, prompt)
             if not report.ok:
                 return report
+            self._bind_conversation(one)
         self._after_start(one, own_path, ctx)
         # A node the graph runtime resolved is a node id of the item's graph;
         # the raw text of the state file never gets this far.
@@ -2493,7 +2926,69 @@ class _Resume:
 
     def _first_start(self) -> ResumeReport:
         """Start the item as ``sessions start`` does, from the ticket, and create
-        the ownership comment (R6.4). There is no saved work to restore."""
+        the ownership comment (R6.4). There is no saved work to restore.
+
+        A run that does not end with the comment naming this instance leaves
+        nothing behind: the session it started is closed, the item is not armed
+        by it, and this instance's standing for the item is what it was.
+        """
+        item = self.item
+        if self.dispatcher.config.spawn_on_unmatched == "never":
+            return self.report(
+                OUTCOME_FAILED,
+                REASON_START,
+                strings.t("core.sessions.start.spawn-never"),
+            )
+        before = ownership_local.load(self.registry, item)
+        had_session = self.registry.find_by_work_item(item) is not None
+        was_armed = self._armed()
+        report: Optional[ResumeReport] = None
+        try:
+            report = self._start_from_ticket(before)
+            return report
+        finally:
+            # Also on an error or an interrupt: `report` is then still None.
+            if report is None or report.outcome != OUTCOME_RESUMED:
+                self._undo_first_start(before, had_session, was_armed)
+
+    def _armed(self) -> bool:
+        try:
+            return bool(self.dispatcher.control_store.start_requested(self.item))
+        except Exception as exc:  # noqa: BLE001 — unknown is "not armed by us"
+            logger.debug("could not read the control record: %s", exc)
+            return True
+
+    def _undo_first_start(
+        self, before: OwnershipRecord, had_session: bool, was_armed: bool
+    ) -> None:
+        """Take back what a first start that failed did. Each step is tried by
+        itself: one that cannot be undone does not keep the others."""
+        item = self.item
+        dispatcher = self.dispatcher
+        steps: List[Callable[[], Any]] = []
+        session = None if had_session else self.registry.find_by_work_item(item)
+        if session is not None:
+            target = session.tmux_target
+            if target:
+                steps.append(
+                    lambda: dispatcher.tmux.kill_target(
+                        target, timeout=self.session_seconds
+                    )
+                )
+            steps.append(lambda: self.registry.close(item))
+        if not was_armed:
+            steps.append(lambda: dispatcher.control_store.clear(item))
+        if before.known:
+            steps.append(lambda: ownership_local.save(self.registry, item, before))
+        else:
+            steps.append(lambda: ownership_local.clear(self.registry, item))
+        for step in steps:
+            try:
+                step()
+            except Exception as exc:  # noqa: BLE001 — the failure is reported anyway
+                logger.warning("could not undo the start of %s: %s", item.ref, exc)
+
+    def _start_from_ticket(self, before: OwnershipRecord) -> ResumeReport:
         from ..control import START
         from ..webhook.dispatcher import SETTLED_START_GATE
         from ..webhook.router import RoutedEvent
@@ -2501,16 +2996,10 @@ class _Resume:
 
         item, name = self.item, self.name
         dispatcher = self.dispatcher
-        if dispatcher.config.spawn_on_unmatched == "never":
-            return self.report(
-                OUTCOME_FAILED,
-                REASON_START,
-                strings.t("core.sessions.start.spawn-never"),
-            )
-        before = ownership_local.load(self.registry, item)
         if before.standing in (ownership_local.SAVED, ownership_local.STOOD_DOWN):
             # The comment that standing was about is gone, so nobody holds the
-            # item; the guard would refuse the start on the old standing.
+            # item; the guard would refuse the start on the old standing. The
+            # caller puts the old standing back unless the start succeeds.
             ownership_local.mark_owner(self.registry, item, owner=name)
         try:
             origin = origin_repository(item, self.config)
@@ -2547,9 +3036,6 @@ class _Resume:
             and dispatcher.delivery_outcome(routed.delivery_id) == SETTLED_START_GATE
         )
         if session is None and not waiting:
-            dispatcher.control_store.clear(item)
-            if before.known and before.standing != ownership_local.OWNER:
-                ownership_local.save(self.registry, item, before)
             return self.report(
                 OUTCOME_FAILED,
                 REASON_START,
@@ -2652,14 +3138,18 @@ def resume(
 ) -> ResumeReport:
     """Bring a work item back to work on this instance (design § resume).
 
-    Reads the lease in full and acts on :func:`decide_resume`. It refuses an
-    item outside this instance's scope first, with or without ``take_over``.
-    Then, holding the item's lock: prepares the work item's checkout at the
-    remote head of the branch the lease names, reads the pushed
-    ``work-item-state.json`` from it, prepares a checkout for each open pull
-    request that has a session of its own, and brings every session up in a
-    held state — a running one stays paused, a harness this run starts gets no
-    prompt. Only then is the lease written ``working`` for this instance; when
+    It refuses an item outside this instance's scope first, with or without
+    ``take_over``. Then, holding the item's lock — a run that cannot take it in
+    ``lock_seconds`` refuses, because another checkpoint command is running for
+    the item — it reads the lease in full and acts on :func:`decide_resume`:
+    prepares the work item's checkout at the remote head of the branch the
+    lease names, reads the pushed ``work-item-state.json`` from it (a file that
+    is not a state document fails the run), prepares a checkout for each open
+    pull request that has a session of its own and that this instance may act
+    on (``_Resume._linked_pull_requests`` states the rule; one whose branch
+    lives in a fork is reported and gets none), and brings every session up in
+    a held state — a running one stays paused, a harness this run starts gets
+    no prompt. Only then is the lease written ``working`` for this instance; when
     that write is refused or lost, or any step before it failed, the sessions
     this run started are ended, the others stay paused, and the lease is as it
     was (R6.13). After the write the local standing becomes ``owner`` (R5.5),
@@ -2702,6 +3192,13 @@ def resume(
 
 
 def _resume_checkout_line(checkout: Mapping[str, Any]) -> str:
+    if checkout.get("skipped"):
+        return strings.t(
+            "checkpoint.resume.checkout-skipped",
+            label=checkout["label"],
+            repository=checkout["repository"] or "-",
+            note=checkout.get("note") or "",
+        )
     if not checkout["ok"]:
         return strings.t(
             "checkpoint.resume.checkout-failed",
@@ -2819,17 +3316,24 @@ def select_for_resume(
 ) -> List[str]:
     """The work items ``resume --all`` acts on: every one this instance holds a
     local session record for that is saved by this instance, or has no running
-    session (R1.4), by ref, sorted."""
+    session (R1.4), by ref, sorted.
+
+    An item this instance stood down from is never selected, whether or not its
+    sessions run: another instance holds it. After a reboot no session runs, and
+    selecting those items would make every ``resume --all`` fail on them, and
+    make ``resume --all --take-over`` take each one back. Such an item is
+    resumed by its ref.
+    """
     registry = registry or registry_for(config)
     probe: SessionProbe = runner or TmuxRunner()
     selected = []
     for session in registry.list_sessions():
         if not session.is_live:
             continue
-        saved = (
-            ownership_local.standing(registry, session.work_item)
-            == ownership_local.SAVED
-        )
+        standing = ownership_local.standing(registry, session.work_item)
+        if standing == ownership_local.STOOD_DOWN:
+            continue
+        saved = standing == ownership_local.SAVED
         running = any(
             _probe(probe, endpoint.tmux_target) == SESSION_LIVE
             for endpoint in _endpoints(session)
@@ -2868,6 +3372,13 @@ def _selected(work_item: str, all_items: bool) -> str:
     return _item(work_item).ref if work_item else ""
 
 
+def _unexpected(exc: Exception) -> str:
+    """The ``detail`` of an item whose verb raised: the kind of error, in the
+    catalogue's sentence. The exception's text may hold a path or a value of
+    this machine, and it is not an explanation; it is logged."""
+    return strings.t("checkpoint.error.unexpected", error=exc.__class__.__name__)
+
+
 def _each_item(
     refs: Sequence[str],
     act: Callable[[str], Any],
@@ -2880,7 +3391,8 @@ def _each_item(
         try:
             report = act(one)
         except Exception as exc:  # noqa: BLE001 — this item failed; go on
-            logger.warning("checkpoint: %s failed: %s", one, exc)
+            # The traceback is the log's; the report names the kind of error.
+            logger.warning("checkpoint: %s failed: %s", one, exc, exc_info=True)
             report = failed(one, exc)
         items.append(report.to_dict())
     return {"items": items, "ok": all(item["ok"] for item in items)}
@@ -2899,7 +3411,8 @@ def save_items(
     ``wait_seconds`` bounds the wait for a running turn; ``None`` is the
     default of :data:`DEFAULT_WAIT_SECONDS`. A bad argument raises
     :class:`ValueError`. An item whose save raised is reported with the
-    outcome :data:`OUTCOME_ERROR` and the error as its ``detail``.
+    outcome :data:`OUTCOME_ERROR`; its ``detail`` names the kind of error, and
+    the error's own text goes to the log.
     """
     ref = _selected(work_item, all_items)
     wait = DEFAULT_WAIT_SECONDS if wait_seconds is None else float(wait_seconds)
@@ -2910,7 +3423,7 @@ def save_items(
         [ref] if ref else select_for_save(config=config),
         lambda one: save(one, config=config, wait_seconds=wait),
         lambda one, exc: SaveReport(
-            one, name, OUTCOME_ERROR, reason=OUTCOME_ERROR, detail=str(exc)
+            one, name, OUTCOME_ERROR, reason=OUTCOME_ERROR, detail=_unexpected(exc)
         ),
     )
 
@@ -2931,7 +3444,7 @@ def resume_items(
         [ref] if ref else select_for_resume(config=config),
         lambda one: resume(one, config=config, take_over=bool(take_over)),
         lambda one, exc: ResumeReport(
-            one, name, OUTCOME_ERROR, reason=OUTCOME_ERROR, detail=str(exc)
+            one, name, OUTCOME_ERROR, reason=OUTCOME_ERROR, detail=_unexpected(exc)
         ),
     )
 

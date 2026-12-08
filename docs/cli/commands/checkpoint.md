@@ -39,6 +39,10 @@ its owner by name. `show` works there.
    there is any, and pushes the branch. The push is never forced.
 5. When every checkout is pushed, it sets the ownership comment to `saved`.
 
+`save` holds the item's lock on this machine for all of these steps. A `resume` of the
+same item that runs here at the same time waits for it, and refuses when the lock is
+still held at its time limit: another checkpoint command is running for the item.
+
 ```text
 github:octo/repo#15: save on instance laptop
   checkout for work item: octo/repo, branch the-loop/issue-15, pushed head 4f0c…e21, checkpoint commit made: yes
@@ -60,10 +64,16 @@ leaves out ignored files and the files the-loop itself keeps in a worktree for t
 machine, such as `.the-loop/local/`. `save` lists each untracked file it added. The
 repository's commit and push hooks do not run for a checkpoint.
 
+**The default branch is never pushed to.** A checkout that is on the remote's default
+branch and has changes or commits that the remote lacks fails, and nothing in it is
+committed or pushed: create a branch first, then run `save` again. A checkout on the
+default branch with nothing to commit and nothing to push is listed as it is.
+
 **When a checkout fails,** `save` names it and the reason, leaves the ownership comment
-as it was, and exits `1`. The reasons are: the checkout is not on a branch, the push
-was rejected, a git command reached its time limit, or the checkout changed after the
-push because the harness was still writing. The item stays paused on this machine. Fix
+as it was, and exits `1`. The reasons are: the checkout is not on a branch, it is on
+the default branch with work to publish, the push was rejected, a git command reached
+its time limit, or the checkout changed after the push because the harness was still
+writing. The item stays paused on this machine. Fix
 the cause and run `save` again, or run `resume` to go back to work here. A second `save`
 repeats only the steps that are not done.
 
@@ -88,10 +98,14 @@ the comment names this instance:
 1. It prepares the work item's checkout on the branch the comment names, at the head
    of that branch on the remote. A checkout this machine already holds is
    fast-forwarded. One with commits or changes that the remote lacks is named and
-   refused; nothing in it is discarded.
+   refused; nothing in it is discarded. The same holds for a local branch that has no
+   checkout: `resume` builds no worktree over a branch that has commits the remote
+   lacks.
 2. It reads `work-item-state.json` from that checkout and prepares a checkout for each
    open pull request that has a session of its own. A merged or closed pull request
    gets none. Whether a pull request is open, and its head branch, come from GitHub.
+   A pull request whose branch lives in a fork gets no checkout and no session:
+   `resume` names it and goes on with the rest of the item.
 3. For each checkout: a session that still runs here stays paused. A session whose
    process is gone is started again with its conversation. With no record of one, or
    when the conversation cannot be resumed, a new session is started. A harness that
@@ -125,6 +139,20 @@ branch that does not exist on the remote and never creates one. It refuses to st
 session with a harness, model or effort from the pushed state file that this
 instance's configuration does not allow.
 
+The pushed `work-item-state.json` is written by whoever can push to the branch, so
+`resume` does not take its word for which repositories belong to the item. A pull
+request it lists is used only when it is on the work item's GitHub host and its
+repository is one of these:
+
+- the work item's own repository (for a Jira ticket, the one its project maps to);
+- a repository in this instance's [`repositories`](/config/cli/repositories-options) list;
+- the repository of a pull request that this instance already holds a record of for
+  the item.
+
+`resume` refuses any other pull request by name, and clones nothing, fetches nothing
+and asks GitHub nothing for it. A pushed state file that is not a state document, or
+that is larger than one can be, fails the run before any session starts.
+
 **With no ownership comment,** `resume` uses the checkouts this instance holds for the
 item. When it holds none, it starts the item from its ticket, as
 [`sessions start`](/cli/commands/sessions) does, and says that it found no saved work.
@@ -146,8 +174,13 @@ run, `resume` changes nothing and says so.
 | `save --all` | every work item this instance owns and has a session for |
 | `resume --all` | every work item this instance holds a session record for, that it saved or that has no running session |
 
+`resume --all` never selects an item this instance stood down from, because another
+instance holds it. To take such an item back, name it: `resume REF`, with `--take-over`
+when the other instance is still working it.
+
 Each item gets its own block and its own result line. One item's failure does not stop
-the rest. After a reboot, `the-loop checkpoint resume --all` brings every item back.
+the rest. After a reboot, `the-loop checkpoint resume --all` brings back every item
+that is this instance's.
 
 ## `show`
 

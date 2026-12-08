@@ -170,6 +170,7 @@ class FakeJiraClient(JiraClient):
                     found,
                     body_md=markdown,
                     updated=f"2026-10-06T00:00:{self.edit_clock:02d}.000+0000",
+                    update_author_id=self.account_id,
                 )
                 return
         raise JiraApiError("Comment does not exist", status=404)
@@ -259,6 +260,7 @@ class FakeSDKComment:
         self._sdk._enter("comment.update", id=str(self.id), body=body, **kwargs)
         self.raw["body"] = body
         self.raw["updated"] = "2026-12-08T00:00:00.000+0000"
+        self.raw["updateAuthor"] = dict(self._sdk.me)
 
 
 @dataclass

@@ -110,8 +110,19 @@ class CodexAdapter(HarnessAdapter):
         return ["exec", "--skip-git-repo-check", "--json"] + self.extra_args + [prompt]
 
     def interactive_argv(self, prompt: str, session_id: str) -> List[str]:
-        # Record the launch marker in the first user prompt for id discovery.
-        return self._launch_args() + [prompt + "\n\n" + conversation_marker(session_id)]
+        # An empty prompt is no prompt (issue-566): a positional, even one that
+        # held the marker alone, is a first message, and Codex would begin a
+        # turn on it before `checkpoint resume` owns the work item. The TUI is
+        # started idle and the marker travels in the first prompt typed into
+        # it (`first_prompt`).
+        if not prompt:
+            return self._launch_args()
+        return self._launch_args() + [self.first_prompt(prompt, session_id)]
+
+    def first_prompt(self, prompt: str, session_id: str) -> str:
+        # Codex mints its own conversation id. The launch marker in the first
+        # user prompt is what `resolve_session_id` finds its rollout by.
+        return prompt + "\n\n" + conversation_marker(session_id)
 
     def interactive_resume_argv(self, prompt: str, session_id: str) -> List[str]:
         # The caller resolves the launch marker to Codex's own UUID first.

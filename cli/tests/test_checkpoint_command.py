@@ -283,7 +283,9 @@ def test_under_all_one_failing_item_does_not_stop_the_rest(
     captured = capsys.readouterr()
     first, second, last, summary = captured.out.split("\n\n")
     assert f"FAILED: {REF}" in first and "why" in first and third not in first
-    assert f"FAILED: {OTHER_REF}" in second and "corrupt" in second
+    # The kind of error is printed; its own text goes to the log (finding A12).
+    assert f"FAILED: {OTHER_REF}" in second and "RuntimeError" in second
+    assert "corrupt" not in second
     assert third in last and "FAILED" not in last and REF not in last
     assert "1 of 3 work items succeeded" in summary
 

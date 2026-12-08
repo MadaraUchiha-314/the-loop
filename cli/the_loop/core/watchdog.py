@@ -132,6 +132,9 @@ def run_cycle(
     and an instance that saved the item or lost it to another performs none of
     them. The item's lock is held from the check until the acts are done.
     ``None`` (a caller with no ticket to ask) performs them as before.
+    The watcher is one thread for every session, so ``admit`` must not wait:
+    an item whose lock is held (a delivery in progress, a ``checkpoint save``)
+    is refused for this cycle and is owed the same act at the next one.
 
     The whole log is read once, however many sessions are live; each act that
     is owed then costs one more pass that keeps its own work item's records
@@ -192,8 +195,11 @@ def run_cycle(
                 with admit(record.work_item) as decision:
                     if not decision.act:
                         logger.info(
-                            "the watcher owes %s an act and performs none: %s",
+                            "the watcher owes %s an act and performs none%s: %s",
                             endpoint.work_item.ref,
+                            " this cycle (the item is busy)"
+                            if getattr(decision, "busy", False)
+                            else "",
                             decision.reason,
                         )
                         continue
@@ -582,7 +588,9 @@ def _cycle(config: Optional[dict]) -> None:
             event, dict(config or {}), record=record
         ),
         resolve=_node,
-        admit=guard.acting,
+        # Never waits for an item's lock: this is the only thread the
+        # watcher has, and `checkpoint save` holds a lock for its whole run.
+        admit=lambda work_item: guard.acting(work_item, wait=0),
     )
 
 

@@ -15,9 +15,11 @@ verbs touch git, and it keeps four rules for all of them:
 * **Never forced.** Nothing here pushes with force, rewrites a commit, or
   moves a branch anywhere but forward.
 
-Errors carry their facts as attributes (``checkout``, ``reason``, ``limit``) so
-a caller can render them from the strings catalogue; the messages here are for
-logs and tracebacks.
+Errors carry their facts as attributes so a caller can render them from the
+strings catalogue: a refused value has a ``kind`` and a ``code`` (both closed
+vocabularies, :data:`VALUE_KINDS` and :data:`INVALID_CODES`), a failed command
+a ``command`` and, when this module and not git found the fault, a ``code``.
+The messages here are for logs and tracebacks; no caller prints them.
 """
 
 from __future__ import annotations
@@ -27,16 +29,18 @@ import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, NamedTuple, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Tuple, Union
 
 from .instance import NAME_RE as INSTANCE_NAME_RE
 
 __all__ = [
     "CHECKPOINT_TRAILER",
     "INSTANCE_TRAILER",
+    "INVALID_CODES",
     "LOCAL_TIMEOUT",
     "MACHINE_LOCAL_PATHS",
     "NETWORK_TIMEOUT",
+    "VALUE_KINDS",
     "CheckoutStatus",
     "CheckpointGitError",
     "CommitResult",
@@ -54,8 +58,12 @@ __all__ = [
     "WrongBranchError",
     "changed_since_push",
     "checkpoint_commit",
+    "default_branch",
     "fetch_and_fast_forward",
     "is_checkpoint_commit",
+    "is_commit_id",
+    "local_branch_unpushed",
+    "origin_repository",
     "push",
     "remote_branch_exists",
     "status",
@@ -141,17 +149,63 @@ class CheckpointGitError(Exception):
         self.checkout = checkout
 
 
-class InvalidValueError(CheckpointGitError, ValueError):
-    """A value was refused before any command ran with it."""
+#: What a refused value was to be: the ``kind`` of an :class:`InvalidValueError`.
+VALUE_KINDS = (
+    "ref-name",
+    "revision",
+    "repository",
+    "commit-id",
+    "remote-url",
+    "commit-subject",
+    "work-item-ref",
+    "instance-name",
+)
 
-    def __init__(self, kind: str, value: object, reason: str):
+#: Why a value was refused: the ``code`` of an :class:`InvalidValueError`. The
+#: sentence for each is in the strings catalogue (``checkpoint.invalid.<code>``).
+INVALID_CODES = (
+    "empty",
+    "too-long",
+    "leading-dash",
+    "forbidden-character",
+    "dot-sequence",
+    "empty-component",
+    "trailing-dot",
+    "bad-component",
+    "not-owner-repo",
+    "directory-reference",
+    "not-commit-id",
+    "control-character",
+    "remote-helper",
+    "surrounding-space",
+    "not-instance-name",
+)
+
+#: Why a command failed when this module found the fault and git did not say:
+#: the ``code`` of a :class:`GitCommandError`. Empty when ``reason`` is git's
+#: own output.
+COMMAND_NO_COMMIT = "no-commit"
+COMMAND_REMOTE_BRANCH_MISSING = "remote-branch-missing"
+COMMAND_NOT_RUN = "not-run"
+
+
+class InvalidValueError(CheckpointGitError, ValueError):
+    """A value was refused before any command ran with it.
+
+    ``kind`` is one of :data:`VALUE_KINDS` and ``code`` one of
+    :data:`INVALID_CODES`; ``attributes`` holds the values the sentence for
+    that code needs (the length limit, for one).
+    """
+
+    def __init__(self, kind: str, value: object, code: str, **attributes: Any):
         shown = repr(value)
         if len(shown) > 80:
             shown = shown[:77] + "..."
-        super().__init__(f"refused {kind} {shown}: {reason}")
+        super().__init__(f"refused {kind} {shown}: {code}")
         self.kind = kind
         self.value = value
-        self.reason = reason
+        self.code = code
+        self.attributes: Dict[str, Any] = dict(attributes)
 
 
 class InvalidRefNameError(InvalidValueError):
@@ -177,7 +231,12 @@ class GitTimeoutError(CheckpointGitError):
 
 
 class GitCommandError(CheckpointGitError):
-    """A git command failed; ``reason`` is git's own message."""
+    """A git command failed.
+
+    With no ``code``, ``reason`` is git's own output. With one, this module
+    found the fault: ``code`` and ``attributes`` say what it is, and ``reason``
+    is text for the log only.
+    """
 
     def __init__(
         self,
@@ -185,12 +244,17 @@ class GitCommandError(CheckpointGitError):
         command: str,
         reason: str,
         returncode: Optional[int] = None,
+        *,
+        code: str = "",
+        **attributes: Any,
     ):
         where = f" in {checkout}" if checkout else ""
         super().__init__(f"git {command} failed{where}: {reason}", checkout=checkout)
         self.command = command
         self.reason = reason
         self.returncode = returncode
+        self.code = code
+        self.attributes: Dict[str, Any] = dict(attributes)
 
 
 class NotOnBranchError(CheckpointGitError):
@@ -321,39 +385,39 @@ def validate_ref_name(name: object) -> str:
     refused name has reached no command at all.
     """
 
-    def refuse(reason: str) -> InvalidRefNameError:
-        return InvalidRefNameError("ref name", name, reason)
+    def refuse(code: str, **attributes: Any) -> InvalidRefNameError:
+        return InvalidRefNameError("ref-name", name, code, **attributes)
 
     if not isinstance(name, str) or not name:
-        raise refuse("it must be a non-empty string")
+        raise refuse("empty")
     if len(name) > _MAX_REF_LENGTH:
-        raise refuse(f"it is longer than {_MAX_REF_LENGTH} characters")
+        raise refuse("too-long", limit=_MAX_REF_LENGTH)
     if name.startswith("-"):
-        raise refuse("it begins with '-'")
+        raise refuse("leading-dash")
     if _REF_FORBIDDEN.search(name):
-        raise refuse("it holds a space, a control character or one of ~^:?*[\\")
+        raise refuse("forbidden-character")
     if ".." in name or "@{" in name or name == "@":
-        raise refuse("it holds '..' or '@{', or is '@'")
+        raise refuse("dot-sequence")
     if name.startswith("/") or name.endswith("/") or "//" in name:
-        raise refuse("it has an empty path component")
+        raise refuse("empty-component")
     if name.endswith("."):
-        raise refuse("it ends with '.'")
+        raise refuse("trailing-dot")
     for component in name.split("/"):
         if component.startswith(".") or component.endswith(".lock"):
-            raise refuse("a path component begins with '.' or ends with '.lock'")
+            raise refuse("bad-component")
     return name
 
 
 def validate_repository(name: object) -> str:
     """Return ``name`` if it is ``owner/repo`` of safe characters, else raise."""
 
-    def refuse(reason: str) -> InvalidRepositoryError:
-        return InvalidRepositoryError("repository", name, reason)
+    def refuse(code: str) -> InvalidRepositoryError:
+        return InvalidRepositoryError("repository", name, code)
 
     if not isinstance(name, str) or not _REPOSITORY_RE.fullmatch(name):
-        raise refuse("it must be owner/repo of letters, digits, '.', '_' and '-'")
+        raise refuse("not-owner-repo")
     if name.split("/", 1)[1] in (".", ".."):
-        raise refuse("the repository part is a directory reference")
+        raise refuse("directory-reference")
     return name
 
 
@@ -361,7 +425,7 @@ def _validate_rev(rev: object) -> str:
     """A revision to inspect: ``HEAD``, a commit id or a ref name, optionally
     followed by ``~n`` / ``^n`` steps."""
     if not isinstance(rev, str) or not rev:
-        raise InvalidRefNameError("revision", rev, "it must be a non-empty string")
+        raise InvalidRefNameError("revision", rev, "empty")
     match = _REV_SUFFIX_RE.fullmatch(rev)
     base = match.group(1) if match else rev
     if base != "HEAD" and not _HEX_RE.fullmatch(base):
@@ -369,22 +433,32 @@ def _validate_rev(rev: object) -> str:
     return rev
 
 
+def is_commit_id(value: object) -> bool:
+    """Whether ``value`` is a full hexadecimal commit id (SHA-1 or SHA-256).
+
+    The one grammar of a commit id: what a command is given, and what the
+    resumed message names (design § Security, abuse case 5).
+    """
+    return isinstance(value, str) and bool(_FULL_SHA_RE.fullmatch(value))
+
+
 def _validate_commit_id(sha: object) -> str:
-    if not isinstance(sha, str) or not _FULL_SHA_RE.fullmatch(sha):
-        raise InvalidValueError("commit id", sha, "it must be a full hexadecimal id")
+    if not is_commit_id(sha):
+        raise InvalidValueError("commit-id", sha, "not-commit-id")
+    assert isinstance(sha, str)
     return sha
 
 
 def _validate_remote_url(url: object) -> str:
     if not isinstance(url, str) or not url:
-        raise InvalidValueError("remote URL", url, "it must be a non-empty string")
+        raise InvalidValueError("remote-url", url, "empty")
     if url.startswith("-"):
-        raise InvalidValueError("remote URL", url, "it begins with '-'")
+        raise InvalidValueError("remote-url", url, "leading-dash")
     if _CONTROL_RE.search(url):
-        raise InvalidValueError("remote URL", url, "it holds a control character")
+        raise InvalidValueError("remote-url", url, "control-character")
     # `<helper>::<address>` runs a remote helper; `ext::` runs any command.
     if "::" in url:
-        raise InvalidValueError("remote URL", url, "it names a remote helper")
+        raise InvalidValueError("remote-url", url, "remote-helper")
     return url
 
 
@@ -392,11 +466,11 @@ def _validate_line(kind: str, value: object) -> str:
     """A value that becomes one line of a commit message: a second line could
     add a trailer of its own."""
     if not isinstance(value, str) or not value.strip():
-        raise InvalidValueError(kind, value, "it must be a non-empty string")
+        raise InvalidValueError(kind, value, "empty")
     if _CONTROL_RE.search(value):
-        raise InvalidValueError(kind, value, "it holds a control character")
+        raise InvalidValueError(kind, value, "control-character")
     if value != value.strip():
-        raise InvalidValueError(kind, value, "it has leading or trailing space")
+        raise InvalidValueError(kind, value, "surrounding-space")
     return value
 
 
@@ -458,7 +532,9 @@ def _run(
     except subprocess.TimeoutExpired as exc:
         raise GitTimeoutError(checkout, command, timeout) from exc
     except OSError as exc:
-        raise GitCommandError(checkout, command, str(exc)) from exc
+        raise GitCommandError(
+            checkout, command, str(exc), code=COMMAND_NOT_RUN
+        ) from exc
     if proc.returncode not in ok:
         raise GitCommandError(checkout, command, _reason(proc), proc.returncode)
     return proc
@@ -535,7 +611,106 @@ def _changes(checkout: Path, pathspecs: List[str]) -> Tuple[bool, Tuple[str, ...
     return tracked, tuple(sorted(untracked))
 
 
+def _no_commit(checkout: Path, command: str, branch: str) -> GitCommandError:
+    return GitCommandError(
+        checkout,
+        command,
+        f"branch {branch} has no commit",
+        code=COMMAND_NO_COMMIT,
+        branch=branch,
+    )
+
+
 # --- reading -----------------------------------------------------------------
+
+_ORIGIN_PATH_RE = re.compile(r"[:/]([^/:\s]+/[^/:\s]+?)(?:\.git)?/?$")
+
+
+def origin_repository(checkout: Checkout, *, remote: str = "origin") -> str:
+    """``<owner>/<repo>`` from the URL of the checkout's ``remote``, or ``""``.
+
+    For a checkout whose work item names no repository (a Jira ticket). Reads
+    git's configuration and contacts nothing. Every doubt is ``""``: no such
+    directory, no such remote, or a URL whose path is not a repository name.
+    """
+    try:
+        validate_ref_name(remote)
+        proc = _run(
+            _path(checkout),
+            ["config", "--get", f"remote.{remote}.url"],
+            ok=(0, 1, 128),
+        )
+    except CheckpointGitError:
+        return ""
+    match = _ORIGIN_PATH_RE.search(proc.stdout.strip()) if not proc.returncode else None
+    if match is None:
+        return ""
+    try:
+        return validate_repository(match.group(1))
+    except CheckpointGitError:
+        return ""
+
+
+def default_branch(checkout: Checkout, *, remote: str = "origin") -> str:
+    """The default branch of ``remote`` as this checkout knows it.
+
+    Read from the remote's ``HEAD`` (``refs/remotes/<remote>/HEAD``), which a
+    clone records; ``main`` when the checkout holds none, as
+    :meth:`the_loop.workspace.Workspace.default_branch` answers. Contacts
+    nothing.
+    """
+    validate_ref_name(remote)
+    prefix = f"refs/remotes/{remote}/"
+    proc = _run(
+        _path(checkout), ["symbolic-ref", "-q", prefix + "HEAD"], ok=(0, 1, 128)
+    )
+    ref = proc.stdout.strip()
+    if proc.returncode == 0 and ref.startswith(prefix) and ref != prefix + "HEAD":
+        return ref[len(prefix) :]
+    return "main"
+
+
+def local_branch_unpushed(
+    repository: Checkout,
+    branch: str,
+    *,
+    remote: str = "origin",
+    timeout: float = NETWORK_TIMEOUT,
+) -> int:
+    """How many commits the LOCAL branch ``branch`` of ``repository`` has that
+    the remote branch lacks; ``0`` when the repository has no such local branch.
+
+    Asked before a worktree is built on ``branch``: building one moves the local
+    branch to the remote head, which would drop those commits (R6.16). Fetches
+    the remote branch, so the answer is about the remote as it is now; a remote
+    without the branch raises.
+    """
+    validate_ref_name(branch)
+    validate_ref_name(remote)
+    path = _path(repository)
+    local = _resolve(path, f"refs/heads/{branch}")
+    if local is None:
+        return 0
+    remote_ref = f"refs/remotes/{remote}/{branch}"
+    _run(
+        path,
+        ["fetch", "--no-tags", "--", remote, f"+refs/heads/{branch}:{remote_ref}"],
+        timeout=timeout,
+    )
+    target = _resolve(path, remote_ref)
+    if target is None:
+        raise GitCommandError(
+            path,
+            "fetch",
+            f"{remote} has no branch {branch}",
+            code=COMMAND_REMOTE_BRANCH_MISSING,
+            remote=remote,
+            branch=branch,
+        )
+    count = _run(
+        path, ["rev-list", "--count", "--end-of-options", f"{target}..{local}"]
+    ).stdout.strip()
+    return int(count or 0)
 
 
 def is_checkpoint_commit(
@@ -666,7 +841,6 @@ def checkpoint_commit(
     instance: str,
     message_subject: str,
     exclude: Sequence[MachineLocalPath] = MACHINE_LOCAL_PATHS,
-    run_hooks: bool = False,
     timeout: float = LOCAL_TIMEOUT,
 ) -> Optional[CommitResult]:
     """Record the checkout's unfinished work in one commit on its branch.
@@ -678,13 +852,14 @@ def checkpoint_commit(
     there is nothing to record (R2.5). Raises :class:`NotOnBranchError` on a
     detached HEAD (R2.9).
 
-    ``run_hooks`` is off by default: a checkpoint holds unfinished work, which
-    a repository's commit hooks (lint, tests, message format) exist to refuse.
+    The repository's commit hooks are skipped, always: a checkpoint holds
+    unfinished work, which those hooks (lint, tests, message format) exist to
+    refuse.
     """
-    _validate_line("commit subject", message_subject)
-    _validate_line("work item ref", work_item_ref)
+    _validate_line("commit-subject", message_subject)
+    _validate_line("work-item-ref", work_item_ref)
     if not isinstance(instance, str) or not INSTANCE_NAME_RE.fullmatch(instance):
-        raise InvalidValueError("instance name", instance, "it is not an instance name")
+        raise InvalidValueError("instance-name", instance, "not-instance-name")
     path = _path(checkout)
     branch = _require_branch(path)
     pathspecs = _pathspecs(path, exclude)
@@ -706,15 +881,16 @@ def checkpoint_commit(
     # file that somebody staged stays out of it.
     _run(
         path,
-        ["commit", "--quiet"]
-        + ([] if run_hooks else ["--no-verify"])
+        ["commit", "--quiet", "--no-verify"]
         + ["-m", message_subject, "-m", trailers, "--"]
         + pathspecs,
         timeout=timeout,
     )
     sha = _resolve(path, "HEAD")
     if sha is None:  # pragma: no cover - git committed, so HEAD resolves
-        raise GitCommandError(path, "commit", "no head commit after the commit")
+        raise GitCommandError(
+            path, "commit", "no head commit after the commit", code=COMMAND_NO_COMMIT
+        )
     return CommitResult(
         sha=sha,
         branch=branch,
@@ -726,7 +902,6 @@ def push(
     checkout: Checkout,
     *,
     remote: str = "origin",
-    run_hooks: bool = False,
     timeout: float = NETWORK_TIMEOUT,
 ) -> PushResult:
     """Push the current branch to the same-named branch on ``remote``.
@@ -734,7 +909,8 @@ def push(
     Everything the remote lacks goes with it, including commits the agent made
     and never pushed (R2.6). The push is never forced (R2.7): when the remote
     refuses it, :class:`PushRejectedError` carries git's reason and both sides
-    are as they were.
+    are as they were. The repository's push hooks are skipped, for the reason
+    its commit hooks are (:func:`checkpoint_commit`).
     """
     validate_ref_name(remote)
     path = _path(checkout)
@@ -742,14 +918,12 @@ def push(
     validate_ref_name(branch)
     sha = _resolve(path, "HEAD")
     if sha is None:
-        raise GitCommandError(path, "push", f"branch {branch} has no commit")
+        raise _no_commit(path, "push", branch)
     ref = f"refs/heads/{branch}"
     proc = _run(
         path,
-        ["push", "--porcelain"]
-        + ([] if run_hooks else ["--no-verify"])
         # No leading '+' on the refspec: this is what keeps the push unforced.
-        + ["--", remote, f"{ref}:{ref}"],
+        ["push", "--porcelain", "--no-verify", "--", remote, f"{ref}:{ref}"],
         timeout=timeout,
         ok=(0, 1, 128),
     )
@@ -784,7 +958,7 @@ def fetch_and_fast_forward(
         raise WrongBranchError(path, branch, current)
     before = _resolve(path, "HEAD")
     if before is None:
-        raise GitCommandError(path, "fetch", f"branch {branch} has no commit")
+        raise _no_commit(path, "fetch", branch)
     tracked, untracked = _changes(path, _pathspecs(path, exclude))
     if tracked or untracked:
         raise LocalWorkWouldBeLostError(
@@ -800,7 +974,14 @@ def fetch_and_fast_forward(
     )
     target = _resolve(path, remote_ref)
     if target is None:
-        raise GitCommandError(path, "fetch", f"{remote} has no branch {branch}")
+        raise GitCommandError(
+            path,
+            "fetch",
+            f"{remote} has no branch {branch}",
+            code=COMMAND_REMOTE_BRANCH_MISSING,
+            remote=remote,
+            branch=branch,
+        )
     if target == before:
         return FastForwardResult(branch, before, before, updated=False)
     unpushed = int(

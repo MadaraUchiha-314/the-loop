@@ -23,10 +23,11 @@ import shutil
 import unicodedata
 import uuid
 from collections import deque
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 
 from .. import cli_config, durations, envstate, eventlog, lifecycle, prompts
 from .. import ownership_local, strings
@@ -151,7 +152,13 @@ def _dispatcher_for(config: Optional[dict], registry_dir: str, portable_dir: str
     return dispatcher, resolved
 
 
-# -- a saved or stood-down item (issue-566) ---------------------------------------
+# -- refusing a verb for an item this instance does not own -------------------------
+#
+# Two checks. The local record refuses a saved or stood-down item at no cost.
+# For the verbs that make a session act (reply, restart, start, resume) the
+# ownership guard then reads the ticket, because the local record of an
+# instance that has seen no event since another one took the item still says
+# "owner".
 
 
 class OwnershipRefusal(ValueError):
@@ -163,11 +170,29 @@ class OwnershipRefusal(ValueError):
     (R5.4, R5.5, R7.6).
     """
 
-    def __init__(self, message: str, record: ownership_local.OwnershipRecord) -> None:
+    def __init__(
+        self,
+        message: str,
+        record: ownership_local.OwnershipRecord,
+        *,
+        standing: str = "",
+    ) -> None:
         super().__init__(message)
-        self.standing = record.standing
+        #: ``saved`` or ``stood-down``; or, for a refusal the ticket could not
+        #: settle, why: ``ownership-unreadable`` or ``item-busy``.
+        self.standing = standing or record.standing
         self.owner = record.owner
         self.since = record.changed_at
+
+
+#: The refusal of a verb whose ownership check could not be made.
+UNCONFIRMED = "ownership-unreadable"
+#: The refusal of a verb while another operation holds the item's lock.
+BUSY = "item-busy"
+
+#: How long an operator's verb waits for a work item's lock. `checkpoint save`
+#: holds it for its whole run; the operator is told, not kept waiting.
+VERB_LOCK_WAIT_SECONDS = 10.0
 
 
 def _ownership_hold(
@@ -203,6 +228,96 @@ def _refuse_held(registry: SessionRegistry, work_item: WorkItemRef) -> None:
     hold = _ownership_hold(registry, work_item)
     if hold is not None:
         raise OwnershipRefusal(_hold_reason(*hold), hold[1])
+
+
+@contextmanager
+def _confirmed_owner(
+    registry: SessionRegistry,
+    work_item: WorkItemRef,
+    config: Optional[dict],
+    *,
+    hold: bool = True,
+) -> Iterator[None]:
+    """Run the body holding the item's lock, once the ticket confirmed that
+    this instance owns the item; raise :class:`OwnershipRefusal` otherwise.
+
+    The ownership guard's own check (the known comment and what changed since:
+    a normal read, not a full one), made as the daemon makes it before an
+    event: finding another instance's name stands this one down — the record
+    is written and the item's sessions are paused — and nothing is written to
+    the ticket. A lease that cannot be read, or a lock that is not free in
+    time, refuses too: the verb pastes or relaunches, so it fails closed.
+
+    ``hold=False`` releases the lock before the body: for a body that hands
+    the act to another thread which takes the lock itself (a session start
+    goes through the dispatcher's worker, which checks ownership again under
+    the lock). Holding it here would make that thread wait for this one.
+
+    A work item on a ticket system that keeps no ownership comment is not
+    checked, and the body runs as it always did.
+    """
+    from . import ownership_guard
+
+    _refuse_held(registry, work_item)
+    owning = registry.record_owning(work_item)
+    item = owning.work_item if owning is not None else work_item
+    if item.provider not in ownership_guard.LEASE_PROVIDERS:
+        yield
+        return
+    guard = ownership_guard.guard_for(config, registry=registry)
+    with guard.acting(
+        item, wait=VERB_LOCK_WAIT_SECONDS, settle=False, retry=True
+    ) as decision:
+        if not decision.act:
+            raise _refusal(registry, item, decision)
+        if hold:
+            yield
+            return
+    yield
+
+
+def _refusal(registry: SessionRegistry, item: WorkItemRef, decision: Any) -> ValueError:
+    """The refusal for a guard decision that is not "act"."""
+    from . import ownership_guard
+
+    record = ownership_local.load(registry, item)
+    if decision.busy:
+        return OwnershipRefusal(
+            strings.t("core.sessions.ownership.busy", ref=item.ref),
+            record,
+            standing=BUSY,
+        )
+    if decision.outcome == ownership_guard.UNREADABLE:
+        return OwnershipRefusal(
+            strings.t(
+                "core.sessions.ownership.unconfirmed",
+                ref=item.ref,
+                reason=decision.detail or "-",
+            ),
+            record,
+            standing=UNCONFIRMED,
+        )
+    if decision.outcome == ownership_guard.SAVED_HERE:
+        return OwnershipRefusal(
+            strings.t(
+                "core.sessions.ownership.saved",
+                ref=item.ref,
+                time=record.changed_at or "-",
+            ),
+            record,
+            standing=ownership_local.SAVED,
+        )
+    refusal = OwnershipRefusal(
+        strings.t(
+            "core.sessions.ownership.stood-down",
+            ref=item.ref,
+            owner=decision.owner or record.owner or "-",
+        ),
+        record,
+        standing=ownership_local.STOOD_DOWN,
+    )
+    refusal.owner = decision.owner or record.owner
+    return refusal
 
 
 def _ownership_view(
@@ -1327,12 +1442,47 @@ def reply_session(
     # A saved or stood-down item is silent here, to an operator's reply too
     # (issue-566 R5.4, R7.6) — said before "paused", which names the wrong way back.
     _refuse_held(registry, work_item)
+    if registry.record_owning(work_item) is None:
+        raise _no_session_to_reply_to(work_item)  # before the ticket is asked
+    # The ticket is asked next: this instance's record may still say "owner"
+    # of an item another instance took while no event came by. The lock is
+    # held until the paste and its report on the ticket are done.
+    with _confirmed_owner(registry, work_item, config):
+        return _deliver_reply(
+            registry,
+            work_item,
+            text,
+            actor,
+            comment,
+            config,
+            kind,
+            detail,
+            authorized_actor,
+        )
+
+
+def _no_session_to_reply_to(work_item: WorkItemRef) -> LookupError:
+    return LookupError(
+        f"no session registered for {work_item.ref} — a reply never spawns "
+        "one; answer on the ticket, or start the work item first"
+    )
+
+
+def _deliver_reply(
+    registry: SessionRegistry,
+    work_item: WorkItemRef,
+    text: str,
+    actor: str,
+    comment: bool,
+    config: Optional[dict],
+    kind: str,
+    detail: Optional[Mapping[str, str]],
+    authorized_actor: str,
+) -> Dict[str, Any]:
+    """:func:`reply_session`, once ownership is confirmed and the lock is held."""
     record = registry.record_owning(work_item)
     if record is None:
-        raise LookupError(
-            f"no session registered for {work_item.ref} — a reply never spawns "
-            "one; answer on the ticket, or start the work item first"
-        )
+        raise _no_session_to_reply_to(work_item)
     if record.is_paused:
         raise ValueError(
             f"the session for {work_item.ref} is paused and delivery is held; "
@@ -1559,16 +1709,36 @@ def control_session(
     registry_dir = _registry_dir(config, registry_dir)
     store = _control_store(config, portable_dir)
     actor = _local_actor()
-    messages: List[Dict[str, str]] = []
     instance = _instance(config)
 
     # An item this instance saved or stood down from stays silent until
     # `checkpoint resume` (issue-566 R5.4, R5.5, R7.6): the arming verbs refuse
     # before a hook hears them and before anything is recorded or posted. The
     # disarming ones go on — they are how its sessions are paused or removed.
+    # The local record is not enough for them: the ticket is asked too, and the
+    # item's lock is held until the verb is done, as the daemon holds it.
     if verb in (START, RESUME):
         try:
-            _refuse_held(SessionRegistry(registry_dir), work_item)
+            arming = SessionRegistry(registry_dir)
+            with _confirmed_owner(
+                arming,
+                work_item,
+                config,
+                # With a session to resume the verb acts on this thread. With
+                # none, a start is handed to the dispatcher's worker.
+                hold=arming.record_owning(work_item) is not None,
+            ):
+                return _control_confirmed(
+                    verb,
+                    work_item,
+                    comment,
+                    config,
+                    registry_dir,
+                    portable_dir,
+                    store,
+                    actor,
+                    instance,
+                )
         except OwnershipRefusal as refusal:
             eventlog.emit(
                 "control.rejected",
@@ -1580,7 +1750,32 @@ def control_session(
                 reason=refusal.standing,
             )
             raise
+    return _control_confirmed(
+        verb,
+        work_item,
+        comment,
+        config,
+        registry_dir,
+        portable_dir,
+        store,
+        actor,
+        instance,
+    )
 
+
+def _control_confirmed(
+    verb: str,
+    work_item: WorkItemRef,
+    comment: bool,
+    config: Optional[dict],
+    registry_dir: str,
+    portable_dir: str,
+    store: ControlStore,
+    actor: str,
+    instance: InstanceConfig,
+) -> Dict[str, Any]:
+    """:func:`control_session`, past the ownership refusal of an arming verb."""
+    messages: List[Dict[str, str]] = []
     # The operator's lifecycle hooks hear the verb first (issue-344,
     # `input_received`): a refusal stops it before anything is recorded or said.
     from ..lifecycle import InputReceived, WorkItem
@@ -2227,6 +2422,37 @@ def _restart_held(
     return (kept, rows)
 
 
+def _restart_confirmed(
+    registry: SessionRegistry,
+    session: Session,
+    declared_values: envstate.SessionEnvironment,
+    config: Optional[dict],
+    runner: TmuxRunner,
+    dry_run: bool,
+    all_sessions: bool,
+) -> Dict[str, Any]:
+    """:func:`_restart_one`, once the ticket confirmed this instance owns the
+    item, with the item's lock held for the relaunch.
+
+    :func:`_restart_held` took out the items the local record holds. This is
+    for the item whose record still says "owner" after another instance took
+    it: a relaunch there would wake a session that must stay silent. The row
+    is the one a held item gets — ``refused`` when named, ``skipped`` under
+    ``--all``.
+    """
+    try:
+        with _confirmed_owner(registry, session.work_item, config):
+            return _restart_one(session, declared_values, config, runner, dry_run)
+    except OwnershipRefusal as refusal:
+        return {
+            "ref": session.work_item.ref,
+            "tmuxTarget": session.tmux_target,
+            "outcome": "skipped" if all_sessions else "refused",
+            "detail": str(refusal),
+            "stale": [],
+        }
+
+
 def _restart_one(
     session: Session,
     declared_values: envstate.SessionEnvironment,
@@ -2464,7 +2690,17 @@ def restart_sessions(
         }
     )
     for session in selected:
-        rows.append(_restart_one(session, declared_values, config, runner, dry_run))
+        rows.append(
+            _restart_confirmed(
+                registry,
+                session,
+                declared_values,
+                config,
+                runner,
+                dry_run,
+                all_sessions,
+            )
+        )
     for row in rows:
         messages.append({"stream": "out", "text": _restart_line(row, declared_values)})
     failed = [row for row in rows if row["outcome"] in ("failed", "stale")]

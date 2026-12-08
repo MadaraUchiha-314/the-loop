@@ -104,6 +104,9 @@ class FakeGitHubClient(GitHubClient):
     # second per write; a comment planted without times reads as the oldest
     comment_times: Dict[str, Tuple[str, str]] = field(default_factory=dict)
     comment_clock: int = 0
+    # issue-566: (login, edited at) of each of those comments' last edit, by
+    # REST id; `edit_comment` records the viewer, a test plants anyone else
+    comment_editors: Dict[str, Tuple[str, str]] = field(default_factory=dict)
 
     # writes and the log
     posted: List[Tuple[str, str, int, str, str]] = field(default_factory=list)
@@ -388,7 +391,13 @@ class FakeGitHubClient(GitHubClient):
             raise not_found(f"comment {comment_id} not found")
         self.banner_comments[str(comment_id)]["body"] = str(body)
         created = self.comment_times.get(str(comment_id), (_COMMENT_EPOCH, ""))[0]
-        self.comment_times[str(comment_id)] = (created, self._comment_tick())
+        now = self._comment_tick()
+        self.comment_times[str(comment_id)] = (created, now)
+        self.comment_editors[str(comment_id)] = (self.viewer, now)
+
+    def comment_last_editor(self, node_id, host="") -> Tuple[str, str]:
+        self._enter("comment_last_editor", node_id=node_id, host=host)
+        return self.comment_editors.get(str(node_id).removeprefix("IC_"), ("", ""))
 
     def _comment_tick(self) -> str:
         self.comment_clock += 1
@@ -407,6 +416,7 @@ class FakeGitHubClient(GitHubClient):
             updated_at=updated,
             url=f"https://github.com/{owner}/{repo}/issues/{row['number']}#issuecomment-{comment_id}",
             number=row["number"],
+            node_id=f"IC_{comment_id}",
         )
 
     def list_issue_comments_rest(

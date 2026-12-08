@@ -557,6 +557,8 @@ def lease_tickets(monkeypatch):
         return LeaseStore(providers[name])
 
     monkeypatch.setattr(ownership_guard, "store_for", store_for)
+    # A failed read is retried at once: no test waits out the real pauses.
+    monkeypatch.setattr(ownership_guard, "RETRY_PAUSES", (0.0, 0.0))
     # What one process remembers of its reads does not outlive the test.
     ownership_guard._MEMOS.clear()
     return providers

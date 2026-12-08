@@ -10,19 +10,49 @@ ticket:
 * :class:`LeaseStore` — :meth:`~LeaseStore.read`, :meth:`~LeaseStore.create` and
   :meth:`~LeaseStore.write`, the same on every provider.
 
-**Which comment counts (R4.7, abuse case 1).** A comment that carries the
-ownership marker *and* whose author, by the provider's own metadata, is
-the-loop's account or an authorized user. The text of a comment is never
-evidence of who wrote it: anyone can paste a marker and an attribution line. Of
-the comments that count, the most recently updated one is the lease and the rest
-are reported as duplicates. If that newest one does not parse, ownership is
-unreadable; no older comment is guessed from.
+**Which comment counts (R4.7, abuse case 1).** A comment whose whole body is
+the ownership comment's form (:func:`the_loop.ownership.parse`) *and* whose
+author *and last editor*, by the provider's own metadata, are the-loop's account
+or an authorized user. The text of a comment is never evidence of who wrote it:
+anyone can paste a marker and an attribution line. Of the comments that count,
+the most recently updated one is the lease and the rest are reported as
+duplicates.
+
+**Which comment is ignored.** A comment by anyone else, and a comment that
+carries the marker without being the form — a reply that quotes the ownership
+comment in a code fence must not become a newer ownership comment, and must not
+make ownership unreadable for every instance either.
+
+**Which comment makes ownership unreadable.** Two, and each only when it is
+newer than every comment that counts:
+
+* a marked comment by a trusted author that somebody who is *not* trusted
+  edited last. A collaborator with write access can edit any comment, so the
+  author alone proves nothing about the text. The comment is not believed. It
+  is not ignored either: ignoring it would turn the real lease into "no owner",
+  and the instance holding the item would post a second comment while another
+  instance felt free to start. So nobody acts until a trusted account edits the
+  comment back or deletes it;
+* the comment this process last read as the lease (its id is passed in, or
+  remembered from this store's last read) when it still carries the marker and
+  is no longer the form: that is the real comment damaged, not a mention of it.
 
 **Failing closed (R4.9, R7.8).** No method here raises for a provider failure.
 A read answers ``found``, ``absent`` or ``unreadable``, and "could not look" is
 always the last, never ``absent``: a caller that cannot read ownership must not
-act. A write answers ``ok`` only when the comment was read back naming the
+act. That includes the question "which account is the-loop's own?": when a
+comment's author is not on the allow-list and the provider cannot say who the
+token belongs to, the read is unreadable — never "that comment does not count",
+which would make the-loop's own comment vanish and a second one be posted.
+:meth:`LeaseStore.create` asks the same question before it posts, so a token
+that can never answer it posts nothing; the diagnostic is logged once, not per
+event. A write answers ``ok`` only when the comment was read back naming the
 instance that wrote it.
+
+**What a read costs.** The own-account answer and each comment's last editor
+are remembered per client for the life of the process (the editor per comment
+id and change time), so a check that finds nothing new makes no request beyond
+the comments themselves.
 
 **A write is read, write, read again.** Neither provider edits a comment on a
 condition, so :meth:`LeaseStore.write` reads the lease, refuses when the owner is
@@ -37,9 +67,22 @@ request timeout (``timeout=``, 30 seconds by default).
 from __future__ import annotations
 
 import logging
+import threading
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Any, Dict, List, Mapping, Optional, Protocol, Sequence, Tuple, Union
+from datetime import datetime, timedelta, timezone
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    List,
+    Mapping,
+    Optional,
+    Protocol,
+    Sequence,
+    Set,
+    Tuple,
+    Union,
+)
 
 from .. import ownership, strings
 from ..authz import is_authorized_on, resolve_authorized_users
@@ -53,6 +96,8 @@ logger = logging.getLogger("the-loop.lease")
 
 __all__ = [
     "ABSENT",
+    "EDITED_BY_UNTRUSTED",
+    "EDITOR_UNKNOWN",
     "FOUND",
     "GitHubLeaseProvider",
     "JiraLeaseProvider",
@@ -62,7 +107,14 @@ __all__ = [
     "LeaseProviderError",
     "LeaseRead",
     "LeaseStore",
+    "MALFORMED",
+    "NOT_CONFIGURED",
+    "NO_COMMENT_ID",
+    "OWN_ACCOUNT_UNKNOWN",
+    "PROVIDER_FAILED",
+    "TIMED_OUT",
     "UNREADABLE",
+    "WRONG_PROVIDER",
     "WRITE_ABSENT",
     "WRITE_ERROR",
     "WRITE_LOST",
@@ -78,8 +130,85 @@ DEFAULT_TIMEOUT = 30.0
 Ref = Union[str, WorkItemRef]
 
 
+# Why a read or a write failed. A code, so that a caller decides on it (retry a
+# provider failure, never a damaged comment) and the words come from the
+# strings catalogue where they are shown.
+#: The ticket system did not answer, or answered with an error.
+PROVIDER_FAILED = "provider-failed"
+#: The provider could not say which account the-loop's token belongs to.
+OWN_ACCOUNT_UNKNOWN = "own-account-unknown"
+#: A comment was edited and the provider could not say by whom.
+EDITOR_UNKNOWN = "editor-unknown"
+#: A trusted author's marked comment was last edited by somebody not trusted.
+EDITED_BY_UNTRUSTED = "edited-by-untrusted"
+#: The comment known to be the lease is no longer the ownership comment's form.
+MALFORMED = "malformed"
+#: The work item is on another ticket system than the provider asked.
+WRONG_PROVIDER = "wrong-provider"
+#: The work item's ticket system is not configured on this instance.
+NOT_CONFIGURED = "not-configured"
+#: The ticket system accepted a new comment and did not say which.
+NO_COMMENT_ID = "no-comment-id"
+#: The read did not finish within the time its caller allowed.
+TIMED_OUT = "timed-out"
+
+
+def _describe(code: str, detail: str, attrs: Mapping[str, Any]) -> str:
+    """The catalogue's words for a failure code; ``detail`` (a ticket system's
+    own message) for a failure that has none."""
+    ref = str(attrs.get("ref") or "")
+    provider = str(attrs.get("provider") or "")
+    if code == WRONG_PROVIDER:
+        return strings.t("core.lease.error.wrong-provider", ref=ref, provider=provider)
+    if code == NOT_CONFIGURED:
+        return strings.t("core.lease.error.not-configured", ref=ref, provider=provider)
+    if code == NO_COMMENT_ID:
+        return strings.t("core.lease.error.no-comment-id", provider=provider)
+    if code == OWN_ACCOUNT_UNKNOWN:
+        return strings.t("core.lease.error.own-account", provider=provider)
+    if code == EDITOR_UNKNOWN:
+        return strings.t("core.lease.error.editor-unknown")
+    if code == EDITED_BY_UNTRUSTED:
+        return strings.t(
+            "core.lease.error.edited-by-untrusted",
+            editor=str(attrs.get("editor") or "-"),
+        )
+    if code == TIMED_OUT:
+        return strings.t(
+            "core.lease.error.timed-out", seconds=str(attrs.get("seconds") or "")
+        )
+    return detail or code
+
+
 class LeaseProviderError(Exception):
-    """A ticket system could not be read or written."""
+    """A ticket system could not be read or written.
+
+    ``code`` says why (the constants above) and ``attrs`` hold what the
+    catalogue's sentence for it names; ``str()`` renders that sentence.
+    ``detail`` is a ticket system's own message, for a failure that has no
+    sentence here. ``transient`` is whether asking again may help.
+    """
+
+    def __init__(
+        self,
+        detail: str = "",
+        *,
+        code: str = PROVIDER_FAILED,
+        transient: Optional[bool] = None,
+        **attrs: Any,
+    ):
+        self.code = code
+        self.detail = str(detail or "")
+        self.attrs: Dict[str, Any] = dict(attrs)
+        self.transient = (
+            code in (PROVIDER_FAILED, OWN_ACCOUNT_UNKNOWN, EDITOR_UNKNOWN)
+            if transient is None
+            else bool(transient)
+        )
+        super().__init__(self.detail or code)
+
+    def __str__(self) -> str:
+        return _describe(self.code, self.detail, self.attrs)
 
 
 # -- what a provider is ---------------------------------------------------------------
@@ -95,6 +224,12 @@ class LeaseComment:
     created: str = ""
     updated: str = ""
     url: str = ""
+    #: Who changed the comment last, as the provider states it. ``None``: this
+    #: listing does not say, and the provider's ``last_editor`` is asked when
+    #: the comment was edited. ``""``: nobody the provider can name.
+    editor: Optional[str] = None
+    #: GitHub's GraphQL id of the comment: what its edit history is asked by.
+    node_id: str = ""
 
 
 class LeaseProvider(Protocol):
@@ -128,8 +263,25 @@ class LeaseProvider(Protocol):
 
     def is_trusted_author(self, ref: WorkItemRef, author: str) -> bool:
         """Whether ``author``, on ``ref``'s ticket system, is the-loop's own
-        account or an authorized user."""
+        account or an authorized user.
+
+        Raises (:data:`OWN_ACCOUNT_UNKNOWN`) when the answer depends on which
+        account is the-loop's own and that cannot be looked up: "not trusted"
+        would then be a guess, and the store must fail closed instead.
+        """
         ...
+
+    # Two more, which a provider may leave out:
+    #
+    # ``own_account(ref) -> str`` — the-loop's own account on the item's ticket
+    # system; raises when it cannot be looked up. Asked before a comment is
+    # posted: a comment whose author could not be recognised afterwards is
+    # never created.
+    #
+    # ``last_editor(ref, comment) -> str`` — who last edited ``comment``, for a
+    # ticket system whose listing does not say (``LeaseComment.editor`` is
+    # ``None``); ``""`` for nobody it can name; raises when it cannot be
+    # looked up. A provider with neither is trusted on the author alone.
 
 
 # -- what a read and a write answer ----------------------------------------------------
@@ -156,8 +308,11 @@ class LeaseRead:
 
     ``status`` is :data:`FOUND` (``lease`` is set), :data:`ABSENT` (the item has
     no ownership comment) or :data:`UNREADABLE` (the provider failed, or the
-    newest valid comment does not parse; ``reason`` says which). A caller treats
-    unreadable as "do not act".
+    newest comment that matters is damaged or was edited by somebody not
+    trusted; ``reason`` says which in words and ``code`` as one of the failure
+    codes). A caller treats unreadable as "do not act". ``transient`` is whether
+    reading again may answer differently: true for a provider failure, false
+    for a comment that somebody has to repair.
 
     ``cursor`` is what to pass as ``since`` to the next read: the latest change
     time the provider reported, so it is the provider's clock, never this
@@ -175,6 +330,8 @@ class LeaseRead:
     reason: str = ""
     full: bool = True
     cursor: str = ""
+    code: str = ""
+    transient: bool = False
 
     @property
     def found(self) -> bool:
@@ -278,9 +435,23 @@ def _changed_at(comment: LeaseComment) -> datetime:
     return _when(comment.updated or comment.created)
 
 
+def _is_number(text: str) -> bool:
+    """ASCII digits only: ``str.isdigit`` alone also accepts other scripts'."""
+    return text.isascii() and text.isdigit()
+
+
 def _newest_first(comment: LeaseComment) -> Tuple[datetime, int, str]:
-    serial = int(comment.id) if comment.id.isdigit() else 0
+    serial = int(comment.id) if _is_number(comment.id) else 0
     return (_changed_at(comment), serial, comment.id)
+
+
+def _edited(comment: LeaseComment) -> bool:
+    """Whether the provider's two times say the comment changed after it was
+    posted. A comment with either time missing cannot be told, and reads as
+    not edited: both ticket systems state both."""
+    if not comment.created or not comment.updated:
+        return False
+    return _when(comment.updated) != _when(comment.created)
 
 
 def _cursor(comments: Sequence[LeaseComment], floor: str = "") -> str:
@@ -301,11 +472,25 @@ def _error(exc: BaseException) -> str:
     return str(exc).strip() or exc.__class__.__name__
 
 
+@dataclass(frozen=True)
+class _Candidate:
+    """A comment that decides ownership when it is the newest of its kind:
+    with a ``lease`` it counts; without one it makes ownership unreadable."""
+
+    comment: LeaseComment
+    lease: Optional[Lease] = None
+    code: str = ""
+    reason: str = ""
+
+
 class LeaseStore:
     """The ownership lease of any work item on one ticket system."""
 
     def __init__(self, provider: LeaseProvider):
         self.provider = provider
+        # The comment this store last read as each item's lease: the one that
+        # is "damaged", not "a mention", when it stops being the form.
+        self._known: Dict[str, str] = {}
 
     # -- reading -----------------------------------------------------------------
 
@@ -329,9 +514,15 @@ class LeaseStore:
         valid ownership comment, and on a provider that cannot list by change
         time. ``LeaseRead.full`` says which was done.
 
+        ``known_comment_id`` also matters to a full read: it names the comment
+        that makes ownership unreadable when it is damaged (the module
+        docstring). Without one, the comment this store last read as the item's
+        lease is used.
+
         A malformed ``ref`` is the caller's mistake and raises :class:`ValueError`.
         """
         item = _item(ref)
+        known = str(known_comment_id or "") or self._known.get(item.ref, "")
         try:
             cheap = (
                 not full
@@ -340,11 +531,13 @@ class LeaseStore:
                 and self.provider.supports_since
             )
             if cheap:
-                found = self._changed(item, str(known_comment_id), str(since))
+                found = self._changed(item, known, str(since))
                 if found is not None:
                     return found
             comments = self.provider.list_comments(item)
-            return self._decide(item, comments, full=True, cursor=_cursor(comments))
+            return self._decide(
+                item, comments, full=True, cursor=_cursor(comments), known=known
+            )
         except Exception as exc:  # noqa: BLE001 — every failure is "unreadable"
             logger.debug("could not read the lease of %s: %s", item.ref, exc)
             return LeaseRead(
@@ -352,6 +545,8 @@ class LeaseStore:
                 reason=strings.t(
                     "core.lease.read-failed", ref=item.ref, error=_error(exc)
                 ),
+                code=str(getattr(exc, "code", "") or PROVIDER_FAILED),
+                transient=bool(getattr(exc, "transient", True)),
             )
 
     def _changed(
@@ -359,7 +554,7 @@ class LeaseStore:
     ) -> Optional[LeaseRead]:
         """The cheap read, or ``None`` when only a full read will do."""
         known = self.provider.get_comment(item, known_id)
-        if known is None or not self._counts(item, known):
+        if known is None or self._candidate(item, known, known_id) is None:
             return None
         changed = self.provider.list_comments(item, since=since)
         # The listing is the later of the two requests: its copy of the known
@@ -370,16 +565,49 @@ class LeaseStore:
             list(merged.values()),
             full=False,
             cursor=_cursor(changed, floor=since),
+            known=known_id,
         )
 
-    def _counts(self, item: WorkItemRef, comment: LeaseComment) -> bool:
-        """Marked, and by an author the provider's metadata lets us trust. An
-        author-less comment (a deleted account) counts for nothing."""
-        return (
-            ownership.is_marked(comment.body, self.provider.name)
-            and bool(comment.author)
-            and self.provider.is_trusted_author(item, comment.author)
-        )
+    def _trusted(self, item: WorkItemRef, account: str) -> bool:
+        """An account-less comment (a deleted account) is trusted for nothing.
+        May raise: the own-account question could not be answered."""
+        return bool(account) and self.provider.is_trusted_author(item, account)
+
+    def _last_editor(self, item: WorkItemRef, comment: LeaseComment) -> Optional[str]:
+        """Who edited ``comment`` last; ``None`` when it was never edited, or the
+        provider has no way to say (it is then trusted on its author). May raise."""
+        if not _edited(comment):
+            return None
+        if comment.editor is not None:
+            return comment.editor
+        lookup = getattr(self.provider, "last_editor", None)
+        return None if lookup is None else str(lookup(item, comment) or "")
+
+    def _candidate(
+        self, item: WorkItemRef, comment: LeaseComment, known: str
+    ) -> Optional[_Candidate]:
+        """What ``comment`` is to the lease; ``None`` for a comment that is
+        ignored (the module docstring gives the three rules). The provider is
+        asked about the author and the editor only for a comment that carries
+        the marker or is the known one. May raise."""
+        parsed = ownership.parse(comment.body, self.provider.name)
+        is_known = bool(known) and comment.id == known
+        if not (parsed.marked or is_known):
+            return None
+        if not self._trusted(item, comment.author):
+            return None
+        editor = self._last_editor(item, comment)
+        if editor is not None and not self._trusted(item, editor):
+            return _Candidate(
+                comment,
+                code=EDITED_BY_UNTRUSTED,
+                reason=_describe(EDITED_BY_UNTRUSTED, "", {"editor": editor}),
+            )
+        if parsed.lease is not None:
+            return _Candidate(comment, lease=parsed.lease)
+        if is_known and parsed.marked:
+            return _Candidate(comment, code=MALFORMED, reason=parsed.reason)
+        return None
 
     def _decide(
         self,
@@ -388,42 +616,48 @@ class LeaseStore:
         *,
         full: bool,
         cursor: str,
+        known: str = "",
     ) -> LeaseRead:
-        valid = sorted(
-            (c for c in comments if self._counts(item, c)),
-            key=_newest_first,
+        found = [self._candidate(item, c, known) for c in comments]
+        candidates = sorted(
+            (c for c in found if c is not None),
+            key=lambda candidate: _newest_first(candidate.comment),
             reverse=True,
         )
-        if not valid:
+        if not candidates:
             return LeaseRead(ABSENT, full=full, cursor=cursor)
-        newest, older = valid[0], valid[1:]
-        parsed = ownership.parse(newest.body, self.provider.name)
+        newest, older = candidates[0], candidates[1:]
         duplicates = tuple(
             LeaseCopy(
-                comment_id=c.id,
-                author=c.author,
-                updated=c.updated or c.created,
-                url=c.url,
-                lease=ownership.parse(c.body, self.provider.name).lease,
+                comment_id=c.comment.id,
+                author=c.comment.author,
+                updated=c.comment.updated or c.comment.created,
+                url=c.comment.url,
+                lease=c.lease,
             )
             for c in older
         )
+        if newest.lease is not None:
+            self._known[item.ref] = newest.comment.id
         return LeaseRead(
-            FOUND if parsed.lease is not None else UNREADABLE,
-            lease=parsed.lease,
-            comment_id=newest.id,
-            comment_url=newest.url,
-            author=newest.author,
-            updated=newest.updated or newest.created,
+            FOUND if newest.lease is not None else UNREADABLE,
+            lease=newest.lease,
+            comment_id=newest.comment.id,
+            comment_url=newest.comment.url,
+            author=newest.comment.author,
+            updated=newest.comment.updated or newest.comment.created,
             duplicates=duplicates,
-            reason=parsed.reason,
+            reason=newest.reason,
             full=full,
             cursor=cursor,
+            code=newest.code,
         )
 
     # -- writing -----------------------------------------------------------------
 
-    def create(self, ref: Ref, lease: Lease) -> WriteResult:
+    def create(
+        self, ref: Ref, lease: Lease, *, known_comment_id: Optional[str] = None
+    ) -> WriteResult:
         """Post the ownership comment of an item that has none.
 
         Reads first: when a valid ownership comment exists, nothing is posted and
@@ -431,9 +665,13 @@ class LeaseStore:
         caller then decides whether to :meth:`write`. After posting, reads again
         and reports :data:`WRITE_LOST` when the lease names another instance
         (two instances created at the same moment, and the other's is newer).
+
+        Nothing is posted either when the provider cannot say which account
+        the-loop's own is (:data:`WRITE_ERROR`): the new comment's author could
+        not be recognised afterwards, and every later check would post another.
         """
         item = _item(ref)
-        before = self.read(item, full=True)
+        before = self.read(item, full=True, known_comment_id=known_comment_id)
         if before.unreadable:
             return WriteResult(WRITE_ERROR, before, reason=before.reason)
         if not before.absent:
@@ -443,14 +681,24 @@ class LeaseStore:
                 reason=strings.t("core.lease.exists", ref=item.ref, owner=before.owner),
                 comment_id=before.comment_id,
             )
+        own_account = getattr(self.provider, "own_account", None)
         try:
+            if own_account is not None:
+                own_account(item)
             body = ownership.render(lease, self.provider.name)
             comment_id = str(self.provider.create_comment(item, body))
         except Exception as exc:  # noqa: BLE001 — reported, never raised
             return self._write_failed(item, before, exc)
         return self._confirm(item, lease, comment_id)
 
-    def write(self, ref: Ref, lease: Lease, *, expect_owner: str) -> WriteResult:
+    def write(
+        self,
+        ref: Ref,
+        lease: Lease,
+        *,
+        expect_owner: str,
+        known_comment_id: Optional[str] = None,
+    ) -> WriteResult:
         """Edit the ownership comment in place to state ``lease``.
 
         ``expect_owner`` is the owner the caller's decision was made on: its own
@@ -460,7 +708,7 @@ class LeaseStore:
         edit the result is :data:`WRITE_ABSENT`, and :meth:`create` is the call.
         """
         item = _item(ref)
-        before = self.read(item, full=True)
+        before = self.read(item, full=True, known_comment_id=known_comment_id)
         if before.unreadable:
             return WriteResult(WRITE_ERROR, before, reason=before.reason)
         if before.absent:
@@ -534,6 +782,89 @@ class LeaseStore:
 # -- GitHub ----------------------------------------------------------------------------
 
 
+# -- what is remembered about a client -------------------------------------------------
+
+#: How far a comment's change time and its last edit's time may differ and
+#: still be the same change (the two come from different GitHub APIs).
+_EDIT_SKEW = timedelta(seconds=5)
+#: How many comments' last editors one client remembers.
+_EDITORS_KEPT = 2048
+
+_MEMORY_LOCK = threading.Lock()
+#: The (provider, host) pairs whose own-account failure was already logged as a
+#: warning. Cleared for a pair when its lookup works again.
+_WARNED: Set[Tuple[str, str]] = set()
+
+
+def _memory(client: Any, kind: str) -> Dict[Any, Any]:
+    """What this process learned through ``client`` and need not ask again.
+
+    Kept on the client object, so it lives exactly as long as the credential
+    it was learned with: the clients are shared per configuration
+    (``GitHubClient.shared``), and the watcher, which builds a new provider
+    every cycle, still asks once.
+    """
+    with _MEMORY_LOCK:
+        store = getattr(client, "_lease_memory", None)
+        if not isinstance(store, dict):
+            store = {}
+            try:
+                setattr(client, "_lease_memory", store)
+            except Exception:  # noqa: BLE001 — a client that keeps nothing asks again
+                pass
+        return store.setdefault(kind, {})
+
+
+def _own_account(
+    client: Any, provider: str, host: str, lookup: Callable[[], Any]
+) -> str:
+    """The account the-loop's token belongs to on ``host``; raises
+    :data:`OWN_ACCOUNT_UNKNOWN` when the provider does not say.
+
+    Remembered once known: an account does not change under a token. A failure
+    is never remembered, and is logged as a warning once per host until a
+    lookup works again — a token that can never answer would otherwise say so
+    on every event.
+    """
+    known = _memory(client, "own-account")
+    found = str(known.get(host) or "")
+    if found:
+        return found
+    detail = ""
+    try:
+        found = str(lookup() or "")
+    except Exception as exc:  # noqa: BLE001 — every failure is "not known"
+        detail = _error(exc)
+    key = (provider, host)
+    if found:
+        known[host] = found
+        with _MEMORY_LOCK:
+            _WARNED.discard(key)
+        return found
+    with _MEMORY_LOCK:
+        first = key not in _WARNED
+        _WARNED.add(key)
+    (logger.warning if first else logger.debug)(
+        "cannot tell which %s account the-loop's token belongs to%s%s. Until it "
+        "can, an ownership comment by an account that is not in "
+        "routing.authorizedUsers cannot be told from the-loop's own, so "
+        "ownership reads as unreadable and no ownership comment is posted. If "
+        "the token can never answer this (a GitHub App installation token "
+        "cannot), use one that can. This is logged once, not per event.",
+        provider,
+        f" on {host}" if host else "",
+        f" ({detail})" if detail else "",
+    )
+    raise LeaseProviderError(detail, code=OWN_ACCOUNT_UNKNOWN, provider=provider)
+
+
+def _transient(exc: BaseException) -> bool:
+    """Whether a ticket system's failure may pass: no HTTP status (a timeout, a
+    refused connection), a rate limit, or a server error."""
+    status = getattr(exc, "status", None)
+    return not isinstance(status, int) or status == 429 or status >= 500
+
+
 def _authorized_entries(config: Optional[Mapping[str, Any]]) -> List[Any]:
     routing = (config or {}).get("routing")
     entries = routing.get("authorizedUsers") if isinstance(routing, Mapping) else None
@@ -562,12 +893,12 @@ class GitHubLeaseProvider:
             GitHubApiConfig.from_cli_config(config), timeout=timeout
         )
         self.authorized = set(resolve_authorized_users(_authorized_entries(config)))
-        self._viewers: Dict[str, str] = {}
 
-    @staticmethod
-    def _coordinates(ref: WorkItemRef) -> WorkItemRef:
+    def _coordinates(self, ref: WorkItemRef) -> WorkItemRef:
         if ref.provider != "github":
-            raise LeaseProviderError(f"{ref.ref} is not a GitHub work item")
+            raise LeaseProviderError(
+                code=WRONG_PROVIDER, ref=ref.ref, provider=self.name
+            )
         return ref
 
     @staticmethod
@@ -579,13 +910,14 @@ class GitHubLeaseProvider:
             created=found.created_at,
             updated=found.updated_at or found.created_at,
             url=found.url,
+            node_id=str(getattr(found, "node_id", "") or ""),
         )
 
     def _do(self, call: Any) -> Any:
         try:
             return call()
         except GitHubApiError as exc:
-            raise LeaseProviderError(str(exc)) from None
+            raise LeaseProviderError(str(exc), transient=_transient(exc)) from None
 
     def list_comments(self, ref: WorkItemRef, *, since: str = "") -> List[LeaseComment]:
         item = self._coordinates(ref)
@@ -598,7 +930,7 @@ class GitHubLeaseProvider:
 
     def get_comment(self, ref: WorkItemRef, comment_id: str) -> Optional[LeaseComment]:
         item = self._coordinates(ref)
-        if not str(comment_id).isdigit():
+        if not _is_number(str(comment_id)):
             return None
         found = self._do(
             lambda: self.client.get_issue_comment(
@@ -620,7 +952,9 @@ class GitHubLeaseProvider:
         )
         comment_id = str(made.get("id") or "")
         if not comment_id:
-            raise LeaseProviderError("GitHub answered without the new comment's id")
+            raise LeaseProviderError(
+                code=NO_COMMENT_ID, provider=self.name, transient=False
+            )
         return comment_id
 
     def edit_comment(self, ref: WorkItemRef, comment_id: str, body: str) -> None:
@@ -631,19 +965,53 @@ class GitHubLeaseProvider:
             )
         )
 
+    def own_account(self, ref: WorkItemRef) -> str:
+        """The login the token belongs to on ``ref``'s host. Raises when GitHub
+        does not say (``viewer_login`` answers ``""`` for every failure)."""
+        return _own_account(
+            self.client,
+            self.name,
+            ref.host,
+            lambda: self.client.viewer_login(ref.host),
+        )
+
     def is_trusted_author(self, ref: WorkItemRef, author: str) -> bool:
+        """The allow-list first — on GitHub the-loop usually posts as the
+        operator, an authorized login, and nothing is looked up (the handoff
+        record is admitted the same way). Only an author who is not on it is
+        compared with the token's own login, and that comparison raises rather
+        than answer "no" when the login cannot be read."""
         if not author:
             return False
         if author in self.authorized:
             return True
-        # The token's own login, per host and only once it is known: an
-        # unreadable login leaves the allow-list as the only test.
-        viewer = self._viewers.get(ref.host)
-        if not viewer:
-            viewer = self.client.viewer_login(ref.host)
-            if viewer:
-                self._viewers[ref.host] = viewer
-        return bool(viewer) and author == viewer
+        return author == self.own_account(ref)
+
+    def last_editor(self, ref: WorkItemRef, comment: LeaseComment) -> str:
+        """The login that last edited ``comment``; ``""`` when GitHub names
+        nobody (a deleted account).
+
+        The REST listing does not say, so the comment's GraphQL node is asked —
+        once per comment and change time, then remembered. An answer that is not
+        about this change (no edit recorded yet, or one at another time) is
+        not believed and raises: the edit may not have reached that API yet.
+        """
+        item = self._coordinates(ref)
+        known = _memory(self.client, "editors")
+        key = (item.host, item.owner, item.repo, comment.id, comment.updated)
+        if key in known:
+            return str(known[key])
+        if not comment.node_id:
+            raise LeaseProviderError(code=EDITOR_UNKNOWN)
+        editor, edited_at = self._do(
+            lambda: self.client.comment_last_editor(comment.node_id, host=item.host)
+        )
+        if not edited_at or abs(_when(edited_at) - _when(comment.updated)) > _EDIT_SKEW:
+            raise LeaseProviderError(code=EDITOR_UNKNOWN)
+        if len(known) >= _EDITORS_KEPT:
+            known.clear()
+        known[key] = str(editor or "")
+        return str(editor or "")
 
 
 # -- Jira ------------------------------------------------------------------------------
@@ -675,16 +1043,17 @@ class JiraLeaseProvider:
     def _key(self, ref: WorkItemRef) -> str:
         api = self.client.config
         if ref.provider != "jira":
-            raise LeaseProviderError(f"{ref.ref} is not a Jira work item")
+            raise LeaseProviderError(
+                code=WRONG_PROVIDER, ref=ref.ref, provider=self.name
+            )
         if not api.configured:
             raise LeaseProviderError(
-                f"{ref.ref} is a Jira work item, and integrations.jira is not "
-                "configured on this instance"
+                code=NOT_CONFIGURED, ref=ref.ref, provider=self.name
             )
         try:
             return issue_key_for(ref.ref, api)
         except JiraApiError as exc:
-            raise LeaseProviderError(str(exc)) from None
+            raise LeaseProviderError(str(exc), transient=False) from None
 
     @staticmethod
     def _comment(found: Any) -> LeaseComment:
@@ -695,13 +1064,16 @@ class JiraLeaseProvider:
             created=found.created,
             updated=found.updated or found.created,
             url=found.url,
+            # Jira states who updated a comment beside who wrote it; a comment
+            # that does not is edited by nobody the store can trust.
+            editor=str(getattr(found, "update_author_id", "") or ""),
         )
 
     def _do(self, call: Any) -> Any:
         try:
             return call()
         except JiraApiError as exc:
-            raise LeaseProviderError(str(exc)) from None
+            raise LeaseProviderError(str(exc), transient=_transient(exc)) from None
 
     def list_comments(self, ref: WorkItemRef, *, since: str = "") -> List[LeaseComment]:
         key = self._key(ref)
@@ -712,7 +1084,7 @@ class JiraLeaseProvider:
 
     def get_comment(self, ref: WorkItemRef, comment_id: str) -> Optional[LeaseComment]:
         key = self._key(ref)
-        if not str(comment_id).isdigit():
+        if not _is_number(str(comment_id)):
             return None
         found = self._do(lambda: self.client.comment(key, str(comment_id)))
         return self._comment(found) if found is not None else None
@@ -721,25 +1093,33 @@ class JiraLeaseProvider:
         key = self._key(ref)
         made = self._do(lambda: self.client.add_comment(key, body))
         if not made.id:
-            raise LeaseProviderError("Jira answered without the new comment's id")
+            raise LeaseProviderError(
+                code=NO_COMMENT_ID, provider=self.name, transient=False
+            )
         return str(made.id)
 
     def edit_comment(self, ref: WorkItemRef, comment_id: str, body: str) -> None:
         key = self._key(ref)
         self._do(lambda: self.client.edit_comment(key, str(comment_id), body))
 
+    def own_account(self, ref: WorkItemRef) -> str:
+        """The client's own account id. Raises when Jira does not say."""
+        return _own_account(
+            self.client,
+            self.name,
+            str(getattr(self.client.config, "site", "") or ""),
+            self.client.myself,
+        )
+
     def is_trusted_author(self, ref: WorkItemRef, author: str) -> bool:
+        """The allow-list first; an account that is not on it is compared with
+        the client's own, and that comparison raises rather than answer "no"
+        when the own account cannot be read."""
         if not author:
             return False
         if is_authorized_on("jira", author, self.principals):
             return True
-        try:
-            me = self.client.myself()
-        except JiraApiError as exc:
-            # Unreadable: the allow-list stays the only test (fail closed).
-            logger.debug("could not read the Jira account's own id: %s", exc)
-            return False
-        return bool(me) and author == me
+        return author == self.own_account(ref)
 
 
 # -- choosing one ----------------------------------------------------------------------

@@ -38,10 +38,32 @@ edited in place (R4.5). A saved or stood-down instance never writes.
 **The lock.** :meth:`OwnershipGuard.acting` holds the item's lock
 (:func:`the_loop.ownership_local.item_lock`) from the check until the caller's
 act is done, so ``checkpoint save`` cannot mark the item saved in between. A
-nested ``acting`` in the same thread reuses the admission and reads nothing. A
-caller that cannot wait for the lock (the event intake, while a worker is in the
-middle of a delivery for the same item) gets a decision made without it: the
-same reads, and no write of any kind — the next locked check does those.
+nested ``acting`` in the same thread reuses the admission and reads nothing.
+
+Three rules keep a long-held lock (``checkpoint save`` holds it for its whole
+run) from stalling or fooling anyone:
+
+* The local standing is read **before** the lock is waited for. A saved or
+  stood-down item is answered at once, without the lock: only ``checkpoint
+  resume`` ends either, and it takes the lock itself.
+* A caller whose lock did not come free in time is told ``UNREADABLE``
+  (:attr:`Decision.busy`): it was not confirmed, so it does not paste or write.
+* Only a caller that passes ``decide_only`` — the event intake, which must
+  never wait and whose answer only lets an event through to a worker that
+  checks again under the lock — gets a decision made without the lock: the
+  same reads, and no write of any kind.
+
+**A provider that fails.** A caller that asks for it (``retry``, the event
+worker) has a failed read tried again, a small bounded number of times, before
+the answer is ``UNREADABLE``: one 5xx must not cost a person's comment. Only a
+provider *failure* is retried; a damaged comment reads the same every time. A
+caller on a thread that must not wait passes ``deadline``, which bounds the
+whole read and retries nothing.
+
+**What is remembered of a refusal.** An item this instance holds nothing of
+and another instance owns has no local record to refuse from. The refusal is
+kept in this process for :data:`REFUSAL_SECONDS`, so a burst of events for it
+costs one read, not one each.
 
 Spec: docs/specs/issue-566/design.md § The ownership check and its lifecycle.
 """
@@ -57,12 +79,13 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Tuple, Union
 
-from .. import checkpoint_git, eventlog, ownership, ownership_local
+from .. import checkpoint_git, eventlog, ownership, ownership_local, strings
 from ..cli_config import DEFAULT_INSTANCE_NAME
 from ..ownership import Checkout, Lease
 from ..sessions.refs import origin_repository
 from ..sessions.registry import Session, SessionRegistry, WorkItemRef
-from .lease import LeaseRead, LeaseStore, store_for
+from .lease import TIMED_OUT, LeaseProviderError, LeaseRead, LeaseStore, store_for
+from .lease import UNREADABLE as READ_UNREADABLE
 
 logger = logging.getLogger("the-loop.ownership-guard")
 
@@ -106,9 +129,18 @@ DROP_REASONS: Dict[str, str] = {
 #: provider has no lease to read and is not guarded.
 LEASE_PROVIDERS = ("github", "jira")
 
-#: How long a daemon thread waits for an item's lock before it decides without
-#: it. ``checkpoint save`` holds the lock while it waits for running turns.
+#: How long a daemon thread waits for an item's lock before it gives up on the
+#: act. ``checkpoint save`` holds the lock while it waits for running turns.
 DEFAULT_LOCK_TIMEOUT = 120.0
+
+#: How long a refusal for an item this instance holds nothing of is remembered.
+REFUSAL_SECONDS = 60.0
+
+#: The pauses before each retry of a failed provider read, in seconds, and the
+#: time after which no further retry is started. Together they bound what a
+#: failing provider adds to one check.
+RETRY_PAUSES: Tuple[float, ...] = (1.0, 3.0)
+RETRY_BUDGET = 6.0
 
 #: Builds the lease store for one work item's ticket system.
 StoreFactory = Callable[[WorkItemRef], LeaseStore]
@@ -143,6 +175,9 @@ class Decision:
     read: Optional[LeaseRead] = field(default=None, compare=False, repr=False)
     #: Whether the item's lock was held. Without it nothing was written.
     locked: bool = True
+    #: ``UNREADABLE`` because the item's lock was not free in time: another
+    #: operation on the item is running, and ownership was not read at all.
+    busy: bool = False
 
     @property
     def act(self) -> bool:
@@ -179,9 +214,14 @@ class _Memo:
     #: Whether that read found an ownership comment, and the checkouts it listed.
     has_comment: bool = False
     checkouts: Tuple[Checkout, ...] = ()
-    #: The last ``ACT`` made on a provider read, and when (``time.monotonic``).
+    #: The last ``ACT`` made on a provider read, when (``time.monotonic``), and
+    #: what it was made for (an event's delivery id; ``""`` for nothing named).
     admitted: Optional[Decision] = None
     admitted_at: float = 0.0
+    admitted_for: str = ""
+    #: The last refusal of an item this instance holds nothing of, and when.
+    refused: Optional[Decision] = None
+    refused_at: float = 0.0
 
 
 _MEMOS: Dict[Tuple[str, str], _Memo] = {}
@@ -225,6 +265,8 @@ class OwnershipGuard:
         config: Union[Mapping[str, Any], Callable[[], Mapping[str, Any]], None] = None,
         branch_of: Optional[Callable[[str], Optional[str]]] = None,
         lock_timeout: float = DEFAULT_LOCK_TIMEOUT,
+        retry_pauses: Optional[Tuple[float, ...]] = None,
+        sleep: Callable[[float], None] = time.sleep,
     ):
         self.registry = registry
         self._instance = instance
@@ -236,6 +278,11 @@ class OwnershipGuard:
             self._stores = stores
         self._branch_of = branch_of or _default_branch_of
         self.lock_timeout = lock_timeout
+        # Read when the guard is built, so a test suite shortens one name.
+        self.retry_pauses = tuple(
+            RETRY_PAUSES if retry_pauses is None else retry_pauses
+        )
+        self._sleep = sleep
         # One default store per ticket system and config document: a provider
         # remembers the-loop's own login, which is a request to look up.
         self._default_stores: Dict[str, LeaseStore] = {}
@@ -292,6 +339,31 @@ class OwnershipGuard:
 
     # -- the check -----------------------------------------------------------------
 
+    def standing_refusal(self, ref: Ref, *, full: bool = False) -> Optional[Decision]:
+        """The refusal the local record alone gives, or ``None`` when it gives
+        none: no lock, no provider read.
+
+        A stood-down item is refused always. A saved one is refused unless
+        ``full`` is asked, because a full check is where a saved item learns
+        that another instance resumed it.
+        """
+        item = _as_ref(ref)
+        if item.provider not in LEASE_PROVIDERS:
+            return None
+        try:
+            record = ownership_local.load(self.registry, item)
+        except Exception:  # noqa: BLE001 — decided under the lock instead
+            logger.debug("could not read the standing of %s", item.ref, exc_info=True)
+            return None
+        me = self.instance
+        if record.standing == ownership_local.SAVED and not full:
+            return Decision(SAVED_HERE, item.ref, me, owner=me, locked=False)
+        if record.standing == ownership_local.STOOD_DOWN:
+            return Decision(
+                OWNED_ELSEWHERE, item.ref, me, owner=record.owner, locked=False
+            )
+        return None
+
     @contextmanager
     def acting(
         self,
@@ -302,23 +374,34 @@ class OwnershipGuard:
         refresh: bool = False,
         wait: Optional[float] = None,
         settle: bool = True,
+        decide_only: bool = False,
+        deadline: Optional[float] = None,
+        retry: bool = False,
+        token: str = "",
     ) -> Iterator[Decision]:
         """Check ``ref`` and hold its lock for the body of the ``with``.
 
         The body acts only when the decision says so (:attr:`Decision.act`).
 
         ``full`` reads every comment. ``fresh_for`` accepts an ``ACT`` this
-        process made on a provider read at most that many seconds ago — the
-        worker's check of an event the intake just checked; the local standing
-        is read again all the same, so a save in between is seen. ``refresh``
-        checks again inside a body that already holds an admission. ``wait`` is
-        how long to wait for the lock (default :attr:`lock_timeout`); when it
-        is not free in time the decision is made without it and
-        :attr:`Decision.locked` is false. ``settle=False`` decides only: it
-        neither creates a missing ownership comment nor compares the checkout
-        list, both of which run git. The event intake passes it, because it
-        runs on the ingress thread and the worker settles the same item a
-        moment later (:meth:`after_act`).
+        process made on a provider read at most that many seconds ago; with
+        ``token`` (an event's delivery id), only one made for the same token —
+        the worker's check of the event the intake just checked. The local
+        standing is read again all the same, so a save in between is seen.
+        ``refresh`` checks again inside a body that already holds an admission.
+
+        ``wait`` is how long to wait for the lock (default
+        :attr:`lock_timeout`). When it is not free in time the answer is
+        ``UNREADABLE`` with :attr:`Decision.busy` — unless ``decide_only`` is
+        passed, which makes the decision without the lock and writes nothing.
+        Only a caller that neither pastes nor writes on the answer passes it.
+
+        ``settle=False`` decides only: it neither creates a missing ownership
+        comment nor compares the checkout list, both of which run git.
+        ``deadline`` bounds the provider read to that many seconds, after which
+        the answer is ``UNREADABLE``; ``retry`` tries a failed provider read
+        again (the module docstring). The event intake passes ``decide_only``,
+        ``settle=False`` and a ``deadline``: it runs on the ingress thread.
 
         Never raises for a failed check: that is ``UNREADABLE``.
         """
@@ -326,7 +409,7 @@ class OwnershipGuard:
         key = self._key(item)
         held: Dict[Tuple[str, str], Decision] = _HELD.__dict__.setdefault("items", {})
         outer = held.get(key)
-        if outer is not None:
+        if outer is not None and (outer.locked or decide_only):
             # This thread was admitted for the item already, and holds its lock
             # when that admission does.
             if refresh:
@@ -336,9 +419,20 @@ class OwnershipGuard:
                     full=full,
                     fresh_for=0.0,
                     settle=settle,
+                    deadline=deadline,
+                    retry=retry,
                 )
             yield held[key]
             return
+        refusal = self.standing_refusal(item, full=full)
+        if refusal is not None:
+            yield refusal
+            return
+        if outer is not None:
+            # Admitted without the lock (the intake), and now about to paste or
+            # write: the lock is needed after all, and is not waited for — the
+            # outer caller chose not to wait.
+            wait = 0.0
         with ExitStack() as stack:
             locked = True
             try:
@@ -351,17 +445,41 @@ class OwnershipGuard:
                 )
             except ownership_local.ItemLockTimeout:
                 locked = False
-            decision = self._decide(
-                item, locked=locked, full=full, fresh_for=fresh_for, settle=settle
-            )
+            if not locked and not decide_only and item.provider in LEASE_PROVIDERS:
+                yield Decision(
+                    UNREADABLE,
+                    item.ref,
+                    self.instance,
+                    detail=strings.t("core.ownership-guard.busy", ref=item.ref),
+                    locked=False,
+                    busy=True,
+                )
+                return
+            if outer is not None and not refresh:
+                # The intake's own read, a moment ago on this thread; the
+                # standing was read again above.
+                decision = replace(outer, locked=locked)
+            else:
+                decision = self._decide(
+                    item,
+                    locked=locked,
+                    full=full,
+                    fresh_for=fresh_for,
+                    settle=settle,
+                    deadline=deadline,
+                    retry=retry,
+                    token=token,
+                )
             if decision.act:
-                # Also without the lock: what the body calls must not wait for
-                # a lock its own caller decided not to wait for.
+                # Also without the lock: a nested decide-only call reuses it.
                 held[key] = decision
             try:
                 yield decision
             finally:
-                held.pop(key, None)
+                if outer is not None:
+                    held[key] = outer
+                else:
+                    held.pop(key, None)
 
     def check(
         self,
@@ -375,7 +493,8 @@ class OwnershipGuard:
 
         For a caller that reports the answer, or that only wants the standing
         and the comment brought up to date. A caller that acts on the answer
-        uses :meth:`acting`.
+        uses :meth:`acting`. An item whose lock is not free in time is
+        ``UNREADABLE`` (:attr:`Decision.busy`), as there.
         """
         with self.acting(
             ref, full=full, fresh_for=fresh_for, refresh=True, wait=wait
@@ -456,9 +575,14 @@ class OwnershipGuard:
         full: bool,
         fresh_for: float,
         settle: bool = True,
+        deadline: Optional[float] = None,
+        retry: bool = False,
+        token: str = "",
     ) -> Decision:
         try:
-            return self._decide_unsafe(item, locked, full, fresh_for, settle)
+            return self._decide_unsafe(
+                item, locked, full, fresh_for, settle, deadline, retry, token
+            )
         except Exception as exc:  # noqa: BLE001 — a failed check is "do not act"
             logger.exception("the ownership check of %s failed", item.ref)
             return self._unreadable(item, str(exc) or exc.__class__.__name__, locked)
@@ -470,6 +594,9 @@ class OwnershipGuard:
         full: bool,
         fresh_for: float,
         settle: bool = True,
+        deadline: Optional[float] = None,
+        retry: bool = False,
+        token: str = "",
     ) -> Decision:
         me = self.instance
         if item.provider not in LEASE_PROVIDERS:
@@ -484,7 +611,7 @@ class OwnershipGuard:
                 # saved, so that it reads as stood down and not as saved (R7.6).
                 # Either way this instance stays silent, so a read that fails
                 # changes nothing.
-                taken = self._saved_item_taken(item, me)
+                taken = self._saved_item_taken(item, me, record)
                 if taken is not None:
                     return replace(taken, locked=locked)
             return Decision(SAVED_HERE, item.ref, me, owner=me, locked=locked)
@@ -493,24 +620,112 @@ class OwnershipGuard:
                 OWNED_ELSEWHERE, item.ref, me, owner=record.owner, locked=locked
             )
         memo = self._memo(item)
+        now = time.monotonic()
         recent = memo.admitted
         if (
             fresh_for > 0
             and recent is not None
             and recent.instance == me
-            and time.monotonic() - memo.admitted_at <= fresh_for
+            and (not token or memo.admitted_for == token)
+            and now - memo.admitted_at <= fresh_for
         ):
             return replace(recent, locked=locked)
         session = self.registry.find_by_work_item(item)
-        store = self.store(item)
+        refused = memo.refused
+        if (
+            not full
+            and session is None
+            and not record.known
+            and refused is not None
+            and refused.instance == me
+            and now - memo.refused_at <= REFUSAL_SECONDS
+        ):
+            # Nothing of the item is held here, so nothing is stood down from:
+            # the refusal just read stands for a short while.
+            return replace(refused, locked=locked)
         cheap = not full and bool(record.comment_id) and bool(memo.cursor)
-        read = store.read(
+        read = self._read(
             item,
             full=not cheap,
-            known_comment_id=record.comment_id if cheap else None,
+            known=record.comment_id or None,
             since=memo.cursor if cheap else None,
+            deadline=deadline,
+            retry=retry and locked,
         )
-        return self._from_read(item, read, record, session, locked, sync=settle)
+        return self._from_read(
+            item, read, record, session, locked, sync=settle, token=token
+        )
+
+    def _read(
+        self,
+        item: WorkItemRef,
+        *,
+        full: bool,
+        known: Optional[str],
+        since: Optional[str],
+        deadline: Optional[float],
+        retry: bool,
+    ) -> LeaseRead:
+        """One read of the lease, within ``deadline`` or with retries."""
+        store = self.store(item)
+
+        def once() -> LeaseRead:
+            return store.read(item, full=full, known_comment_id=known, since=since)
+
+        if deadline is not None:
+            return self._read_within(item, once, deadline)
+        started = time.monotonic()
+        read = once()
+        if not retry:
+            return read
+        tries = 1
+        for pause in self.retry_pauses:
+            if not (read.unreadable and read.transient):
+                return read
+            if time.monotonic() - started + pause > RETRY_BUDGET:
+                break
+            self._sleep(pause)
+            read = once()
+            tries += 1
+        if read.unreadable and read.transient:
+            logger.warning(
+                "could not read the ownership of %s after %d tries; not acting "
+                "on it now: %s",
+                item.ref,
+                tries,
+                read.reason,
+            )
+        return read
+
+    @staticmethod
+    def _read_within(
+        item: WorkItemRef, once: Callable[[], LeaseRead], deadline: float
+    ) -> LeaseRead:
+        """``once()``, or ``UNREADABLE`` when it has not answered in
+        ``deadline`` seconds. The read goes on in its own thread and its answer
+        is dropped: a read changes nothing on this machine."""
+        answer: List[LeaseRead] = []
+        worker = threading.Thread(
+            target=lambda: answer.append(once()),
+            daemon=True,
+            name=f"ownership-read-{item.slug}",
+        )
+        worker.start()
+        worker.join(max(0.0, deadline))
+        if answer:
+            return answer[0]
+        seconds = f"{deadline:g}"
+        logger.warning(
+            "the ownership of %s was not read within %ss; not acting on it now",
+            item.ref,
+            seconds,
+        )
+        return LeaseRead(
+            READ_UNREADABLE,
+            reason=str(LeaseProviderError(code=TIMED_OUT, seconds=seconds)),
+            code=TIMED_OUT,
+            transient=True,
+        )
 
     def _from_read(
         self,
@@ -521,9 +736,11 @@ class OwnershipGuard:
         locked: bool,
         *,
         sync: bool = True,
+        token: str = "",
     ) -> Decision:
         me = self.instance
         memo = self._memo(item)
+        memo.refused = None
         if read.unreadable:
             memo.admitted = None
             return Decision(
@@ -538,13 +755,15 @@ class OwnershipGuard:
                 # An item from before issue-566, or one whose first session
                 # start could not post: the instance that holds its session
                 # says so on the ticket.
-                return self._claim(item, session, me)
-            return self._admit(item, Decision(ACT, item.ref, me, read=read), locked)
+                return self._claim(item, session, me, token=token)
+            return self._admit(
+                item, Decision(ACT, item.ref, me, read=read), locked, token
+            )
         if read.owner != me:
             memo.admitted = None
             if tracked and locked:
                 self._stand_down(item, read, me)
-            return Decision(
+            refusal = Decision(
                 OWNED_ELSEWHERE,
                 item.ref,
                 me,
@@ -552,6 +771,9 @@ class OwnershipGuard:
                 read=read,
                 locked=locked,
             )
+            if not tracked:
+                memo.refused, memo.refused_at = refusal, time.monotonic()
+            return refusal
         if read.state != ownership.STATE_WORKING:
             # The ticket says this instance saved the item, and the local record
             # does not (it was lost, or never written): the ticket is the truth.
@@ -588,17 +810,21 @@ class OwnershipGuard:
             if again is not None:
                 return self._from_read(item, again, record, session, locked, sync=False)
         return self._admit(
-            item, Decision(ACT, item.ref, me, owner=me, read=read), locked
+            item, Decision(ACT, item.ref, me, owner=me, read=read), locked, token
         )
 
-    def _saved_item_taken(self, item: WorkItemRef, me: str) -> Optional[Decision]:
+    def _saved_item_taken(
+        self, item: WorkItemRef, me: str, record: ownership_local.OwnershipRecord
+    ) -> Optional[Decision]:
         """Stand down from an item this instance saved and another one now owns.
 
         ``None`` when the lease still names this instance, has no comment, or
         cannot be read: the item then stays saved here.
         """
         try:
-            read = self.store(item).read(item, full=True)
+            read = self.store(item).read(
+                item, full=True, known_comment_id=record.comment_id or None
+            )
         except Exception:  # noqa: BLE001 — a saved item stays saved and silent
             logger.exception("could not read the lease of saved item %s", item.ref)
             return None
@@ -607,10 +833,13 @@ class OwnershipGuard:
         self._stand_down(item, read, me)
         return Decision(OWNED_ELSEWHERE, item.ref, me, owner=read.owner, read=read)
 
-    def _admit(self, item: WorkItemRef, decision: Decision, locked: bool) -> Decision:
+    def _admit(
+        self, item: WorkItemRef, decision: Decision, locked: bool, token: str = ""
+    ) -> Decision:
         decision = replace(decision, locked=locked)
         memo = self._memo(item)
         memo.admitted, memo.admitted_at = decision, time.monotonic()
+        memo.admitted_for = token
         return decision
 
     def _stand_down(self, item: WorkItemRef, read: LeaseRead, me: str) -> None:
@@ -645,7 +874,9 @@ class OwnershipGuard:
 
     # -- writing the comment ----------------------------------------------------------
 
-    def _claim(self, item: WorkItemRef, session: Session, me: str) -> Decision:
+    def _claim(
+        self, item: WorkItemRef, session: Session, me: str, token: str = ""
+    ) -> Decision:
         """Create the ownership comment of an item this instance holds a session
         for. When one appeared meanwhile, decide from it instead."""
         memo = self._memo(item)
@@ -656,7 +887,9 @@ class OwnershipGuard:
             changed=ownership.now(),
             checkouts=tuple(self._checkouts(session) or ()),
         )
-        result = self.store(item).create(item, lease)
+        result = self.store(item).create(
+            item, lease, known_comment_id=record.comment_id or None
+        )
         if result.ok:
             read = result.read
             memo.cursor = (read.cursor if read else "") or memo.cursor
@@ -671,7 +904,7 @@ class OwnershipGuard:
             )
             logger.info("created the ownership comment of %s, naming %s", item.ref, me)
             return self._admit(
-                item, Decision(ACT, item.ref, me, owner=me, read=read), True
+                item, Decision(ACT, item.ref, me, owner=me, read=read), True, token
             )
         if result.read is not None and result.read.found:
             # Refused because one exists, or lost to a newer one: that comment
@@ -703,6 +936,8 @@ class OwnershipGuard:
                 checkouts=tuple(local),
             ),
             expect_owner=me,
+            known_comment_id=ownership_local.load(self.registry, item).comment_id
+            or None,
         )
         if result.ok:
             read = result.read

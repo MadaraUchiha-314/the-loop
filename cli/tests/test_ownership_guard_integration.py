@@ -190,6 +190,19 @@ def deliver(dispatcher, delivery, ref=REF):
         pass
 
 
+def refuse(dispatcher, delivery, reason, ref=REF):
+    """Hand one comment to the daemon and wait until its worker has refused it.
+
+    The intake reads no ticket for an ordinary event: the worker that takes
+    the event off its queue checks ownership, before the acknowledging
+    reaction, and settles it with ``reason``.
+    """
+    dispatcher.handle(comment_event(delivery, ref))
+    assert wait_until(lambda: dispatcher.delivery_outcome(delivery) == reason)
+    with ownership_local.item_lock(dispatcher.registry, ref, timeout=5):
+        pass
+
+
 def _recent(dispatcher, ref=REF):
     session = dispatcher.registry.find_by_work_item(ref)
     return session.recent_deliveries if session else []
@@ -288,13 +301,18 @@ def test_the_old_machine_stays_up_and_stands_down_at_its_next_event(
 
         take_over(ticket, "beta")
         writes = ticket.writes
-        alpha.handle(comment_event("c-2"))
+        refuse(alpha, "c-2", "not-owner")
 
         assert tmux_of(alpha).delivers == delivered
         assert reactions_of(alpha) == reactions
         assert ticket.writes == writes
         assert lease_of(ticket).owner == "beta"
-        assert not named(events, "dispatch.queued")[1:]
+        # The event reached the item's worker, which refused it before the
+        # acknowledging reaction; the two after it never leave the intake.
+        assert [q["delivery_id"] for q in named(events, "dispatch.queued")] == [
+            "c-1",
+            "c-2",
+        ]
         (drop,) = dropped(events, "not-owner")
         assert drop["work_item"] == REF and drop["delivery_id"] == "c-2"
         assert alpha.delivery_outcome("c-2") == "not-owner"
@@ -354,7 +372,7 @@ def test_ownership_cannot_be_read_so_nothing_is_delivered(tmp_path, ticket, even
         reactions = list(reactions_of(alpha))
 
         ticket.fail = RuntimeError("503 from the ticket system")
-        alpha.handle(comment_event("c-2"))
+        refuse(alpha, "c-2", "ownership-unreadable")
         assert alpha._deliver_assignment(ITEM, None, "do the next node") is False
 
         assert tmux_of(alpha).delivers == delivered
@@ -400,7 +418,7 @@ def test_a_second_ownership_comment_by_an_authorized_user_is_seen_at_the_next_ev
         ticket.post(REF, lease_body("beta"), "operator")
         delivered = list(tmux_of(alpha).delivers)
         calls = len(ticket.calls)
-        alpha.handle(comment_event("c-3"))
+        refuse(alpha, "c-3", "not-owner")
 
         assert tmux_of(alpha).delivers == delivered
         assert [name for name, _ in ticket.calls[calls:]] == [
@@ -841,7 +859,7 @@ def test_take_over_then_the_old_machine_starts_its_daemon_and_stands_down(
 
         calls, writes = len(ticket.calls), ticket.writes
         alpha.handle(comment_event("c-4", REF))
-        alpha.handle(comment_event("c-5", broken))
+        refuse(alpha, "c-5", "ownership-unreadable", broken)
         assert len(dropped(events, "not-owner")) == 1
         assert len(dropped(events, "ownership-unreadable")) == 1
         assert len(ticket.calls) == calls and ticket.writes == writes
@@ -957,7 +975,7 @@ def test_migration_old_state_a_file_without_the_ownership_section_is_checked_not
         assert ownership_local.standing(alpha.registry, REF) == ownership_local.OWNER
         assert ticket.writes == 0
 
-        alpha.handle(comment_event("c-2", OTHER))
+        refuse(alpha, "c-2", "not-owner", OTHER)
         record = ownership_local.load(alpha.registry, OTHER)
         assert (record.standing, record.owner) == (ownership_local.STOOD_DOWN, "beta")
         assert [ref for ref, _ in tmux_of(alpha).delivers] == [REF]

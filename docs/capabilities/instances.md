@@ -181,6 +181,13 @@ flowchart LR
 - WHEN an instance finds another instance named as the owner THEN it SHALL stand down:
   its sessions for the item are paused and it stays silent until `checkpoint resume`
   runs on it. Instances still never talk to each other; the ticket is what they share.
+  `checkpoint resume --all` SHALL NOT select an item the instance stood down from; such
+  an item is resumed by its ref.
+- `checkpoint save` SHALL NOT commit to or push the remote's default branch. `checkpoint
+  resume` SHALL use a pull request that the pushed `work-item-state.json` lists only
+  when it is on the work item's GitHub host and in the work item's own repository, a
+  declared repository, or the repository of a pull request this instance already holds
+  a record of for the item ([`checkpoint`](../cli/commands/checkpoint.md)).
 - Two instances that resume one saved item in the same second can both start. The one
   whose write came first SHALL stand down at its next check. This risk is accepted
   (decision-160).

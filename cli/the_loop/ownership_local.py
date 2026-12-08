@@ -36,7 +36,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterator, Mapping, Optional, Tuple, Union
 
-from . import runlock
+from . import runlock, strings
 from .sessions import SessionRegistry, WorkItemRef
 from .sessions.registry import OWNERSHIP
 from .state import layout_from_config
@@ -363,15 +363,27 @@ class ItemLockTimeout(TimeoutError):
 
     Another operation on the same item — in this process or another — still
     holds it. The caller reports that and stops; it never proceeds unlocked.
+
+    It carries what happened as data — :attr:`reason`, :attr:`ref`,
+    :attr:`timeout`, :attr:`path` — and ``str()`` renders the sentence from the
+    strings catalogue, at the moment it is shown.
     """
+
+    #: The code a caller records or branches on.
+    reason = "item-lock-timeout"
 
     def __init__(self, ref: str, timeout: float, path: Union[str, Path]):
         self.ref = ref
         self.timeout = timeout
         self.path = Path(path)
-        super().__init__(
-            f"another operation on {ref} still holds its lock after "
-            f"{timeout:g}s ({self.path})"
+        super().__init__(self.reason, ref, timeout, str(self.path))
+
+    def __str__(self) -> str:
+        return strings.t(
+            "ownership.lock.timeout",
+            ref=self.ref,
+            seconds=f"{self.timeout:g}",
+            path=str(self.path),
         )
 
 

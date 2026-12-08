@@ -27,12 +27,31 @@ and the parser read the same text. On Jira, which has no hidden text, both
 markers are the bracketed sentinels the-loop's other markers take there
 (:mod:`the_loop.jiraformat`).
 
-The grammar is strict, and a marked comment that does not fit it is
-**unreadable**, never guessed at: the owner must be an instance name
+**What is an ownership comment.** A comment whose WHOLE body is the form
+:func:`render` writes: the heading, an empty line, ``Owner``, ``State`` and
+``Changed`` in that order, any number of ``Checkout`` lines, an empty line, and
+the-loop's attribution with the two markers. Nothing before, nothing between,
+nothing after but white space; line endings may be ``\r\n``. The values are
+strict too: the owner must be an instance name
 (:data:`the_loop.instance.NAME_RE`), the state one of two words, the time a UTC
-second, each checkout's label one of two closed forms. A repository and a branch
-are kept as the text they are; whether git may be given them is decided where
-they are used.
+second in ASCII digits, each checkout's label one of two closed forms. A
+repository and a branch are kept as the text they are; whether git may be given
+them is decided where they are used.
+
+A body that carries the marker and is not that form — the comment quoted in a
+code fence, prose added under the fields, a field stated twice — is **not an
+ownership comment**: :func:`parse` answers ``marked`` with no lease, and the
+lease store ignores it. Otherwise an authorized person who quotes the comment in
+a reply, or a session that pastes its source, would post a newer "ownership
+comment" and change the owner, or make ownership unreadable for every instance,
+without meaning to. There is one exception, and it is the store's
+(:mod:`the_loop.core.lease`): the comment an instance last read as the lease,
+known by its id, is **unreadable** when it stops being the form, because that is
+the real comment damaged and not a mention of it. Nothing is ever guessed from a
+body that is not the form.
+
+Work is bounded: a body longer than :data:`MAX_BODY` characters is never split
+or matched, only searched for the marker.
 
 The data model is the whole of what the comment may hold (R4.6): there is no
 field for a filesystem path, a host name, a harness conversation id, a tmux
@@ -47,7 +66,13 @@ from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 
 from . import strings
-from .authz import mark_self_authored, mark_self_authored_on_jira
+from .authz import (
+    JIRA_SELF_ATTRIBUTION,
+    SELF_COMMENT_ATTRIBUTION,
+    SELF_COMMENT_MARKER,
+    mark_self_authored,
+    mark_self_authored_on_jira,
+)
 from .instance import NAME_RE
 
 __all__ = [
@@ -56,6 +81,7 @@ __all__ = [
     "JIRA_OWNERSHIP_MARKER",
     "LABEL_WORK_ITEM",
     "Lease",
+    "MAX_BODY",
     "MAX_CHECKOUTS",
     "OWNERSHIP_MARKER",
     "Parsed",
@@ -85,18 +111,27 @@ FIELDS = ("Owner", "State", "Changed", "Checkout")
 
 #: A checkout's label for the work item's own checkout.
 LABEL_WORK_ITEM = "work item"
-_LABEL_PR = re.compile(r"^PR #([1-9][0-9]{0,9})$")
+_LABEL_PR = re.compile(r"^PR #([1-9][0-9]{0,9})$", re.ASCII)
 
 #: More checkout lines than this is not a comment the-loop wrote.
 MAX_CHECKOUTS = 64
 
+#: A longer body is not an ownership comment and is not parsed. The longest one
+#: :func:`render` can write is far shorter, and both ticket systems cap a
+#: comment near this size.
+MAX_BODY = 64 * 1024
+
 _SEPARATOR = " | "
 _TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
-_TIME_RE = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+# ASCII digits only: ``\d`` also matches the digits of other scripts, which
+# ``strptime`` would then read as a time.
+_TIME_RE = re.compile(
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$", re.ASCII
+)
 #: A repository or branch as the comment can carry it: one run of printable,
 #: non-space characters. Not a judgement of the name (see the module docstring).
 _NAME = re.compile(r"^[^\s\x00-\x1f\x7f]+$")
-_FIELD_LINE = re.compile(rf"^(?:{'|'.join(FIELDS)}):")
+_FIELD_LINE = re.compile(rf"^(?:{'|'.join(FIELDS)}):", re.ASCII)
 #: Every ASCII punctuation character: Markdown lets each be backslash-escaped.
 _PUNCTUATION = re.compile(r"([!-/:-@\[-`{-~])")
 
@@ -138,9 +173,11 @@ class Lease:
 class Parsed:
     """What :func:`parse` made of a comment body.
 
-    ``marked`` false: not an ownership comment. ``marked`` with a ``lease``: one
-    that reads. ``marked`` without: **unreadable**, and ``reason`` says why in
-    words that never repeat the comment's own text.
+    ``lease`` set: the body is an ownership comment, whole, and this is what it
+    states. ``marked`` without a lease: the body carries the marker on a line
+    of its own and is not the form — a quotation, a damaged comment — and
+    ``reason`` says how, in words that never repeat the comment's own text.
+    ``marked`` false: the marker is not there at all.
     """
 
     marked: bool
@@ -149,6 +186,8 @@ class Parsed:
 
     @property
     def unreadable(self) -> bool:
+        """Marked, and not the form. Whether that makes *ownership* unreadable
+        is the lease store's rule (the module docstring)."""
         return self.marked and self.lease is None
 
 
@@ -177,8 +216,9 @@ def _markers(provider: str) -> Tuple[str, ...]:
 def is_marked(body: Optional[str], provider: str = "github") -> bool:
     """Whether ``body`` carries the ownership marker on a line of its own.
 
-    A quoted marker (``> <!-- … -->``) or one inside a sentence marks nothing: a
-    reply that quotes the comment is not a second ownership comment.
+    A quoted marker (``> <!-- … -->``) or one inside a sentence marks nothing.
+    A marked body is an ownership comment only when :func:`parse` reads a lease
+    from it.
     """
     markers = _markers(provider)
     return any(line in markers for line in _lines(body))
@@ -225,32 +265,54 @@ def _bad_value(field: str) -> Parsed:
     )
 
 
+def _not_the_form() -> Parsed:
+    return Parsed(marked=True, reason=strings.t("ownership.unreadable.form"))
+
+
+def _endings(provider: str) -> Tuple[Tuple[str, ...], ...]:
+    """The lines that may close the comment, after the last field.
+
+    On GitHub one: the attribution and the two hidden markers, as
+    :func:`render` writes them. A Jira body is read back through
+    :mod:`the_loop.jiraformat`, with the ownership marker hidden again when
+    the-loop's own account wrote the comment and left as the sentinel otherwise.
+    """
+    if provider == "jira":
+        return tuple(
+            ("", marker, "", JIRA_SELF_ATTRIBUTION) for marker in _markers(provider)
+        )
+    return (("", SELF_COMMENT_ATTRIBUTION, SELF_COMMENT_MARKER, OWNERSHIP_MARKER),)
+
+
 def parse(body: Optional[str], provider: str = "github") -> Parsed:
     """``body`` as an ownership comment read from ``provider``.
 
-    The fields are one block of lines: ``Owner``, ``State``, ``Changed``, then
-    any number of ``Checkout`` lines, ended by an empty line. The heading above
-    the block and the attribution below it are for people and are not read. A
-    field line anywhere outside the block makes the comment unreadable, so no
-    second statement of the owner can sit further down.
+    A lease only when the whole body is the rendered form (the module
+    docstring): the heading on the first line, an empty line, ``Owner``,
+    ``State``, ``Changed``, the ``Checkout`` lines, then exactly one of
+    :func:`_endings`. Trailing white space is allowed, on a line and at the
+    end; nothing else is. One pass over the lines of a body no longer than
+    :data:`MAX_BODY`.
     """
-    if not is_marked(body, provider):
+    text = body or ""
+    if len(text) > MAX_BODY:
+        marked = any(marker in text for marker in _markers(provider))
+        return Parsed(
+            marked=marked,
+            reason=strings.t("ownership.unreadable.form") if marked else "",
+        )
+    lines = _lines(text)
+    markers = _markers(provider)
+    if not any(line in markers for line in lines):
         return Parsed(marked=False)
-    lines = _lines(body)
-    start = next(
-        (i for i, line in enumerate(lines) if _value(line, FIELDS[0]) is not None),
-        None,
-    )
-    if start is None:
-        return _missing(FIELDS[0])
-    end = next((i for i in range(start, len(lines)) if not lines[i]), len(lines))
-    if any(_FIELD_LINE.match(line) for line in lines[:start] + lines[end:]):
-        return Parsed(marked=True, reason=strings.t("ownership.unreadable.repeated"))
-    block = lines[start:end]
+    while lines and not lines[-1]:
+        lines.pop()
+    if len(lines) < 2 or lines[0] != strings.t("ownership.comment.heading") or lines[1]:
+        return _not_the_form()
 
     values: List[str] = []
-    for position, field in enumerate(FIELDS[:3]):
-        value = _value(block[position], field) if position < len(block) else None
+    for position, field in enumerate(FIELDS[:3], start=2):
+        value = _value(lines[position], field) if position < len(lines) else None
         if value is None:
             return _missing(field)
         values.append(value)
@@ -262,17 +324,25 @@ def parse(body: Optional[str], provider: str = "github") -> Parsed:
     if not _time_ok(changed):
         return _bad_value(FIELDS[2])
 
-    if len(block) - 3 > MAX_CHECKOUTS:
-        return _bad_value(FIELDS[3])
     checkouts: List[Checkout] = []
-    for line in block[3:]:
-        value = _value(line, FIELDS[3])
-        if value is None:
-            return Parsed(marked=True, reason=strings.t("ownership.unreadable.line"))
-        checkout = _checkout(value)
+    end = 5
+    while end < len(lines) and _value(lines[end], FIELDS[3]) is not None:
+        if len(checkouts) >= MAX_CHECKOUTS:
+            return _bad_value(FIELDS[3])
+        checkout = _checkout(_value(lines[end], FIELDS[3]) or "")
         if checkout is None:
             return _bad_value(FIELDS[3])
         checkouts.append(checkout)
+        end += 1
+    rest = tuple(lines[end:])
+    if rest not in _endings(provider):
+        if any(_FIELD_LINE.match(line) for line in rest):
+            return Parsed(
+                marked=True, reason=strings.t("ownership.unreadable.repeated")
+            )
+        if rest and rest[0]:
+            return Parsed(marked=True, reason=strings.t("ownership.unreadable.line"))
+        return _not_the_form()
     return Parsed(marked=True, lease=Lease(owner, state, changed, tuple(checkouts)))
 
 

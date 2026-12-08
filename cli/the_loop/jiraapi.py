@@ -408,6 +408,10 @@ class JiraComment:
     #: When it last changed, as Jira states it; equal to ``created`` until an
     #: edit (issue-566: which of two ownership comments is the newer).
     updated: str = ""
+    #: Who changed it last (Jira's ``updateAuthor``), in the form ``author_id``
+    #: takes; ``""`` when Jira names nobody. The author proves nothing about a
+    #: body somebody else edited.
+    update_author_id: str = ""
     #: Whether the-loop wrote it: a self-marker in the body, or the author is the
     #: service account (:meth:`JiraClient.comments`).
     is_self: bool = False
@@ -586,8 +590,10 @@ class JiraClient:
     ) -> JiraComment:
         author = raw.get("author") or {}
         author_id = str(author.get("accountId") or author.get("key") or "")
+        updater = raw.get("updateAuthor") or {}
         comment_id = str(raw.get("id") or "")
         return JiraComment(
+            update_author_id=str(updater.get("accountId") or updater.get("key") or ""),
             id=comment_id,
             author_id=author_id,
             body_md=self._markdown(raw.get("body"), markers=markers),

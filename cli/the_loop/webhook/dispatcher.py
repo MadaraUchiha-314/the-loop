@@ -237,7 +237,11 @@ SETTLED_CI = (REASON_NOT_ACTIONABLE, REASON_EXHAUSTED, REASON_REVIEW_LOOP)
 # An event the ownership guard refused (issue-566): this instance saved the work
 # item, another instance owns it, or ownership could not be read. Final and
 # silent — no reaction, no reply (R5.2, R7.4), and nothing replayed after a
-# resume (R5.7) — so none of them has an ACK_STATES entry. Kept beside
+# resume (R5.7) — so none of them has an ACK_STATES entry. "Could not be read"
+# is final too: released, the poller would forward the comment again until its
+# retries are spent and then post its give-up comment, a write on a ticket this
+# instance could not confirm it owns. The worker's read is retried first
+# instead (`_if_owned`). Kept beside
 # SETTLED_OUTCOMES rather than in it: that tuple is the vocabulary of what the
 # dispatcher itself decided, and these are the guard's reasons.
 SETTLED_OWNERSHIP = ("item-saved", "not-owner", "ownership-unreadable")
@@ -245,6 +249,9 @@ SETTLED_OWNERSHIP = ("item-saved", "not-owner", "ownership-unreadable")
 #: is about to dispatch. Past it — a queue that backed up — the worker reads
 #: the ticket again.
 OWNERSHIP_FRESH_SECONDS = 15.0
+#: The most the intake's own ownership read may take. The intake runs on the
+#: thread that answers the webhook, and GitHub gives a delivery ten seconds.
+OWNERSHIP_INTAKE_SECONDS = 5.0
 SETTLED_OUTCOMES = (
     SETTLED_SUPPRESSED
     + (
@@ -1172,36 +1179,78 @@ class Dispatcher:
             return "awaiting-start"
         return ""
 
-    # -- ownership (issue-566) ----------------------------------------------------
+    # -- may this instance act on the event's work items? ----------------------------
+    #
+    # Asked twice for an event. The intake (`_admit`) drops what the local
+    # record already refuses and, only when the intake itself is about to act,
+    # reads the ticket. The worker (`_if_owned`) reads the ticket under the
+    # item's lock before the acknowledging reaction: that check is the gate
+    # for every delivery, start and respawn.
+
+    def _acts_at_intake(self, routed: RoutedEvent) -> bool:
+        """Whether the intake does something for this event before a worker
+        would: rings a quiz gate, records a quiz as taken, closes a session and
+        its graph on a close event, or re-opens a closed item.
+
+        A control command acts at intake too; :meth:`_handle_owned` asks for it
+        by name (``untracked``), once it has parsed one. Every other event is
+        only matched and queued here, and the worker that takes it checks
+        ownership before it does anything a person or a session can see.
+        """
+        if routed.event in (QUIZ_ATTESTATION_EVENT, QUIZ_TAKEN_EVENT):
+            return True
+        return routed.event in _CLOSE_EVENTS and routed.action in ("closed", "reopened")
 
     def _admit(
         self, routed: RoutedEvent, locks: ExitStack, untracked: bool = False
     ) -> Optional[RoutedEvent]:
-        """Ask the ownership guard about every work item ``routed`` is for.
+        """Decide, for every work item ``routed`` is for, whether the intake
+        goes on with it.
 
         Returns the event to go on with — without the items this instance may
         not act on — or ``None`` when none is left; the event is then recorded
         as dropped and settled, silently. An item is the record that owns the
         ref: a pull request's event is its work item's.
 
-        Only an item this instance has something of is asked about (a live
-        session, or a recorded standing), so an event for a work item it never
-        touched costs no provider read here; a session start for one is checked
-        on the spawn path. ``untracked`` asks about every item.
+        **No provider call for an ordinary event.** An item this instance saved
+        or stood down from is dropped on the local record alone; any other item
+        goes on, and its worker reads the ticket. The intake runs on the thread
+        that answers the webhook, and a paginated listing with a 30-second
+        timeout per request does not belong there.
 
-        The lock of each admitted item is entered into ``locks``. It is taken
-        without waiting: while a worker is mid-delivery for the same item the
-        guard decides without it, and this call never blocks an ingress.
+        **One bounded read when the intake itself acts** (:meth:`_acts_at_intake`,
+        or ``untracked`` for a control command, which is asked about every
+        item, held here or not). The read is given
+        :data:`OWNERSHIP_INTAKE_SECONDS` and fails closed: no answer in time is
+        a refusal. An item this instance has nothing of is still not asked
+        about unless ``untracked``.
+
+        The lock of each item read this way is entered into ``locks`` when it
+        is free, and never waited for: while a worker is mid-delivery for the
+        same item the decision is made without it, which is allowed here and
+        nowhere else — what the intake then does that pastes or writes under
+        the guard asks for the lock again.
         """
+        acts = untracked or self._acts_at_intake(routed)
         decisions: Dict[str, Optional[OwnershipDecision]] = {}
         kept: List[WorkItemRef] = []
         for item in routed.work_items:
             owner = self.registry.record_owning(item)
             subject = owner.work_item if owner is not None else item
             if subject.ref not in decisions:
-                if untracked or owner is not None or self.ownership.tracks(subject):
+                refusal = self.ownership.standing_refusal(subject)
+                if refusal is not None or not acts:
+                    decisions[subject.ref] = refusal
+                elif untracked or owner is not None or self.ownership.tracks(subject):
                     decisions[subject.ref] = locks.enter_context(
-                        self.ownership.acting(subject, wait=0, settle=False)
+                        self.ownership.acting(
+                            subject,
+                            wait=0,
+                            settle=False,
+                            decide_only=True,
+                            deadline=OWNERSHIP_INTAKE_SECONDS,
+                            token=routed.delivery_id or "",
+                        )
                     )
                 else:
                     decisions[subject.ref] = None
@@ -1245,15 +1294,28 @@ class Dispatcher:
         routed: Optional[RoutedEvent],
         act: Callable[[], Any],
         refused: Any = False,
+        for_event: bool = False,
     ) -> Any:
         """Run ``act`` holding ``work_item``'s lock, when the guard allows it.
 
         The guard for a start, a respawn and a paste. Inside a worker that was
         already admitted for the item this reads nothing and takes no lock a
         second time. ``refused`` is what the caller's caller gets otherwise.
+
+        ``for_event`` is the worker's own check of the event it took off its
+        queue: it reads the ticket unless the intake read it for this very
+        delivery a moment ago, and a provider that fails is asked again a few
+        times before the event is dropped as unreadable — a dropped event is
+        final, so one 5xx must not cost a person's comment.
         """
+        token = (routed.delivery_id or "") if routed is not None else ""
         with self.ownership.acting(
-            work_item, fresh_for=OWNERSHIP_FRESH_SECONDS
+            work_item,
+            # Without a delivery id there is nothing to tell the intake's read
+            # of this event from an older one: read again.
+            fresh_for=0.0 if for_event and not token else OWNERSHIP_FRESH_SECONDS,
+            retry=for_event,
+            token=token if for_event else "",
         ) as decision:
             if decision.act:
                 return act()
@@ -1371,9 +1433,10 @@ class Dispatcher:
 
         # The ownership guard (issue-566): before the quiz doorbells, the
         # control commands and every reaction below. An event for a work item
-        # this instance saved, or that another instance owns, ends here — no
-        # reaction, no reply, no session — and the locks of the items it may
-        # act on are held until this call returns.
+        # this instance saved or stood down from ends here — no reaction, no
+        # reply, no session — on the local record alone; the ticket is read
+        # here only when the intake itself is about to act (`_admit`). The
+        # locks it took are held until this call returns.
         with ExitStack() as locks:
             admitted = self._admit(routed, locks)
             if admitted is not None:
@@ -4223,6 +4286,7 @@ class Dispatcher:
                     WorkItemRef.parse(key),
                     routed,
                     lambda: self._work(key, routed, spawn),
+                    for_event=True,
                 )
             except Exception:  # noqa: BLE001 — a worker never dies on one event
                 logger.exception("the worker for %s failed on an event", key)

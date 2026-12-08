@@ -32,12 +32,14 @@ import logging
 import os
 import re
 import tempfile
+import threading
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Any, Dict, List, Optional, Union
+from typing import Callable, Any, Dict, Iterator, List, Optional, Union
 
-from .. import eventlog
+from .. import eventlog, runlock
 from .refs import (  # noqa: F401 — re-exported: callers import these from here
     DEFAULT_GITHUB_HOST,
     is_github_host,
@@ -46,6 +48,10 @@ from .refs import (  # noqa: F401 — re-exported: callers import these from her
 )
 
 logger = logging.getLogger("the-loop.sessions")
+
+# One thread of this process at a time merges a record: `flock` excludes other
+# processes, and a thread lock in front spares each thread a wait on the file.
+_MERGE_LOCK = threading.Lock()
 
 # How many processed delivery ids each session keeps (restart-surviving dedup).
 _RECENT_DELIVERIES_CAP = 50
@@ -527,16 +533,48 @@ class SessionRegistry:
                 pass
             raise
 
+    @contextmanager
+    def _merging(self) -> Iterator[None]:
+        """Hold the registry's write lock for one read-merge-replace of a record.
+
+        A record has two writers that each own a part of it — the sessions
+        (:meth:`_write`) and a carried section (:meth:`write_section`) — and
+        each rewrites the whole file, keeping the other's part as it reads it.
+        Without a lock around "read the other part, write the file" a session
+        transition and a standing written at the same moment lose one of the
+        two. This lock makes that step atomic, across threads and processes.
+
+        It is an ``flock`` on the registry directory itself, so it adds no
+        file. It is a leaf: held for one small read and one rename, never
+        while anything else is waited for, and no other lock is taken under
+        it — so it cannot deadlock with the work item's own lock, which a
+        caller may or may not hold and which is held for much longer.
+        """
+        self.root.mkdir(parents=True, exist_ok=True)
+        with _MERGE_LOCK:
+            if not runlock.HAVE_FLOCK:
+                yield
+                return
+            fd = os.open(str(self.root), os.O_RDONLY)
+            try:
+                runlock.fcntl.flock(fd, runlock.fcntl.LOCK_EX)
+                yield
+            finally:
+                os.close(fd)  # closing the descriptor releases the lock
+
     def _write(self, session: Session) -> None:
         path = self._path_for(session.work_item)
         payload = session.record_dict()
-        # A Session knows nothing of the carried sections, so a transition that
-        # rewrote the file from one alone would un-save a saved item (issue-566).
-        existing = self._raw(path) or {}
-        for name in CARRIED_SECTIONS:
-            if isinstance(existing.get(name), dict):
-                payload[name] = existing[name]
-        self._write_json(path, payload)
+        with self._merging():
+            # A Session knows nothing of the carried sections, so a transition
+            # that rewrote the file from one alone would un-save a saved item.
+            # Read here, under the lock, so a section written a moment ago is
+            # the one carried.
+            existing = self._raw(path) or {}
+            for name in CARRIED_SECTIONS:
+                if isinstance(existing.get(name), dict):
+                    payload[name] = existing[name]
+            self._write_json(path, payload)
 
     def _raw(self, path: Path) -> Optional[dict]:
         """The file as written, or ``None`` when it is absent or unreadable."""
@@ -559,7 +597,7 @@ class SessionRegistry:
             logger.warning("skipping unreadable registry file %s: %s", path, exc)
             return None
 
-    # -- sections beside the sessions (issue-566) --------------------------------
+    # -- the parts of a record that are not sessions: read one, replace one --------
 
     def section(
         self, work_item: Union[str, WorkItemRef], name: str
@@ -582,7 +620,8 @@ class SessionRegistry:
     ) -> None:
         """Set one carried section, or remove it with ``None``.
 
-        The sessions are left exactly as they are on disk. A work item with no
+        The sessions are left exactly as they are on disk at the moment of the
+        write (:meth:`_merging`). A work item with no
         record gets one that holds the section and no session, and a record
         left with neither is deleted rather than kept as an empty husk.
         """
@@ -590,22 +629,31 @@ class SessionRegistry:
             raise ValueError(f"{name!r} is not a carried section of a session record")
         item = _as_ref(work_item)
         path = self._path_for(item)
-        record = self._raw(path)
-        if record is None:
+        if value is None and not path.exists():
+            return  # nothing to remove, and no directory is made for it
+        # The sessions are read under the lock, so a transition written a
+        # moment ago is the one kept.
+        with self._merging():
+            record = self._raw(path)
+            if record is None:
+                if value is None:
+                    return
+                record = {
+                    "version": RECORD_VERSION,
+                    "workItem": item.ref,
+                    "sessions": {},
+                }
             if value is None:
-                return
-            record = {"version": RECORD_VERSION, "workItem": item.ref, "sessions": {}}
-        if value is None:
-            if record.pop(name, None) is None:
-                return
-            if record.get("sessions") == {} and not any(
-                section in record for section in CARRIED_SECTIONS
-            ):
-                path.unlink(missing_ok=True)
-                return
-        else:
-            record[name] = dict(value)
-        self._write_json(path, record)
+                if record.pop(name, None) is None:
+                    return
+                if record.get("sessions") == {} and not any(
+                    section in record for section in CARRIED_SECTIONS
+                ):
+                    path.unlink(missing_ok=True)
+                    return
+            else:
+                record[name] = dict(value)
+            self._write_json(path, record)
 
     # -- public API (design.md §1) ----------------------------------------------
 
