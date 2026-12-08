@@ -456,6 +456,15 @@ class OwnershipGuard:
         # The two silent standings are this machine's own doing and only
         # `checkpoint resume` here ends them, so the ticket is not asked.
         if record.standing == ownership_local.SAVED:
+            if full and locked:
+                # A full read is a daemon start or an on-demand check: the moment
+                # to learn that another instance resumed the item this one
+                # saved, so that it reads as stood down and not as saved (R7.6).
+                # Either way this instance stays silent, so a read that fails
+                # changes nothing.
+                taken = self._saved_item_taken(item, me)
+                if taken is not None:
+                    return replace(taken, locked=locked)
             return Decision(SAVED_HERE, item.ref, me, owner=me, locked=locked)
         if record.standing == ownership_local.STOOD_DOWN:
             return Decision(
@@ -559,6 +568,22 @@ class OwnershipGuard:
         return self._admit(
             item, Decision(ACT, item.ref, me, owner=me, read=read), locked
         )
+
+    def _saved_item_taken(self, item: WorkItemRef, me: str) -> Optional[Decision]:
+        """Stand down from an item this instance saved and another one now owns.
+
+        ``None`` when the lease still names this instance, has no comment, or
+        cannot be read: the item then stays saved here.
+        """
+        try:
+            read = self.store(item).read(item, full=True)
+        except Exception:  # noqa: BLE001 — a saved item stays saved and silent
+            logger.exception("could not read the lease of saved item %s", item.ref)
+            return None
+        if not read.found or read.owner == me:
+            return None
+        self._stand_down(item, read, me)
+        return Decision(OWNED_ELSEWHERE, item.ref, me, owner=read.owner, read=read)
 
     def _admit(self, item: WorkItemRef, decision: Decision, locked: bool) -> Decision:
         decision = replace(decision, locked=locked)

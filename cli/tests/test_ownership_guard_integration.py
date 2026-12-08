@@ -489,6 +489,10 @@ def test_a_saved_item_drops_events_and_survives_a_daemon_restart(
     try:
         results = again.ownership.check_all()
         assert results[REF].outcome == ownership_guard.SAVED_HERE
+        # The start-up check reads the ticket once, to learn whether another
+        # instance resumed the item. An event after it reads nothing.
+        assert len(ticket.calls) == calls + 1
+        calls = len(ticket.calls)
         again.handle(comment_event("c-4"))
         assert len(ticket.calls) == calls
         assert ownership_local.standing(again.registry, REF) == ownership_local.SAVED
@@ -509,6 +513,62 @@ def test_a_saved_item_drops_events_and_survives_a_daemon_restart(
         deliver(again, "c-5")
         assert len(tmux.delivers) == len(delivered) + 1
         assert _recent(again) == ["c-1", "c-5"]
+    finally:
+        again.stop(timeout=5)
+
+
+def test_a_saved_item_another_instance_resumed_reads_as_stood_down_after_a_restart(
+    tmp_path, ticket, events
+):
+    """
+    Feature: After save, the machine takes no event for the item
+    Scenario: a saved item that another instance resumed reads as stood down after a restart
+      Given instance alpha saved an item
+      And instance beta resumed it, so the ownership comment names beta
+      When an event for the item reaches alpha before its daemon restarts
+      Then it is dropped as `item-saved` and the ticket is not read
+      When alpha's daemon restarts
+      Then alpha stands down from the item, which now reads as owned by beta
+      And alpha has written nothing to the ticket
+
+    Requirement: docs/specs/issue-566/requirements.md#R5.1 R7.4 R7.5 R7.6
+    """
+    tmux = FakeTmux()
+    alpha = make_dispatcher(tmp_path, ticket, tmux=tmux)
+    register(alpha, tmp_path / "wt")
+    try:
+        deliver(alpha, "c-1")
+        with ownership_local.item_lock(alpha.registry, REF, timeout=5):
+            ownership_local.mark_saved(alpha.registry, REF, owner="alpha")
+            assert ownership_guard.pause_item_sessions(alpha.registry, REF)
+        take_over(ticket, owner="beta")
+        delivered = list(tmux.delivers)
+        calls = len(ticket.calls)
+
+        alpha.handle(comment_event("c-2"))
+
+        assert len(ticket.calls) == calls
+        assert alpha.delivery_outcome("c-2") == "item-saved"
+        assert ownership_local.standing(alpha.registry, REF) == ownership_local.SAVED
+    finally:
+        alpha.stop(timeout=5)
+
+    ownership_guard._MEMOS.clear()
+    again = make_dispatcher(tmp_path, ticket, tmux=tmux)
+    try:
+        writes = ticket.writes
+        results = again.ownership.check_all()
+
+        assert results[REF].outcome == ownership_guard.OWNED_ELSEWHERE
+        record = ownership_local.load(again.registry, REF)
+        assert record.standing == ownership_local.STOOD_DOWN
+        assert record.owner == "beta"
+        assert ticket.writes == writes
+        assert lease_of(ticket).owner == "beta"
+        assert [e["owner"] for e in named(events, "checkpoint.stood_down")] == ["beta"]
+        again.handle(comment_event("c-3"))
+        assert tmux.delivers == delivered and tmux.spawns == []
+        assert again.delivery_outcome("c-3") == "not-owner"
     finally:
         again.stop(timeout=5)
 
