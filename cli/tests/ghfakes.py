@@ -19,6 +19,7 @@ from the_loop.ghapi import (
     REACTION_CONTENTS,
     GhComment,
     GhCommentEdits,
+    GhIssueComment,
     GhItem,
     GhItemState,
     GitHubApiConfig,
@@ -27,6 +28,10 @@ from the_loop.ghapi import (
 )
 
 __all__ = ["FakeGitHubClient", "missing_token", "not_found", "http_error"]
+
+
+#: When a comment planted without times was written (issue-566).
+_COMMENT_EPOCH = "2026-12-07T18:00:00Z"
 
 
 def missing_token(config: Optional[GitHubApiConfig] = None) -> GitHubApiError:
@@ -95,6 +100,10 @@ class FakeGitHubClient(GitHubClient):
     next_pull_number: int = 12
     # issue-557: comments the quiz banner created, by REST id
     banner_comments: Dict[str, Dict[str, str]] = field(default_factory=dict)
+    # issue-566: (created, updated) of those comments, on a clock that moves one
+    # second per write; a comment planted without times reads as the oldest
+    comment_times: Dict[str, Tuple[str, str]] = field(default_factory=dict)
+    comment_clock: int = 0
 
     # writes and the log
     posted: List[Tuple[str, str, int, str, str]] = field(default_factory=list)
@@ -359,6 +368,8 @@ class FakeGitHubClient(GitHubClient):
             "body": str(body),
             "number": str(number),
         }
+        now = self._comment_tick()
+        self.comment_times[comment_id] = (now, now)
         return {
             "id": comment_id,
             "url": f"https://github.com/{owner}/{repo}/pull/{number}#issuecomment-{comment_id}",
@@ -376,6 +387,55 @@ class FakeGitHubClient(GitHubClient):
         if str(comment_id) not in self.banner_comments:
             raise not_found(f"comment {comment_id} not found")
         self.banner_comments[str(comment_id)]["body"] = str(body)
+        created = self.comment_times.get(str(comment_id), (_COMMENT_EPOCH, ""))[0]
+        self.comment_times[str(comment_id)] = (created, self._comment_tick())
+
+    def _comment_tick(self) -> str:
+        self.comment_clock += 1
+        return f"2026-12-07T18:{self.comment_clock // 60:02d}:{self.comment_clock % 60:02d}Z"
+
+    def _rest_comment(self, owner, repo, comment_id: str) -> GhIssueComment:
+        row = self.banner_comments[comment_id]
+        created, updated = self.comment_times.get(
+            comment_id, (_COMMENT_EPOCH, _COMMENT_EPOCH)
+        )
+        return GhIssueComment(
+            id=comment_id,
+            author=row["author"],
+            body=row["body"],
+            created_at=created,
+            updated_at=updated,
+            url=f"https://github.com/{owner}/{repo}/issues/{row['number']}#issuecomment-{comment_id}",
+            number=row["number"],
+        )
+
+    def list_issue_comments_rest(
+        self, owner, repo, number, since="", host=""
+    ) -> List[GhIssueComment]:
+        self._enter(
+            "list_issue_comments_rest",
+            owner=owner,
+            repo=repo,
+            number=number,
+            since=since,
+            host=host,
+        )
+        found = [
+            self._rest_comment(owner, repo, comment_id)
+            for comment_id, row in self.banner_comments.items()
+            if row["number"] == str(number)
+        ]
+        return [c for c in found if not since or c.updated_at >= since]
+
+    def get_issue_comment(
+        self, owner, repo, comment_id, host=""
+    ) -> Optional[GhIssueComment]:
+        self._enter(
+            "get_issue_comment", owner=owner, repo=repo, id=comment_id, host=host
+        )
+        if str(comment_id) not in self.banner_comments:
+            return None
+        return self._rest_comment(owner, repo, str(comment_id))
 
     def commit_checks(self, owner, repo, sha, host=""):
         self._enter("commit_checks", owner=owner, repo=repo, sha=sha, host=host)

@@ -76,6 +76,7 @@ __all__ = [
     "DEFAULT_TOKEN_ENVS",
     "GhComment",
     "GhCommentEdits",
+    "GhIssueComment",
     "GhItem",
     "GhItemState",
     "GitHubApiConfig",
@@ -134,6 +135,8 @@ _BRANCH_RE = re.compile(r"^(?![-/])(?!.*\.\.)(?!.*//)[A-Za-z0-9._/-]{1,255}(?<![
 
 #: A commit SHA, abbreviated or full.
 _SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
+# The ``since`` of a comment listing: a UTC second, the only shape sent (issue-566).
+_SINCE_RE = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
 
 #: A failed job's log (issue-462): how much of it is read, how much is held, and in
 #: what chunks. The download streams; only the tail stays in memory.
@@ -300,6 +303,25 @@ class GhComment:
     state: str = ""  # reviews: APPROVED | CHANGES_REQUESTED | COMMENTED
     path: str = ""  # review threads: the file the comment is anchored to
     line: Optional[int] = None  # review threads: the line, or None if unknown
+
+
+@dataclass(frozen=True)
+class GhIssueComment:
+    """One conversation comment as the REST API states it (issue-566).
+
+    :class:`GhComment` carries a GraphQL node id and no change time. A caller
+    that edits a comment in place, and must know which of two comments changed
+    last, needs the REST ``id`` (what :meth:`GitHubClient.edit_comment` takes)
+    and ``updated_at``.
+    """
+
+    id: str  # the REST id
+    author: str
+    body: str
+    created_at: str
+    updated_at: str
+    url: str = ""
+    number: str = ""  # the issue or pull request it sits on, from ``issue_url``
 
 
 @dataclass(frozen=True)
@@ -1343,6 +1365,63 @@ class GitHubClient:
             {"body": str(body)},
             host=host,
         )
+
+    @staticmethod
+    def _issue_comment(row: Mapping[str, Any]) -> GhIssueComment:
+        return GhIssueComment(
+            id=str(row.get("id") or ""),
+            author=_login(row.get("user")),
+            body=str(row.get("body") or ""),
+            created_at=_iso(row.get("created_at")),
+            updated_at=_iso(row.get("updated_at")),
+            url=str(row.get("html_url") or ""),
+            number=str(row.get("issue_url") or "").rstrip("/").rpartition("/")[2],
+        )
+
+    def list_issue_comments_rest(
+        self, owner: str, repo: str, number: int, since: str = "", host: str = ""
+    ) -> List[GhIssueComment]:
+        """``GET /repos/{o}/{r}/issues/{n}/comments`` — every conversation comment,
+        oldest first, with its REST id and both times (issue-566).
+
+        ``since`` (a UTC second, ``2026-12-07T18:02:11Z``) keeps only the
+        comments updated at or after it: how a caller that has read the thread
+        once asks what changed. :meth:`list_issue_comments` stays the poller's
+        listing, with node ids.
+        """
+        owner, repo = self._coordinates(owner, repo)
+        params: Dict[str, Any] = {}
+        if since:
+            if not _SINCE_RE.match(str(since)):
+                raise GitHubApiError(f"unusable since time {since!r}")
+            params["since"] = str(since)
+        rows = self.rest_pages(
+            f"/repos/{owner}/{repo}/issues/{self._number(number)}/comments",
+            params,
+            host=host,
+        )
+        return [self._issue_comment(row) for row in rows]
+
+    def get_issue_comment(
+        self, owner: str, repo: str, comment_id: Any, host: str = ""
+    ) -> Optional[GhIssueComment]:
+        """One conversation comment by its REST id, as
+        :meth:`list_issue_comments_rest` states each; ``None`` when GitHub has no
+        such comment (it was deleted). Any other failure raises, so "gone" is
+        never confused with "could not look" (issue-566)."""
+        owner, repo = self._coordinates(owner, repo)
+        try:
+            data = self.rest(
+                "GET",
+                f"/repos/{owner}/{repo}/issues/comments/"
+                f"{self._number(comment_id, 'comment id')}",
+                host=host,
+            )
+        except GitHubApiError as exc:
+            if exc.not_found:
+                return None
+            raise
+        return self._issue_comment(data) if isinstance(data, dict) else None
 
     def commit_checks(
         self, owner: str, repo: str, sha: str, host: str = ""
