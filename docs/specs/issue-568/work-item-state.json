@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-568",
-  "currentNode": "brainstorming",
+  "currentNode": "brainstorm-approval",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -29,8 +29,16 @@
     },
     "brainstorming": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-11T07:30:47+00:00",
+      "exitedAt": "2026-12-11T07:39:32+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "brainstorm-approval": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-11T07:39:32+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -265,8 +273,17 @@
     }
   },
   "forced": [],
-  "parked": null,
-  "completions": {},
+  "parked": {
+    "node": "brainstorm-approval",
+    "reason": "awaiting a human",
+    "since": "2026-12-11T07:39:32+00:00"
+  },
+  "completions": {
+    "brainstorming": {
+      "at": "2026-12-11T07:39:32+00:00",
+      "by": "cli"
+    }
+  },
   "skips": {
     "spec-quiz-write": {
       "via": "selection",
