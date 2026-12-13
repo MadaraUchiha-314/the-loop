@@ -86,8 +86,8 @@
    "text": "Tests of what the extractor finds in a change. New tests cover the per-file diff: code outside declarations is in it, far-apart changes are separate hunks with line numbers, test and data files carry a diff, a long diff is cut and counted, and the reader's git settings do not change it."
   },
   "cli/tests/test_walkthrough_declarations.py::tests::test": {
-   "hash": "a7167c85fd78443f",
-   "text": "Proves each kind of declaration is listed with its visibility in five languages, and that a comment after a function header is not part of its signature."
+   "hash": "32f39e854af4e5f5",
+   "text": "Checks that every kind of declaration is found in each language, with its visibility, signature and lines. New: a callable says where its interface ends, for a one-line header, a header over several lines, a Python docstring, and Go, TypeScript and Java bodies."
   },
   "cli/tests/test_walkthrough_edges.py::tests::test": {
    "hash": "2206b314c93ec0e6",
@@ -130,8 +130,8 @@
    "text": "Proves the block's exact text, the limits on what can reach a description, where the block goes, and that core refuses an unowned pull request and text that is not one block. New: a marker split around another marker cannot be rebuilt."
   },
   "cli/tests/test_walkthrough_render.py::tests::test": {
-   "hash": "11dbf1de807baedd",
-   "text": "Tests of the renderer. New tests cover the page data of one stop per file: each module has its diff and counts, each note knows its lines, a removed declaration is placed by its old lines, a masked line loses its colours, a very long line is cut with the marks that still fit, and an oversize page drops test diffs first."
+   "hash": "9e8b23604fd07aa3",
+   "text": "Checks the page data and the page bytes: one stop per file with its diff, where notes go, masking, size limits and the golden page. New: a callable's record carries `head`, and an enum's record does not."
   },
   "cli/tests/test_walkthrough_settings.py::tests::test": {
    "hash": "5946f42b43f1ba1a",
@@ -406,8 +406,8 @@
    "text": "The stable identity of a declaration: path, qualified name and kind. Check that a second declaration with the same name gets a numbered suffix."
   },
   "cli/the_loop/walkthrough/declarations.py::Declaration::class": {
-   "hash": "e90f9092dd4d1321",
-   "text": "One declaration of one version of a file: its name, kind, signature, text, visibility and position."
+   "hash": "748249dc1973c90a",
+   "text": "One declaration of one version of a file: its kind, names, signature, text, visibility and lines. `head_line` is the last line of a callable's interface, which the page uses to fold the body of new code; it is 0 for a declaration with no body to tell apart. The id and the hash come from these fields."
   },
   "cli/the_loop/walkthrough/declarations.py::LOOSE_REASON::constant": {
    "hash": "c51dcc059b0d9639",
@@ -418,8 +418,8 @@
    "text": "Stores the file and starts the count of repeated names."
   },
   "cli/the_loop/walkthrough/declarations.py::_Collector.add::method": {
-   "hash": "a90829ac80d7b838",
-   "text": "Records one declaration and builds its one-line signature. Check that a comment between header and body is left out and that a long signature is cut."
+   "hash": "e940315349c3de09",
+   "text": "Records one declaration. The signature is the header up to the body, without a comment that sits between them. For a function or method it also records where the interface ends: the header's last line, or in Python the last line of the docstring. Check the docstring test: only a string as the first statement counts."
   },
   "cli/the_loop/walkthrough/declarations.py::_Collector.text::method": {
    "hash": "1e2ae900bf9aa43b",
@@ -654,8 +654,8 @@
    "text": "One hash over the path and content of every changed code file. It is how the status check sees that code changed after the page was built."
   },
   "cli/the_loop/walkthrough/extract.py::extract_model::function": {
-   "hash": "9ff8ca3192d45929",
-   "text": "Turns the change between two commits into the model. For each changed file it decides: listed only, a data file with settings, a test file, or a module with declarations. It then adds who uses each declaration, what each one calls, and the two orders. New here: a module and a test file also get the diff of the whole file, and a data file's diff comes from git like the others."
+   "hash": "5f4d279e9c5b94f3",
+   "text": "Builds the whole model of one pull request from two commits: modules with their declarations, settings and diffs, tests, edges and other files. Each declaration now also carries `headLine`, the last line of its interface. The rest of the model is as before."
   },
   "cli/the_loop/walkthrough/extract.py::is_code_path::function": {
    "hash": "2c13eefd3b6fc313",
@@ -878,8 +878,8 @@
    "text": "The size limit of the page, 4 MiB. Over it, the largest code bodies are dropped first."
   },
   "cli/the_loop/walkthrough/render.py::TEMPLATE_VERSION::constant": {
-   "hash": "ce297308f6c6d199",
-   "text": "The version of the page template. It is 2 for the page with one stop per source file; a page built from template 1 is stale and is rebuilt."
+   "hash": "ae88b2d57c840bd2",
+   "text": "The version of the page template, now 3 because the page folds the bodies of new code. A committed page built with another version is not current, so the gate asks for a rebuild."
   },
   "cli/the_loop/walkthrough/render.py::TemplateRefused::class": {
    "hash": "57f9c6a3abe0844f",
@@ -902,8 +902,8 @@
    "text": "Says whether a pull request changed any code. Without code it gets no tab."
   },
   "cli/the_loop/walkthrough/render.py::_item::function": {
-   "hash": "b097c2a971acb5a5",
-   "text": "Builds the page record of one declaration or setting: names, kind, change, the explanation and its status, and its callers, callees and tests. It no longer carries a body. It carries the lines where the declaration starts and ends, and which side of the diff they count on, so the page can put the note at the right line."
+   "hash": "39b1b59f84a222ea",
+   "text": "Makes the page record of one declaration or setting: names, kind, visibility, status, explanation and its relations. For code it gives the lines the note is placed by, and `head` when the model knows where a callable's interface ends. Only an agent-written entry keeps a body."
   },
   "cli/the_loop/walkthrough/render.py::_mask::function": {
    "hash": "0f1ce6d536ca89b1",
