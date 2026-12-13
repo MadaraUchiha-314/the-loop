@@ -36,6 +36,24 @@ the repository. The list is now kept by file, because each use asks only about i
 file (`cli/the_loop/walkthrough/edges.py`, commit `aaa5ff58`). The same
 500-declaration change then took 2.2 s. The 217 walkthrough tests pass unchanged.
 
+## A second measurement: one file of many functions
+
+Self-review round 1 found that a build grew with the cube of the declarations in one
+file: one file of 800 small functions, each calling the next, took 7.8 s. Every changed
+declaration scanned the whole file for the same names. The uses are now found once per
+file and looked up by position (commit `04c323ad`).
+
+| Measure | Before | After | Limit |
+|---|---|---|---|
+| one file of 800 functions | 7.8 s | 0.2 s | — |
+| one file of 2,000 functions (the test) | not run | 0.7 s | 60 s |
+
+```text
+walkthrough performance: 202000 lines in the repository; 65 files changed, 6370 insertions(+), 6370 deletions(-); 650 changed declarations; build 2.5s (limit 60s); gate check 0.04s (limit 2s)
+walkthrough performance: one file of 2000 functions; build 0.7s (limit 60s)
+2 passed, 9179 deselected in 5.62s
+```
+
 ## What this does not measure
 
 - Only Python is measured. The other four languages use the same index and the same

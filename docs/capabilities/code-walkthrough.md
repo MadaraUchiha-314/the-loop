@@ -40,14 +40,22 @@ flowchart LR
   interfaces, structs, type aliases and constants, each with its signature, its
   visibility (public or internal) and its body as a diff.
 - The CLI SHALL list every changed setting of a YAML, JSON or TOML file as a card with
-  old and new values. A reordering or a comment is not a change. A new or removed file
-  is one card. A setting with more than 50 changed values shows 50 and a count.
+  old and new values. A reordering or a comment is not a change. A value that changes
+  only its type (`1` to `'1'`) is a change. A new or removed file
+  is one card. A setting with more than 50 changed values shows 50 and a count. A data
+  file of more than 500,000 values, aliases expanded, is listed and not compared.
 - For each changed declaration the CLI SHALL list its users across the whole repository
   and what it calls, one level deep, and the test files that exercise it. An edge that
   rests on a name alone is marked approximate.
 - Lock files, generated files, test fixtures and data files kept with the tests SHALL be
   listed and need no explanation. A changed file in a language without an extractor is
   listed with its changed line ranges.
+- No changed file SHALL be left out of the page. A data file with no changed setting, a
+  file whose name is not valid UTF-8 or holds a line break, and the changed lines of a
+  code file that are in a top-level statement outside every declaration are listed.
+  Imports, comments, docstrings and Python's export list do not count as such lines.
+- Declarations that share a name (a getter and its setter, an overload) SHALL be paired
+  between the two versions by unchanged text first, then by order.
 - The parser (tree-sitter and one grammar per language) is a required dependency
   ([decision-161](../decisions/decision-161.md)).
 - The same code and the same notes SHALL build the same bytes on every platform. The
@@ -76,7 +84,9 @@ flowchart LR
   each entry point. Explore mode shows everything, with internal declarations hidden on
   request.
 - Source text, names and notes reach the page as escaped data, never as markup.
-  Credential-shaped values are masked.
+  Credential-shaped values are masked by their form. The values of the machine's
+  environment variables are not looked at, so the same input gives the same page on
+  every machine.
 
 ### Staying current
 
