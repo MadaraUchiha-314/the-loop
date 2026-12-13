@@ -31,13 +31,20 @@ handles secrets.
 
 from __future__ import annotations
 
+import errno
 import logging
+import os
 import re
 import shutil
 import subprocess
+import threading
+import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, Iterator, List, Optional
+
+from . import runlock
 
 logger = logging.getLogger("the-loop.workspace")
 
@@ -116,6 +123,11 @@ def repo_target_from_payload(
     else:
         clone_url = repo.get("clone_url") or f"https://{host}/{owner}/{name}.git"
     return RepoTarget(host=host, owner=owner, repo=name, clone_url=clone_url)
+
+
+#: One thread lock per clone lock file, in front of its ``flock`` (issue-569).
+_CLONE_LOCKS: Dict[str, threading.Lock] = {}
+_CLONE_LOCKS_GUARD = threading.Lock()
 
 
 class Workspace:
@@ -241,22 +253,101 @@ class Workspace:
 
     # -- clone / worktree lifecycle ---------------------------------------------
 
+    def _under_root(self, dest: Path) -> Path:
+        """``dest`` relative to the root; refuses a path that leaves it (issue-569)."""
+        try:
+            rel = dest.relative_to(self.root)
+        except ValueError:
+            rel = None
+        if rel is None or ".." in rel.parts or not rel.parts:
+            raise WorkspaceError(f"clone destination {dest} is outside {self.root}")
+        return rel
+
+    @contextmanager
+    def _locked(self, dest: Path, *, timeout: Optional[float] = None) -> Iterator[None]:
+        """Hold ``dest``'s clone lock for the body of the ``with`` (issue-569).
+
+        One caller at a time may check, clone, repair or fetch one destination:
+        concurrent ``git clone`` runs into one directory abort and leave it
+        half-built. An ``flock`` on ``<root>/.locks/<dest>.lock`` excludes other
+        processes and is dropped by the kernel when its holder dies; the thread
+        lock in front covers a platform without ``flock``. ``timeout`` bounds the
+        wait (``None`` waits, as the git commands themselves then do).
+        """
+        rel = self._under_root(dest)
+        path = self.root / ".locks" / rel.parent / f"{rel.name}.lock"
+        with _CLONE_LOCKS_GUARD:
+            thread_lock = _CLONE_LOCKS.setdefault(str(path), threading.Lock())
+        deadline = None if timeout is None else time.monotonic() + timeout
+        busy = WorkspaceError(f"clone lock {path} still held after {timeout}s")
+        if not thread_lock.acquire(timeout=-1 if timeout is None else timeout):
+            raise busy
+        fd = None
+        try:
+            if runlock.HAVE_FLOCK:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                fd = os.open(str(path), os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
+                while True:  # flock has no timed wait
+                    try:
+                        runlock.fcntl.flock(
+                            fd, runlock.fcntl.LOCK_EX | runlock.fcntl.LOCK_NB
+                        )
+                        break
+                    except OSError as exc:
+                        if exc.errno not in (errno.EACCES, errno.EAGAIN):
+                            raise
+                    if deadline is not None and time.monotonic() >= deadline:
+                        raise busy
+                    time.sleep(0.05)
+            yield
+        finally:
+            if fd is not None:
+                os.close(fd)  # releases the flock
+            thread_lock.release()
+
+    def _clone_staged(
+        self, clone_url: str, dest: Path, *, timeout: Optional[float] = None
+    ) -> None:
+        """Clone into a staging directory, then rename it to ``dest`` (issue-569).
+
+        The caller holds ``dest``'s lock. The rename is the commit point, so a
+        clone that fails or is killed never sits at the real path.
+        """
+        staging = self.root / ".clone-staging" / self._under_root(dest)
+        shutil.rmtree(staging, ignore_errors=True)  # left by a dead process
+        staging.parent.mkdir(parents=True, exist_ok=True)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            self._git(["clone", clone_url, str(staging)], timeout=timeout)
+            os.rename(staging, dest)
+        except BaseException:
+            shutil.rmtree(staging, ignore_errors=True)
+            raise
+
+    def _ensure_repo(
+        self, clone_url: str, dest: Path, *, timeout: Optional[float] = None
+    ) -> bool:
+        """Clone ``clone_url`` at ``dest`` if absent, else best-effort ``fetch``.
+
+        True when this call made the clone. Runs under ``dest``'s lock.
+        """
+        with self._locked(dest, timeout=timeout):
+            if not self._is_clone(dest):
+                logger.info("cloning %s -> %s", clone_url, dest)
+                self._clone_staged(clone_url, dest, timeout=timeout)
+                return True
+            try:  # a stale mirror is fine; a network blip must not block dispatch
+                self._git(["fetch", "--prune", "origin"], cwd=dest, timeout=timeout)
+            except WorkspaceError as exc:
+                logger.warning("fetch of %s failed (using cached clone): %s", dest, exc)
+            return False
+
     def ensure_clone(
         self, target: RepoTarget, *, timeout: Optional[float] = None
     ) -> Path:
         """Clone ``target`` if absent, else best-effort ``fetch``; return its dir."""
         repo_dir = self.repo_dir(target)
-        if self._is_clone(repo_dir):
-            try:  # a stale mirror is fine; a network blip must not block dispatch
-                self._git(["fetch", "--prune", "origin"], cwd=repo_dir, timeout=timeout)
-            except WorkspaceError as exc:
-                logger.warning(
-                    "fetch of %s failed (using cached clone): %s", repo_dir, exc
-                )
-            return repo_dir
-        repo_dir.parent.mkdir(parents=True, exist_ok=True)
-        logger.info("cloning %s -> %s", target.clone_url, repo_dir)
-        self._git(["clone", target.clone_url, str(repo_dir)], timeout=timeout)
+        self._ensure_repo(target.clone_url, repo_dir, timeout=timeout)
         return repo_dir
 
     def default_branch(self, repo_dir: Path, *, timeout: Optional[float] = None) -> str:

@@ -21,7 +21,7 @@ updates the capability doc.
 
 ## Task list
 
-- [ ] 1. Lock and stage the clone
+- [x] 1. Lock and stage the clone
   - A per-destination lock (`flock`, polled to the caller's timeout, in-process
     lock where `flock` is missing) under `<root>/.locks/`.
   - Clone into `<root>/.clone-staging/…`, remove stale or failed staging, rename
