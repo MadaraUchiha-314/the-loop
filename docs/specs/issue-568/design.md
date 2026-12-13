@@ -2,8 +2,8 @@
 type: design
 phase: design
 workItem: issue-568
-status: draft
-approvedBy: []
+status: approved
+approvedBy: ["MadaraUchiha-314"]
 overrides: {}
 ---
 
@@ -549,3 +549,9 @@ Each has the answer the implementation will assume if no one changes it.
 > comments (issue-109). Append-only and attributed: an approval never silently
 > discards a reviewer's suggestions, and the feedback travels with the document
 > it concerns rather than living in a side-channel tracker.
+
+### 2026-12-12 — approved
+
+**@MadaraUchiha-314** wrote:
+
+approved
