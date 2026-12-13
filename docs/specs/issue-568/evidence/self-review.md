@@ -40,3 +40,20 @@ code-level detail).
   author's test writes one through the git index.
 - A Go struct member's effect on the struct's hash was not tested by either round.
 - No third round read the fixes of round 2. The critic round reads the whole diff.
+
+## After the author's review: the page of one stop per file
+
+The author asked on the pull request for fewer stops, open diffs and syntax
+highlighting ([decision-164](../../../decisions/decision-164.md)). That change came
+after the rounds above, so one fresh reader read its commit (`234c0d15`) on 2026-12-13.
+
+| Reviewer | Outcome | Findings → disposition |
+|----------|---------|------------------------|
+| self (`claude/fable-5.2`): one fresh reader | 4 findings; no markup injection found, and the diff parser and the colour marks held under every case it ran | All fixed in `7122afff`, three with a test: the end of a private key shown by a hunk without its first line was not masked (high); a very long line was cut before it was masked (medium); two multi-line credentials in one block moved the line between them; a note sat between the removed and the added first line of its declaration (checked with the reader's script, no test in the suite) |
+
+Checks after the fixes: `pytest -k "walkthrough or redact or pdlc_e2e"` 304 passed, 2
+skipped; `check.mjs` 122 checks ok; ruff clean; pyright on the walkthrough package 0
+errors.
+
+Not covered: no critic round and no second security read ran on this change. The
+reader did not run the rule that leaves out diffs over the page's size limit.
