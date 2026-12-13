@@ -174,7 +174,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* 11
   - *Requirements:* R3.1–R3.11, R4.5, NFR accessibility, abuse cases 1 and 5
   - *Test:* T5, T8, T9 — `node docs/specs/issue-568/evidence/ui/check.mjs` (red→green)
-- [ ] 13. Add the plugin command and publish this pull request's walkthrough
+- [x] 13. Add the plugin command and publish this pull request's walkthrough
   - `commands/code-walkthrough.md`, listed for Claude Code, Cursor and Codex as the
     other commands are, and a section in the skill's reference.
   - Open the implementation pull request as a draft. Run the command on it: build,
