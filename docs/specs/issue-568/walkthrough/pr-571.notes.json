@@ -15,7 +15,7 @@
    "Outside the walkthrough: `critic run` now waits as long as a round may take. It gave up after 120 seconds and this pull request's critic round could not run."
   ],
   "effort": {
-   "reason": "It is a large new package with five language walks and name-based caller resolution, where a wrong rule shows a false edge to the reviewer. Three review rounds found 30 defects, all fixed but one accepted limit.",
+   "reason": "It is a large new package with five language walks and name-based caller resolution, where a wrong rule shows a false edge to the reviewer. Two self-review rounds, a critic round and two security reads raised 24 findings: 22 are fixed in full, one in part, and one is an accepted limit.",
    "score": 4
   },
   "evidence": [
