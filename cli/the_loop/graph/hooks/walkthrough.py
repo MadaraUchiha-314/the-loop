@@ -70,6 +70,18 @@ def walkthrough_current(ctx: HookContext) -> HookResult:
     BLOCK naming each one that has not, with the command that rebuilds it."""
     if ctx.node_id != NODE and NODE not in ctx.visited:
         return HookResult.skipped(NAME, strings.t("graph.walkthrough.not-run"))
+    declared = next(
+        (
+            str(r.data["outcome"])
+            for r in reversed(ctx.results)
+            if r.data.get("outcome")
+        ),
+        "",
+    )
+    if declared == "changes-requested":
+        # The reviewer asked for changes: the code is about to change, and the
+        # request must reach implementation whatever the page says.
+        return HookResult.skipped(NAME, strings.t("graph.walkthrough.changes"))
     item = ctx.work_item.id
     try:
         number = _number(ctx)

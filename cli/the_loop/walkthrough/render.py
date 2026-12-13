@@ -50,7 +50,7 @@ class TemplateRefused(ValueError):
 
 def load_template() -> str:
     return (
-        resources.files(__package__)
+        resources.files("the_loop.walkthrough")
         .joinpath("template.html")
         .read_text(encoding="utf-8")
     )

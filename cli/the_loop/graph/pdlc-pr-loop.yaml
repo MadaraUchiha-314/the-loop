@@ -107,12 +107,26 @@ nodes:
     exit:
       - {hook: validate-artifacts, with: {validates: evidence/security-review.md, sections: ["Security review (gate)"]}}
 
+  # The code walkthrough of THIS pull request (issue-568): its tab of the work
+  # item's one page. Skippable, so a work item that unticked the phase walks
+  # around it here too.
+  - id: code-walkthrough
+    actor: agent
+    skippable: true
+    command: code-walkthrough
+    stage: code-walkthrough
+    entry: [deliver-assignment]
+    exit:
+      - walkthrough-current
+
   - id: reviewer-briefing
     actor: agent
     stage: reviewer-briefing
     entry: [deliver-assignment]
     exit:
       - {hook: validate-artifacts, with: {validates: evidence/pull-requests.md, sections: ["Pull requests"]}}
+      # issue-568: still current when the briefing that links it is posted.
+      - walkthrough-current
       # issue-543 R5.1: a PR spec whose work-item chain changed since it was
       # recorded is stale; the PR goes to review only once it is current again.
       - pr-spec-current
@@ -125,7 +139,8 @@ nodes:
     session: inherit
     required: true
     entry: [request-review, {hook: notify, with: {event: pr-review-pending}}]
-    exit: [classify-feedback]
+    # issue-568: no approval over a walkthrough that describes older code.
+    exit: [classify-feedback, walkthrough-current]
 
   # What `await-inner-loops` looks for. Reached when the PR's review approves;
   # the dispatcher also drives the loop here when the PR merges — a merge IS
@@ -150,7 +165,9 @@ edges:
   - {from: verification, to: self-review, on: pass}
   - {from: self-review, to: critic-review, on: pass}
   - {from: critic-review, to: security-review, on: pass}
-  - {from: security-review, to: reviewer-briefing, on: pass}
+  - {from: security-review, to: code-walkthrough, on: pass}
+  - {from: code-walkthrough, to: reviewer-briefing, on: pass}
+  - {from: code-walkthrough, to: reviewer-briefing, on: skipped}
   - {from: reviewer-briefing, to: pr-approval, on: pass}
   - {from: pr-approval, to: complete, on: approved}
   - {from: pr-approval, to: complete, on: approved-with-comments}

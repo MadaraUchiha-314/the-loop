@@ -418,7 +418,7 @@
           "content": [
             {
               "type": "text",
-              "text": "reviewer-briefing"
+              "text": "code-walkthrough"
             }
           ]
         },
@@ -426,6 +426,19 @@
           "type": "taskItem",
           "attrs": {
             "localId": "the-loop-task-17",
+            "state": "DONE"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "reviewer-briefing"
+            }
+          ]
+        },
+        {
+          "type": "taskItem",
+          "attrs": {
+            "localId": "the-loop-task-18",
             "state": "DONE"
           },
           "content": [
@@ -458,7 +471,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-18",
+            "localId": "the-loop-task-19",
             "state": "TODO"
           },
           "content": [
@@ -471,7 +484,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-19",
+            "localId": "the-loop-task-20",
             "state": "TODO"
           },
           "content": [
@@ -484,7 +497,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-20",
+            "localId": "the-loop-task-21",
             "state": "TODO"
           },
           "content": [
@@ -627,7 +640,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-21",
+            "localId": "the-loop-task-22",
             "state": "DONE"
           },
           "content": [
@@ -771,7 +784,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-22",
+            "localId": "the-loop-task-23",
             "state": "TODO"
           },
           "content": [
@@ -806,7 +819,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-23",
+            "localId": "the-loop-task-24",
             "state": "DONE"
           },
           "content": [
@@ -911,7 +924,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-24",
+            "localId": "the-loop-task-25",
             "state": "DONE"
           },
           "content": [
@@ -1081,7 +1094,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-25",
+            "localId": "the-loop-task-26",
             "state": "TODO"
           },
           "content": [
@@ -1116,7 +1129,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-26",
+            "localId": "the-loop-task-27",
             "state": "DONE"
           },
           "content": [
@@ -1151,7 +1164,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-27",
+            "localId": "the-loop-task-28",
             "state": "TODO"
           },
           "content": [
@@ -1440,7 +1453,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-28",
+            "localId": "the-loop-task-29",
             "state": "DONE"
           },
           "content": [
@@ -1458,7 +1471,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-29",
+            "localId": "the-loop-task-30",
             "state": "TODO"
           },
           "content": [
@@ -1572,7 +1585,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-30",
+            "localId": "the-loop-task-31",
             "state": "TODO"
           },
           "content": [
@@ -1594,7 +1607,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-31",
+            "localId": "the-loop-task-32",
             "state": "DONE"
           },
           "content": [
@@ -1695,7 +1708,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-32",
+            "localId": "the-loop-task-33",
             "state": "TODO"
           },
           "content": [
@@ -1713,7 +1726,7 @@
         {
           "type": "taskItem",
           "attrs": {
-            "localId": "the-loop-task-33",
+            "localId": "the-loop-task-34",
             "state": "TODO"
           },
           "content": [

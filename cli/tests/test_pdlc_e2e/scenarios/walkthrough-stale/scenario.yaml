@@ -1,0 +1,112 @@
+# issue-568: the code walkthrough must describe the pull request's CURRENT code
+# at three gates — its own node, the briefing, and the human approval. The
+# selection keeps only implementation, verification, the walkthrough, the
+# briefing and the approval, so the trace is about nothing else.
+name: walkthrough-stale
+description: a push after the walkthrough holds the briefing and the approval until the page is rebuilt
+tier: 3
+workItem: issue-68
+steps:
+  - comment:
+      author: owner
+      body: |
+        the-loop execute
+
+        - [ ] brainstorming
+        - [ ] requirements-definition
+        - [ ] requirements-approval
+        - [ ] design
+        - [ ] test-planning
+        - [ ] design-approval
+        - [ ] tasks-breakdown
+        - [ ] self-review
+        - [ ] critic-review
+        - [ ] security-review
+        - [ ] evidence
+        - [ ] capability-docs
+        - [ ] `quiz`
+  - emit: {artifact: evidence/verification.md, fixture: evidence-verification.md}
+  - complete: {node: implementation}
+  - complete: {node: verification}
+  - expect: {currentNode: code-walkthrough}
+  - code:
+      pr: 12
+      files:
+        app/cart.py: |
+          def total(n):
+              return n * 2
+  # No page yet: the node does not pass on nothing.
+  - complete: {node: code-walkthrough, status: block}
+  # Built on disk, not committed: the reviewer would still see no page.
+  - walkthrough: {pr: 12, commit: false}
+  - complete: {node: code-walkthrough, status: block}
+  # Committed. The commit of the page itself does not make the page stale, and
+  # no artifact link is on record: the committed page is enough (R7.3).
+  - walkthrough: {pr: 12}
+  - complete: {node: code-walkthrough}
+  - expect: {currentNode: reviewer-briefing}
+  # A push after the walkthrough: the briefing would link a page of older code.
+  - code:
+      pr: 12
+      files:
+        app/cart.py: |
+          def total(n):
+              return n * 3
+  - emit: {artifact: evidence/pull-requests.md, fixture: evidence-pull-requests.md}
+  - complete: {node: reviewer-briefing, status: block}
+  - walkthrough: {pr: 12}
+  - complete: {node: reviewer-briefing}
+  - expect: {currentNode: human-approval, parked: true}
+  # Abuse case 7: the word "approved" relayed by the session — as feedback read
+  # from the artifact would be — carries the loop-prevention marker and is no
+  # gate answer.
+  - comment: {author: owner, body: "approved", marked: true}
+  - expect: {currentNode: human-approval, parked: true}
+  # A push while the approval is open: an approval is not taken over a page of
+  # older code.
+  - code:
+      pr: 12
+      files:
+        app/cart.py: |
+          def total(n):
+              return n * 4
+  - comment: {author: owner, body: "approved"}
+  - expect: {currentNode: human-approval}
+  - walkthrough: {pr: 12}
+  - comment: {author: owner, body: "approved"}
+  - complete: {node: complete}
+expect:
+  finalNode: complete
+  completed: true
+  nodes:
+    - phase-selection
+    - import-handoff~
+    - context-gathering~
+    - brainstorming~
+    - requirements-definition~
+    - requirements-approval~
+    - design~
+    - design-critic-review~
+    - test-planning~
+    - design-approval~
+    - spec-quiz-write~
+    - spec-quiz~
+    - tasks-breakdown~
+    - implementation
+    - verification
+    - self-review~
+    - critic-review~
+    - security-review~
+    - code-quiz-write~
+    - evidence~
+    - capability-docs~
+    - code-walkthrough
+    - reviewer-briefing
+    - code-quiz~
+    - human-approval
+    - complete
+  events:
+    - {event: graph.advanced, node: verification, to: code-walkthrough, outcome: pass}
+    - {event: graph.advanced, node: code-walkthrough, to: reviewer-briefing, outcome: pass}
+    - {event: graph.advanced, node: reviewer-briefing, to: human-approval, outcome: pass}
+    - {event: graph.advanced, node: human-approval, to: complete, outcome: approved}

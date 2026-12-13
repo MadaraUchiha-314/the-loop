@@ -92,8 +92,6 @@ path = "hatch_build.py"
 [tool.ruff]
 line-length = 88
 target-version = "py310"
-# Source files the walkthrough tests parse as text; they are data, never imported.
-extend-exclude = ["tests/fixtures/walkthrough"]
 
 [tool.pytest.ini_options]
 # Let `pytest` find the package without an editable install (run from cli/).

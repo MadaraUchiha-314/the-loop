@@ -201,7 +201,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* 11
   - *Requirements:* R6.1–R6.3, R6.6, fail-closed
   - *Test:* T1 and T8 fail-closed — `pytest tests/test_walkthrough_hook.py` (red→green)
-- [ ] 15. Add the `code-walkthrough` node to both loops
+- [x] 15. Add the `code-walkthrough` node to both loops
   - `pdlc-work-item-loop.yaml`: between `capability-docs` and `reviewer-briefing`.
     `pdlc-pr-loop.yaml`: between `security-review` and `reviewer-briefing`. An agent
     node, skippable, with `command: code-walkthrough` and the hook as its exit.
@@ -212,7 +212,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* 13, 14
   - *Requirements:* R6.1, R6.2, R6.6, design open question 3
   - *Test:* T6 — `pytest tests/test_graph_model.py tests/test_graph_parity.py`; T4 — the node scenario in `tests/test_pdlc_e2e_integration.py` (red→green)
-- [ ] 16. Offer the phase-selection row
+- [x] 16. Offer the phase-selection row
   - One row, `code-walkthrough`, ticked by default, shown for a loop that delivers
     code. Unticking it is a declared skip.
   - Update the golden checklists for GitHub, Jira and handoff.

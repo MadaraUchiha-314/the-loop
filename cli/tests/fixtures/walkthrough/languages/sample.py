@@ -8,7 +8,7 @@ __all__ = ["LIMIT", "Colour", "Shape", "area"]
 LIMIT = 10
 _SECRET_FACTOR = 2
 
-type Pair = tuple[int, int]
+Pair = tuple  # a plain alias: the `type` statement is tested inline
 
 
 class Colour(Enum):

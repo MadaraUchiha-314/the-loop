@@ -2705,5 +2705,6 @@
   "graph.walkthrough.stale": "{key}: {reasons}. Run `the-loop walkthrough build {work_item} --pr {number}`, write the explanations it lists, then commit and push the `walkthrough/` folder",
   "graph.walkthrough.items": "{count} explanation(s) {state}: {ids}",
   "graph.walkthrough.items.more": "{ids} and {more} more",
-  "graph.walkthrough.uncommitted": "the walkthrough is built but not committed ({paths}). Commit and push the `walkthrough/` folder"
+  "graph.walkthrough.uncommitted": "the walkthrough is built but not committed ({paths}). Commit and push the `walkthrough/` folder",
+  "graph.walkthrough.changes": "changes were requested, so the walkthrough is checked again after them"
 }

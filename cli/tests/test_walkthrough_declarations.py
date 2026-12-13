@@ -18,7 +18,7 @@ EXPECTED = {
     "sample.py": {
         "LIMIT": ("constant", "public"),
         "_SECRET_FACTOR": ("constant", "internal"),
-        "Pair": ("type", "internal"),  # not in __all__
+        "Pair": ("constant", "internal"),  # not in __all__
         "Colour": ("enum", "public"),
         "Shape": ("class", "public"),
         "Shape.area": ("method", "public"),
@@ -124,3 +124,9 @@ def test_the_hash_follows_the_text():
 def test_a_comment_after_the_header_is_not_part_of_the_signature():
     (found,) = extract("m.py", b"def f(a):  # why\n    # more\n    return a\n")
     assert found.signature == "def f(a)"
+
+
+def test_a_python_type_statement_is_a_type():
+    """Inline, because the syntax is newer than the oldest Python the CLI supports."""
+    (found,) = extract("m.py", b"type Pair = tuple[int, int]\n")
+    assert (found.kind, found.name) == ("type", "Pair")

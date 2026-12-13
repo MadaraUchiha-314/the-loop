@@ -199,3 +199,14 @@ def test_a_pull_request_loop_checks_only_its_own_pull_request(repo):
     assert one.status == "pass" and one.data["checked"] == 1
     every = walkthrough_current(_ctx(repo))
     assert every.status == "block" and "pr-9" in _text(every)
+
+
+def test_a_request_for_changes_is_not_held_by_a_stale_page(repo):
+    """At the approval gate the hook runs after `classify-feedback`."""
+    from the_loop.graph.contract import HookResult
+
+    ctx = _ctx(repo, node="human-approval")
+    ctx.results = [HookResult.ok("classify-feedback", outcome="changes-requested")]
+    assert walkthrough_current(ctx).status == "skip"
+    ctx.results = [HookResult.ok("classify-feedback", outcome="approved")]
+    assert walkthrough_current(ctx).status == "block"

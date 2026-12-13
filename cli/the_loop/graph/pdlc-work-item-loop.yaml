@@ -102,6 +102,7 @@ skipSets:
     - security-review
     - evidence
     - capability-docs
+    - code-walkthrough
     - reviewer-briefing
   # The two quizzes (issue-488, quiz-only since issue-557). Not phase rows on
   # the checklist: ONE ticked-by-default `quiz` setting row declares all four
@@ -621,6 +622,22 @@ nodes:
     exit:
       - {hook: validate-artifacts, with: {validates: evidence/documentation.md, sections: ["Capability docs", "Documentation"]}}
 
+  # The code walkthrough (issue-568): one page that teaches a reviewer the code
+  # of every pull request of the work item. The CLI extracts what changed and
+  # renders the page; the session writes only the explanations. It runs after
+  # the review chain has settled the diff and before the briefing that links
+  # it. `walkthrough-current` passes only when the committed page was built
+  # from the pull requests' current code, so a push after this node sends the
+  # two gates below back to a rebuild.
+  - id: code-walkthrough
+    actor: agent
+    skippable: true         # one ticked row at `phase-selection`
+    command: code-walkthrough
+    stage: code-walkthrough
+    entry: [deliver-assignment]
+    exit:
+      - walkthrough-current
+
   - id: reviewer-briefing
     actor: agent
     skippable: true         # issue-179
@@ -628,6 +645,9 @@ nodes:
     entry: [deliver-assignment]
     exit:
       - {hook: validate-artifacts, with: {validates: evidence/pull-requests.md, sections: ["Pull requests"]}}
+      # issue-568: the briefing links the walkthrough, so the page must still
+      # describe the code. A no-op when `code-walkthrough` did not run.
+      - walkthrough-current
       # R3.3: a code quiz with no questions routes around `code-quiz`, the gate
       # that follows this node. No record (the quiz was declared skipped) is a no-op.
       - {hook: quiz-micro-bypass, with: {record: evidence/code-quiz.md}}
@@ -656,7 +676,10 @@ nodes:
     # after-the-fact hatch for the item that did NOT declare it away.
     skippable: true         # issue-179
     entry: [set-phase-label, request-review, {hook: notify, with: {event: pr-review-pending}}]
-    exit: [classify-feedback]
+    # issue-568: an approval is not taken over a walkthrough that describes
+    # older code. After `classify-feedback`, so a request for changes still
+    # routes back to implementation whatever the page says.
+    exit: [classify-feedback, walkthrough-current]
 
   - id: complete
     phase: complete
@@ -745,7 +768,8 @@ edges:
   - {from: security-review, to: code-quiz-write, on: skipped}
   - {from: code-quiz-write, to: evidence, on: skipped}
   - {from: evidence, to: capability-docs, on: skipped}
-  - {from: capability-docs, to: reviewer-briefing, on: skipped}
+  - {from: capability-docs, to: code-walkthrough, on: skipped}
+  - {from: code-walkthrough, to: reviewer-briefing, on: skipped}
   - {from: reviewer-briefing, to: code-quiz, on: skipped}
   - {from: code-quiz, to: human-approval, on: skipped}
   - {from: human-approval, to: complete, on: skipped}
@@ -774,7 +798,8 @@ edges:
   - {from: security-review, to: code-quiz-write, on: pass}
   - {from: code-quiz-write, to: evidence, on: pass}
   - {from: evidence, to: capability-docs, on: pass}
-  - {from: capability-docs, to: reviewer-briefing, on: pass}
+  - {from: capability-docs, to: code-walkthrough, on: pass}
+  - {from: code-walkthrough, to: reviewer-briefing, on: pass}
   - {from: reviewer-briefing, to: code-quiz, on: pass}
   - {from: code-quiz, to: human-approval, on: pass}
   - {from: human-approval, to: complete, on: approved}

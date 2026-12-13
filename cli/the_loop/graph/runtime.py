@@ -105,6 +105,17 @@ _CLAUDE_ARTIFACT_URL = re.compile(
 #: would hold an in-flight item at a gate its author was never offered.
 NOT_OFFERED = "not-offered"
 
+#: The provenance of an inner-loop node the work item's OUTER loop does not walk
+#: (issue-568). A pull request's loop has no `phase-selection` of its own, so a
+#: phase its author unticked for the work item — or was never offered — must
+#: not come back once per pull request.
+OUTER_LOOP = "outer-loop"
+
+#: The inner-loop nodes that follow the outer loop's declaration of the node of
+#: the same id. Named one by one, never "every shared id": the inner loop's own
+#: skippable node (`pr-spec`) has no outer twin and is declared per pull request.
+FOLLOWS_OUTER = frozenset({"code-walkthrough"})
+
 
 def _visited(state: Any) -> FrozenSet[str]:
     """Node ids the work item has entered, as opposed to routed around (issue-494).
@@ -146,6 +157,8 @@ def _skip_provenance(decl: Mapping[str, Any]) -> str:
         )
     if via == NO_HANDOFF:
         return "no handoff — this work item arrived without a handoff record"
+    if via == OUTER_LOOP:
+        return "outer loop — the work item's own loop does not walk this phase"
     if via == NOT_OFFERED:
         return (
             "not offered — the phase did not exist when this work item's "
@@ -679,7 +692,28 @@ class Runtime:
                     and node.id not in offered
                 ):
                     out[node.id] = {"via": NOT_OFFERED}
+        if self.state_subpath:
+            for node_id in self._outer_declines(state):
+                node = self.graph.nodes.get(node_id)
+                if node is not None and node.skippable and node_id not in out:
+                    out[node_id] = {"via": OUTER_LOOP}
         return out
+
+    def _outer_declines(self, state: "WorkItemState") -> List[str]:
+        """The :data:`FOLLOWS_OUTER` nodes the work item's outer loop does not walk.
+
+        Read from the outer loop's own state file: a declared skip of the node,
+        or a frozen selection that never listed it. An outer state that cannot
+        be read declines nothing, so the inner loop walks the node (fail closed).
+        """
+        outer = WorkItemState.load(self.spec_dir(state.work_item), state.work_item)
+        frozen = _frozen_node_ids(outer)
+        return sorted(
+            node_id
+            for node_id in FOLLOWS_OUTER
+            if isinstance((outer.skips or {}).get(node_id), Mapping)
+            or (frozen and node_id not in frozen)
+        )
 
     def selected(self, state: "WorkItemState", node_id: str) -> bool:
         """Did a human select this opt-in node (issue-188)?

@@ -34,6 +34,7 @@ Only the boxes under **Phases** change what work is done. Everything under **Set
 - [x] security-review
 - [x] evidence
 - [x] capability-docs
+- [x] code-walkthrough
 - [x] reviewer-briefing
 - [x] human-approval
 

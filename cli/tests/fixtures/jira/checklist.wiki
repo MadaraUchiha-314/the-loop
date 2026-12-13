@@ -33,6 +33,7 @@ h3. 🧩 Phases — ticked ones run
 * (/) security-review
 * (/) evidence
 * (/) capability-docs
+* (/) code-walkthrough
 * (/) reviewer-briefing
 * (/) human-approval
 

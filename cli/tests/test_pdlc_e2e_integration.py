@@ -199,6 +199,38 @@ def test_a_github_outage_degrades_side_effects_without_changing_verdicts(
     run_scenario("gh-unreachable")
 
 
+@covers("walkthrough-stale")
+def test_a_stale_walkthrough_holds_the_briefing_and_the_approval(run_scenario):
+    """
+    Feature: a code walkthrough that describes the pull request's current code
+    Requirement: docs/specs/issue-568/requirements.md#R6.3
+    Scenario: A push after the walkthrough fails the briefing gate until the page is rebuilt
+        Given a work item whose walkthrough is built, committed and current
+        When code is pushed to its pull request
+        Then completing reviewer-briefing is blocked
+        And it passes once the walkthrough is rebuilt and committed
+    Scenario: Committing the page does not make the page stale
+        Given a walkthrough that was built and then committed
+        Then the code-walkthrough node passes on the commit that carries the page
+    Scenario: A session with no artifact tool passes on the committed page
+        Requirement: docs/specs/issue-568/requirements.md#R7.3
+        Given no artifact link on record
+        Then the gate passes on the committed page alone
+    Scenario: A page that is built but not committed does not pass
+        Given a walkthrough on disk that no commit carries
+        Then completing code-walkthrough is blocked
+    Scenario: An approval is not taken over a page of older code
+        Given the approval gate is open and code is pushed
+        When an authorized user replies approved
+        Then the work item stays at human-approval until the page is rebuilt
+    Scenario: Approval text relayed from the artifact is not a gate answer
+        Requirement: docs/specs/issue-568/requirements.md (abuse case 7)
+        Given the only "approved" text is a comment the session itself posted
+        Then the approval gate stays waiting
+    """
+    run_scenario("walkthrough-stale")
+
+
 @covers("loop-prevention")
 def test_self_authored_and_unauthorized_comments_never_release_a_gate(run_scenario):
     """

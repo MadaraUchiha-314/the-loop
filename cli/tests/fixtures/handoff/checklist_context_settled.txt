@@ -36,6 +36,7 @@ Handed off by @dev at *context settled* ([record](https://github.com/o/r/issues/
 - [x] security-review
 - [x] evidence
 - [x] capability-docs
+- [x] code-walkthrough
 - [x] reviewer-briefing
 - [x] human-approval
 
