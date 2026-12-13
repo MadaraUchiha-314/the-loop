@@ -1,8 +1,8 @@
 {
  "agentEntries": [],
  "base": "b362022c5027b079aa32280495ddfeb5df85585f",
- "codeDigest": "sha256:353bd033ec56feb98cbb30ecb7df0df057add385abb8e685f90fcbed7aebb2a7",
- "head": "7dfc707dd3bb4f807b21c1506e774012d3298308",
+ "codeDigest": "sha256:838f9fb6fd82286f37e4711cbd673370e9201795a9f55b043590a717a9f2f502",
+ "head": "ea2d0abdeeb6a2987f7d4e029281688f9a1669d9",
  "modules": [
   {
    "body": [
@@ -16083,7 +16083,7 @@
    "ranges": [
     [
      1,
-     303
+     304
     ]
    ],
    "reason": "test fixture"
@@ -16186,7 +16186,7 @@
    "ranges": [
     [
      1,
-     303
+     304
     ]
    ],
    "reason": "no extractor for this file type"
