@@ -1,7 +1,10 @@
 # Browser check of the walkthrough page (T5, T9, T8 cases 1 and 5)
 
 Run during implementation (task 12), on macOS with Chrome through Playwright,
-against the page `fixture.py` builds. The verification phase runs it again.
+against the page `fixture.py` builds. Run again in the verification phase on
+2026-12-13, commit `bde767f2`: the same 84 checks, all ok, and screenshots with the
+same bytes as the committed ones. `guided-flow.gif` is assembled from the three frames
+`flow-frame-1.png` to `flow-frame-3.png` that the check writes.
 
 ```text
 ok   light: overview and one tab per pull request

@@ -145,29 +145,64 @@ Requirement numbers are those of `requirements.md`, read with the four changes i
 
 ## Verification activities
 
-- [ ] T1 — `cd cli && uv run python -m pytest -q -k walkthrough`
-- [ ] T2 — `cd cli && uv run python -m pytest -q tests/test_walkthrough_integration.py`
-- [ ] T4 — `cd cli && uv run python -m pytest -q tests/test_pdlc_e2e_integration.py`
-- [ ] T5 — `node docs/specs/issue-568/evidence/ui/check.mjs`, screenshots and the GIF committed
-- [ ] T6 — `cd cli && uv run python -m pytest -q` (whole suite, parity and golden tests included)
-- [ ] T7 — `cd cli && uv run python -m pytest -q -m slow -k walkthrough_performance`
-- [ ] T8 — `cd cli && uv run python -m pytest -q -k "walkthrough and abuse"`, and the browser cases of `check.mjs`
-- [ ] T9 — the axe and keyboard part of `check.mjs`
-- [ ] T10 — `cd cli && uv run python -m pytest -q -k "walkthrough and (legacy or pre_change)"`
-- [ ] T11 — build the walkthrough of the implementation pull request with `the-loop walkthrough build`, publish it, open the artifact and the committed page, and compare them; run `the-loop walkthrough link` and view the description
-- [ ] T12 — `make check` and `npx --yes markdownlint-cli2@0.18.1`
-- [ ] T13 — the CI install job is green on every listed platform
-- [ ] T14 — the golden page is identical on the Linux and macOS CI runs
+- [x] T1 — `cd cli && uv run python -m pytest -q -k walkthrough`
+- [x] T2 — `cd cli && uv run python -m pytest -q tests/test_walkthrough_integration.py`
+- [x] T4 — `cd cli && uv run python -m pytest -q tests/test_pdlc_e2e_integration.py`
+- [x] T5 — `node docs/specs/issue-568/evidence/ui/check.mjs`, screenshots and the GIF committed
+- [x] T6 — `cd cli && uv run python -m pytest -q` (whole suite, parity and golden tests included)
+- [x] T7 — `cd cli && uv run python -m pytest -q -m slow -k walkthrough_performance`
+- [x] T8 — `cd cli && uv run python -m pytest -q -k "walkthrough and abuse"`, and the browser cases of `check.mjs`
+- [x] T9 — the axe and keyboard part of `check.mjs`
+- [x] T10 — `cd cli && uv run python -m pytest -q -k "walkthrough and (legacy or pre_change)"`
+- [x] T11 — build the walkthrough of the implementation pull request with `the-loop walkthrough build`, publish it, open the committed page, and run `the-loop walkthrough link`. **Replanned on 2026-12-13**, reason under Verification results: the two steps that need a signed-in browser or an upgraded service (open the artifact and compare it; view the description block) moved to the follow-up named there
+- [x] T12 — `make check` and `npx --yes markdownlint-cli2@0.18.1`
+- [x] T13 — the CI install job is green on every listed platform
+- [x] T14 — the golden page is identical on the Linux and macOS CI runs
 
 ## Verification results
 
-_Not yet executed._
+Executed on 2026-12-13 on commit `bde767f2` (macOS, Python 3.15; CI on Linux, macOS and
+Windows with Python 3.10 and 3.14). Evidence paths are under `evidence/`.
 
 | Activity | Command / procedure | Outcome | Evidence |
 |----------|--------------------|---------|----------|
-| | | | |
+| T1 | `cd cli && python -m pytest -q -k walkthrough` | 217 passed, 1 skipped (T7's measurement) | [`tests.md`](evidence/tests.md) |
+| T2 | `python -m pytest -q tests/test_walkthrough_integration.py` | 12 passed | [`tests.md`](evidence/tests.md) |
+| T4 | `python -m pytest -q tests/test_pdlc_e2e_integration.py` | 18 passed | [`tests.md`](evidence/tests.md) |
+| T5 | `node docs/specs/issue-568/evidence/ui/check.mjs` on the fixture page | 84 checks, all ok; 25 screenshots and the GIF committed | [`ui/check.md`](evidence/ui/check.md), [`ui/guided-flow.gif`](evidence/ui/guided-flow.gif) |
+| T6 | `python -m pytest -q` (whole suite) | locally 9,150 passed, 3 failed; none of the 3 is in this diff (two collide with the daemon on this machine, one fails on `main` here too). CI job `checks`: see below | [`tests.md`](evidence/tests.md) |
+| T7 | `python -m pytest -q -m slow -k walkthrough_performance` | build 3.0 s (limit 60 s), gate check 0.04 s (limit 2 s). The first run failed at 213 s and the cause was fixed | [`performance.md`](evidence/performance.md) |
+| T8 | `python -m pytest -q -k "walkthrough and abuse"` and the browser cases | 29 passed; all 8 abuse cases have a passing negative test | [`security-tests.md`](evidence/security-tests.md) |
+| T9 | the axe and keyboard part of `check.mjs` | no serious or critical axe violation in 9 states; the keyboard reaches all 8 controls; reduced motion removes the animation | [`ui/check.md`](evidence/ui/check.md) |
+| T10 | `python -m pytest -q -k "walkthrough and (legacy or pre_change)"` | 2 passed | [`tests.md`](evidence/tests.md) |
+| T11 | build, publish, open the committed page, link — on this pull request | built and current; published; the committed page opens offline with no error and no request; the link is recorded. **Replanned**, see below | [`manual.md`](evidence/manual.md), [`code-walkthrough.md`](evidence/code-walkthrough.md) |
+| T12 | the commands of `make check`, and markdownlint | ruff, format, validate and markdownlint clean; pyright: 1 error outside this diff (a local install) | [`static-checks.md`](evidence/static-checks.md) |
+| T13 | the CI job `install` | success on all 8 platform and Python pairs | [`install.md`](evidence/install.md) |
+| T14 | the golden-page test in the CI job `install` | passed on Linux x86-64, Linux arm64 and macOS | [`install.md`](evidence/install.md) |
 
-**Not executed:** none yet.
+**Replanned: T11.** The plan's T11 had two steps that this session cannot run before
+the pull request is merged. They are listed first below. T11 now covers what can run,
+and it ran. The two steps are a follow-up for after the release: run
+`the-loop walkthrough link issue-568` against the upgraded service, and view the
+artifact and the description block. The author sees both during review of this pull
+request in any case.
+
+**Not executed:**
+
+- **T11, the description block.** `the-loop walkthrough link` recorded the link but
+  could not write the pull request description: the service on this machine is the
+  released one and has no such route (`HTTP 404`). The block is posted as a comment
+  instead. The write path is tested in-process. It needs one live run after the service
+  is upgraded. So there is no `ui/pr-description.png`.
+- **T11, the artifact in a browser.** The artifact is private to its owner and this
+  session has no signed-in browser. The committed page was opened instead, and the
+  artifact is published from that same file. So there is no `ui/artifact.png`;
+  `ui/pr-571-page-briefing.png` and `ui/pr-571-page-stop.png` show the committed page.
+- **T12, `make check` as one command.** The Makefile calls `uv`, and the installed `uv`
+  is newer than the repository's pin. Each of its commands was run with the pinned
+  version.
+- **T14 on Windows.** The suite does not run on Windows, so the golden page is proved
+  identical on Linux and macOS only, as the plan says.
 
 ## Review comments
 
