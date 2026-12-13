@@ -345,7 +345,7 @@ def status(
         return report
     try:
         committed = page_file.read_text(encoding="utf-8")
-    except OSError:
+    except (OSError, ValueError):
         report.reasons.append(strings.t("walkthrough.reason.page-missing"))
         return report
     if committed != expected:
