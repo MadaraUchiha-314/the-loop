@@ -234,3 +234,10 @@ def test_a_yaml_set_gives_the_same_model_in_every_process():
     }
     assert len(seen) == 1
     assert b"eps" in seen.pop()
+
+
+def test_a_key_that_holds_a_dot_does_not_collide_with_a_nested_key():
+    old = b'{"x": {"a.b": 1, "a": {"b": 2}}}'
+    new = b'{"x": {"a.b": 3, "a": {"b": 2}}}'
+    (found,) = settings.diff_settings("a.json", old, new)
+    assert found["values"] == [{"path": 'x["a.b"]', "old": "1", "new": "3"}]

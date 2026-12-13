@@ -124,10 +124,21 @@ def _sections(data: Any) -> Dict[str, Any]:
     return sections
 
 
+def _joined(path: str, key: str) -> str:
+    """The path of ``key`` under ``path``.
+
+    A key that holds a dot or a bracket is written in brackets, so that the key
+    ``a.b`` and the key ``b`` under ``a`` do not get one path.
+    """
+    if not key or any(c in key for c in ".[]"):
+        return f"{path}[{json.dumps(key, ensure_ascii=False)}]"
+    return f"{path}.{key}" if path else key
+
+
 def _leaves(value: Any, path: str, out: Dict[str, Any]) -> None:
     if isinstance(value, dict) and value:
         for key in value:
-            _leaves(value[key], f"{path}.{key}" if path else str(key), out)
+            _leaves(value[key], _joined(path, str(key)), out)
     elif isinstance(value, list) and value:
         for i, item in enumerate(value):
             _leaves(item, f"{path}[{i}]", out)
@@ -150,10 +161,16 @@ def _values(old: Any, new: Any, section: str) -> List[Dict[str, Optional[str]]]:
     before: Dict[str, Any] = {}
     after: Dict[str, Any] = {}
     prefix = "" if section in (_FLAT_SECTION, _WHOLE_FILE) else section
-    if old is not _MISSING:
-        _leaves(old, prefix, before)
-    if new is not _MISSING:
-        _leaves(new, prefix, after)
+    if section == _FLAT_SECTION:
+        # A flat catalogue has plain values only, so its keys cannot collide
+        # and are shown as written, dots included.
+        before = dict(old) if old is not _MISSING else {}
+        after = dict(new) if new is not _MISSING else {}
+    else:
+        if old is not _MISSING:
+            _leaves(old, prefix, before)
+        if new is not _MISSING:
+            _leaves(new, prefix, after)
     changes = []
     for path in sorted(set(before) | set(after)):
         a, b = before.get(path, _MISSING), after.get(path, _MISSING)
