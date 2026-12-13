@@ -60,6 +60,9 @@ class Declaration:
     visibility: str  # "public" | "internal"
     start_line: int  # 1-based, inclusive
     end_line: int
+    # The last line of a callable's interface: its header and, in Python, its
+    # docstring. 0 for a declaration that has no body to tell apart.
+    head_line: int
     start_byte: int
     end_byte: int
     ordinal: int = 1  # 2, 3… for a second declaration of the same name and kind
@@ -98,6 +101,7 @@ class _Collector:
         key = (qualname, kind)
         self._seen[key] = self._seen.get(key, 0) + 1
         text = self.text(node)
+        head_line = 0
         if body is not None and body.start_byte > node.start_byte:
             # A comment between the header and the body is not the signature.
             end = min(
@@ -110,6 +114,17 @@ class _Collector:
                 ]
             )
             head = self.source[node.start_byte : end].decode("utf-8", "replace")
+            if kind in ("function", "method"):
+                head_line = node.start_point[0] + 1 + head.rstrip().count("\n")
+                first = body.named_children[0] if body.named_children else None
+                if (
+                    self.language == "python"
+                    and first is not None
+                    and first.type == "expression_statement"
+                    and first.named_children
+                    and first.named_children[0].type == "string"
+                ):
+                    head_line = first.end_point[0] + 1
         else:
             head = text.split("\n", 1)[0]
         signature = _SPACE_RE.sub(" ", head).strip().rstrip("{:").rstrip()
@@ -127,6 +142,7 @@ class _Collector:
                 visibility="public" if public else "internal",
                 start_line=node.start_point[0] + 1,
                 end_line=node.end_point[0] + 1,
+                head_line=head_line,
                 start_byte=node.start_byte,
                 end_byte=node.end_byte,
                 ordinal=self._seen[key],

@@ -5,7 +5,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="the-loop walkthrough, template 2">
+<meta name="generator" content="the-loop walkthrough, template 3">
 <title>Code walkthrough</title>
 <meta name="claude:search" content="A code walkthrough of a pull request. One stop per source file shows the whole diff of that file with syntax highlighting. Each changed function, class, enum, constant and setting has a short explanation at the line it starts on, with who uses it, what it calls and which tests exercise it. A reviewer briefing opens each pull request. Also called a code tour or change walkthrough.">
 <meta name="claude:search" content="A code walkthrough of the pull requests of one work item: the highlighted diff of each changed source file, with an explanation of each changed function, class, enum and setting.">
@@ -80,6 +80,8 @@ main.two{grid-template-columns:minmax(0,1fr) minmax(300px,42%)}
 .code .a{background:var(--add)}.code .d{background:var(--del)}
 .t1{color:var(--t1);font-style:italic}.t2{color:var(--t2)}.t3{color:var(--t3)}.t4{color:var(--t4)}.t5{color:var(--t5)}.t6{color:var(--t6)}.t7{color:var(--t7)}
 .note{background:var(--note);border-top:1px solid var(--note-line);border-bottom:1px solid var(--note-line);padding:10px 14px}
+.fold>summary{padding:5px 12px;font-family:var(--mono);font-size:12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.fold:not([open])>summary{border-bottom:0}.fold>.note:first-of-type{border-top:0}
 .hunk>.note:first-child{border-top:0}.hunk>.note:last-child{border-bottom:0}
 .note.solo{border:1px solid var(--note-line);border-radius:8px;margin:10px 0}
 .note h3{margin:0;font:600 14px var(--mono);overflow-wrap:anywhere;display:inline;color:var(--ink)}
@@ -122,6 +124,9 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute
   <div class="seg" role="group" aria-label="Order of the files" id="orderseg">
     <button id="o-module" aria-pressed="true">By module</button><button id="o-flow" aria-pressed="false">By code flow</button>
   </div>
+  <div class="seg" role="group" aria-label="Bodies of new code">
+    <button id="n-iface" aria-pressed="true">New code: interfaces</button><button id="n-full" aria-pressed="false">Full</button>
+  </div>
   <label><input type="checkbox" id="internal" checked> Show internal</label>
   <span class="hidden-count" id="hiddencount" aria-live="polite"></span>
   <div class="pos" id="pos">
@@ -132,14 +137,14 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute
 </div>
 <main id="main"></main>
 
-<script type="application/json" id="data">{"cross":[],"subtitle":"1 pull request(s) with code changes","tabs":[{"briefing":{"card":"The cart rounds its total. Start at total.","decisions":["Rounding is truncation."],"effort":"2 / 5","effortWhy":"One module.","evidence":["evidence/tests.md"],"questions":[]},"built":"PR #7 — built from code digest sha256:c9e1931b…a37d","counts":{"missing":0,"stale":0},"delivers":"Totals are rounded and can be net or gross.","items":{"shop/cart.py::Mode::enum":{"change":"added","end":8,"file":"shop/cart.py","id":"shop/cart.py::Mode::enum","kind":"enum","name":"Mode","qualname":"Mode","side":"new","sig":"class Mode(Enum)","start":6,"status":"current","usedBy":[{"certainty":"resolved","file":"shop/cart.py","id":"shop/cart.py::total::function","line":11,"name":"total"}],"vis":"public","why":"Explains Mode."},"shop/cart.py::RATE::constant":{"change":"modified","end":3,"file":"shop/cart.py","id":"shop/cart.py::RATE::constant","kind":"constant","name":"RATE","qualname":"RATE","side":"new","sig":"RATE = 3","start":3,"status":"current","usedBy":[{"certainty":"resolved","file":"shop/cart.py","id":"shop/cart.py::total::function","line":12,"name":"total"}],"vis":"public","why":"Explains RATE."},"shop/cart.py::_round::function":{"change":"added","end":16,"file":"shop/cart.py","id":"shop/cart.py::_round::function","kind":"function","name":"_round","qualname":"_round","side":"new","sig":"def _round(value)","start":15,"status":"current","usedBy":[{"certainty":"resolved","file":"shop/cart.py","id":"shop/cart.py::total::function","line":12,"name":"total"}],"vis":"internal","why":"Explains _round."},"shop/cart.py::total::function":{"change":"modified","end":12,"file":"shop/cart.py","id":"shop/cart.py::total::function","kind":"function","name":"total","qualname":"total","side":"new","sig":"def total(n, mode=Mode.NET)","start":11,"status":"current","tests":[{"file":"tests/test_cart.py","line":5,"name":"test_total"}],"uses":[{"certainty":"resolved","file":"shop/cart.py","id":"shop/cart.py::_round::function","line":15,"name":"_round"}],"vis":"public","why":"Explains total."},"shop/config.yaml::retries::setting":{"change":"modified","file":"shop/config.yaml","id":"shop/config.yaml::retries::setting","kind":"setting","moreValues":0,"name":"retries","qualname":"retries","status":"current","values":[{"new":"5","old":"3","path":"retries"}],"vis":"public","why":"Explains retries."}},"key":"pr-7","label":"PR #7","modules":[{"adds":14,"change":"modified","data":false,"dels":3,"diff":[{"lines":["-RATE = 2","+from enum import Enum"," ","+RATE = 3"," ","-def total(n):","-    return n * RATE","+","+class Mode(Enum):","+    NET = 'net'","+    GROSS = 'gross'","+","+","+def total(n, mode=Mode.NET):","+    return _round(n * RATE)","+","+","+def _round(value):","+    return int(value)"],"marks":[[7,1,4],[0,4,3,10,6,3],[],[7,1,4],[],[0,3,3,4,5,5],[4,6,3],[],[0,5,3,6,4,5],[10,5,2],[12,7,2],[],[],[0,3,3,4,5,5],[4,6,3,11,6,5],[],[],[0,3,3,4,6,5],[4,6,3,11,3,5]],"newStart":1,"oldStart":1}],"items":["shop/cart.py::RATE::constant","shop/cart.py::Mode::enum","shop/cart.py::total::function","shop/cart.py::_round::function"],"language":"python","more":0,"path":"shop/cart.py"},{"adds":1,"change":"modified","data":true,"dels":1,"diff":[{"lines":[" currency: EUR","-retries: 3","+retries: 5"],"marks":[[0,8,7],[0,7,7,9,1,4],[0,7,7,9,1,4]],"newStart":1,"oldStart":1}],"items":["shop/config.yaml::retries::setting"],"language":"yaml","more":0,"path":"shop/config.yaml"}],"order":{"byFlow":["shop/cart.py::total::function","shop/cart.py::_round::function","shop/cart.py::RATE::constant","shop/cart.py::Mode::enum","shop/config.yaml::retries::setting"],"byModule":["shop/cart.py","shop/config.yaml"]},"otherFiles":[{"change":"added","path":"Makefile","reason":"no extractor for this file type"}],"state":"","tests":[{"adds":1,"change":"modified","covers":["shop/cart.py::total::function"],"dels":1,"diff":[{"lines":[" "," "," def test_total():","-    assert total(1) == 2","+    assert total(1) == 3"],"marks":[[],[],[0,3,3,4,10,5],[4,6,3,11,5,5,17,1,4,23,1,4],[4,6,3,11,5,5,17,1,4,23,1,4]],"newStart":2,"oldStart":2}],"functions":[{"change":"modified","name":"test_total"}],"functionsMore":0,"id":"tests/test_cart.py::tests::test","more":0,"path":"tests/test_cart.py","status":"current","why":"Explains tests."}],"title":"Cart rounding"}],"title":"Code walkthrough — issue-1"}</script>
+<script type="application/json" id="data">{"cross":[],"subtitle":"1 pull request(s) with code changes","tabs":[{"briefing":{"card":"The cart rounds its total. Start at total.","decisions":["Rounding is truncation."],"effort":"2 / 5","effortWhy":"One module.","evidence":["evidence/tests.md"],"questions":[]},"built":"PR #7 — built from code digest sha256:c9e1931b…a37d","counts":{"missing":0,"stale":0},"delivers":"Totals are rounded and can be net or gross.","items":{"shop/cart.py::Mode::enum":{"change":"added","end":8,"file":"shop/cart.py","id":"shop/cart.py::Mode::enum","kind":"enum","name":"Mode","qualname":"Mode","side":"new","sig":"class Mode(Enum)","start":6,"status":"current","usedBy":[{"certainty":"resolved","file":"shop/cart.py","id":"shop/cart.py::total::function","line":11,"name":"total"}],"vis":"public","why":"Explains Mode."},"shop/cart.py::RATE::constant":{"change":"modified","end":3,"file":"shop/cart.py","id":"shop/cart.py::RATE::constant","kind":"constant","name":"RATE","qualname":"RATE","side":"new","sig":"RATE = 3","start":3,"status":"current","usedBy":[{"certainty":"resolved","file":"shop/cart.py","id":"shop/cart.py::total::function","line":12,"name":"total"}],"vis":"public","why":"Explains RATE."},"shop/cart.py::_round::function":{"change":"added","end":16,"file":"shop/cart.py","head":15,"id":"shop/cart.py::_round::function","kind":"function","name":"_round","qualname":"_round","side":"new","sig":"def _round(value)","start":15,"status":"current","usedBy":[{"certainty":"resolved","file":"shop/cart.py","id":"shop/cart.py::total::function","line":12,"name":"total"}],"vis":"internal","why":"Explains _round."},"shop/cart.py::total::function":{"change":"modified","end":12,"file":"shop/cart.py","head":11,"id":"shop/cart.py::total::function","kind":"function","name":"total","qualname":"total","side":"new","sig":"def total(n, mode=Mode.NET)","start":11,"status":"current","tests":[{"file":"tests/test_cart.py","line":5,"name":"test_total"}],"uses":[{"certainty":"resolved","file":"shop/cart.py","id":"shop/cart.py::_round::function","line":15,"name":"_round"}],"vis":"public","why":"Explains total."},"shop/config.yaml::retries::setting":{"change":"modified","file":"shop/config.yaml","id":"shop/config.yaml::retries::setting","kind":"setting","moreValues":0,"name":"retries","qualname":"retries","status":"current","values":[{"new":"5","old":"3","path":"retries"}],"vis":"public","why":"Explains retries."}},"key":"pr-7","label":"PR #7","modules":[{"adds":14,"change":"modified","data":false,"dels":3,"diff":[{"lines":["-RATE = 2","+from enum import Enum"," ","+RATE = 3"," ","-def total(n):","-    return n * RATE","+","+class Mode(Enum):","+    NET = 'net'","+    GROSS = 'gross'","+","+","+def total(n, mode=Mode.NET):","+    return _round(n * RATE)","+","+","+def _round(value):","+    return int(value)"],"marks":[[7,1,4],[0,4,3,10,6,3],[],[7,1,4],[],[0,3,3,4,5,5],[4,6,3],[],[0,5,3,6,4,5],[10,5,2],[12,7,2],[],[],[0,3,3,4,5,5],[4,6,3,11,6,5],[],[],[0,3,3,4,6,5],[4,6,3,11,3,5]],"newStart":1,"oldStart":1}],"items":["shop/cart.py::RATE::constant","shop/cart.py::Mode::enum","shop/cart.py::total::function","shop/cart.py::_round::function"],"language":"python","more":0,"path":"shop/cart.py"},{"adds":1,"change":"modified","data":true,"dels":1,"diff":[{"lines":[" currency: EUR","-retries: 3","+retries: 5"],"marks":[[0,8,7],[0,7,7,9,1,4],[0,7,7,9,1,4]],"newStart":1,"oldStart":1}],"items":["shop/config.yaml::retries::setting"],"language":"yaml","more":0,"path":"shop/config.yaml"}],"order":{"byFlow":["shop/cart.py::total::function","shop/cart.py::_round::function","shop/cart.py::RATE::constant","shop/cart.py::Mode::enum","shop/config.yaml::retries::setting"],"byModule":["shop/cart.py","shop/config.yaml"]},"otherFiles":[{"change":"added","path":"Makefile","reason":"no extractor for this file type"}],"state":"","tests":[{"adds":1,"change":"modified","covers":["shop/cart.py::total::function"],"dels":1,"diff":[{"lines":[" "," "," def test_total():","-    assert total(1) == 2","+    assert total(1) == 3"],"marks":[[],[],[0,3,3,4,10,5],[4,6,3,11,5,5,17,1,4,23,1,4],[4,6,3,11,5,5,17,1,4,23,1,4]],"newStart":2,"oldStart":2}],"functions":[{"change":"modified","name":"test_total"}],"functionsMore":0,"id":"tests/test_cart.py::tests::test","more":0,"path":"tests/test_cart.py","status":"current","why":"Explains tests."}],"title":"Cart rounding"}],"title":"Code walkthrough — issue-1"}</script>
 <script>
 (function(){
 'use strict';
 const D=JSON.parse(document.getElementById('data').textContent);
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
-const S={tab:D.tabs.length>1?-1:0,mode:'guided',order:'module',stop:0,internal:true,open:{}};
+const S={tab:D.tabs.length>1?-1:0,mode:'guided',order:'module',stop:0,internal:true,full:false,open:{}};
 $('title').textContent=D.title;document.title=D.title;
 
 const tab=()=>D.tabs[S.tab];
@@ -210,6 +215,9 @@ function note(d,solo){const n=el('div','note'+(solo?' solo':''));n.setAttribute(
   if(solo&&d.body){const code=codeBlock('Lines of '+short(d));d.body.forEach((l,i)=>diffLine(code,l,null,'',d.start+i));const hk=el('div','hunk');hk.append(code);n.append(hk)}
   return n}
 
+function fold(d){const det=el('details','fold'),key='body:'+d.id;det.setAttribute('data-body',d.id);
+  det.open=key in S.open?S.open[key]:S.full;det.ontoggle=()=>{S.open[key]=det.open};
+  det.append(el('summary',null,'Body of '+short(d)+' · '+(d.end-d.head)+(d.end-d.head===1?' new line':' new lines')));return det}
 // The diff of one file. The note of a declaration goes above the line the
 // declaration starts on, or at the top of the first hunk that reaches it.
 function diffInto(box,rec,notes){
@@ -225,11 +233,15 @@ function diffInto(box,rec,notes){
       if(first>=0&&(side==='old'?k.oldStart:k.newStart)<=d.end&&last>=d.start){const key=h+':'+first;if(!placed.has(key))placed.set(key,[]);placed.get(key).push(d);done=true}}
     if(!done)rest.push(d)});
   rest.forEach(d=>box.append(note(d,true)));
-  hunks.forEach((k,h)=>{const hk=el('div','hunk');let o=k.oldStart,n=k.newStart,code=null;
-    k.lines.forEach((line,i)=>{const here=placed.get(h+':'+i);
-      if(here){here.forEach(d=>hk.append(note(d)));code=null}
-      if(!code){code=codeBlock('Diff of '+rec.path+' from line '+n);hk.append(code)}
-      diffLine(code,line,k.marks[i],o,n);const m=line[0];if(m!=='+')o++;if(m!=='-')n++});
+  // A callable that the change adds shows its interface; its body is folded.
+  const folds=notes.filter(d=>d.change==='added'&&d.head&&d.end>d.head);
+  hunks.forEach((k,h)=>{const hk=el('div','hunk');let o=k.oldStart,n=k.newStart,code=null,to=hk,cur=null;
+    k.lines.forEach((line,i)=>{const m=line[0],f=m==='-'?cur:folds.find(d=>n>d.head&&n<=d.end)||null;
+      if(f!==cur){cur=f;code=null;to=f?fold(f):hk;if(f)hk.append(to)}
+      const here=placed.get(h+':'+i);
+      if(here){here.forEach(d=>to.append(note(d)));code=null}
+      if(!code){code=codeBlock('Diff of '+rec.path+' from line '+n);to.append(code)}
+      diffLine(code,line,k.marks[i],o,n);if(m!=='+')o++;if(m!=='-')n++});
     box.append(hk)});
   if(rec.more)box.append(el('p','plain','and '+rec.more+' more changed lines, left out of this page. Read them in the pull request.'))}
 
@@ -323,6 +335,7 @@ function draw(noAnim){renderTabs();const m=$('main');m.textContent='';m.classNam
   if(S.tab<0){$('bar').style.display='none';$('sub').textContent=D.subtitle;overview(m);return}
   $('bar').style.display='';$('sub').textContent=tab().built;
   $('m-guided').setAttribute('aria-pressed',String(S.mode==='guided'));$('m-explore').setAttribute('aria-pressed',String(S.mode==='explore'));
+  $('n-iface').setAttribute('aria-pressed',String(!S.full));$('n-full').setAttribute('aria-pressed',String(S.full));
   $('o-module').setAttribute('aria-pressed',String(S.order==='module'));$('o-flow').setAttribute('aria-pressed',String(S.order==='flow'));
   const hidden=decls().length-decls().filter(shown).length;$('hiddencount').textContent=hidden?hidden+' internal hidden':'';
   if(S.mode==='guided'){$('pos').style.display='';const st=stops();S.stop=Math.max(0,Math.min(S.stop,st.length-1));const s=st[S.stop];
@@ -340,6 +353,8 @@ function draw(noAnim){renderTabs();const m=$('main');m.textContent='';m.classNam
 
 $('m-guided').onclick=()=>{S.mode='guided';draw()};$('m-explore').onclick=()=>{S.mode='explore';draw()};
 $('o-module').onclick=()=>{S.order='module';S.stop=0;draw()};$('o-flow').onclick=()=>{S.order='flow';S.stop=0;draw()};
+const bodies=full=>{S.full=full;Object.keys(S.open).forEach(k=>{if(k.startsWith('body:'))delete S.open[k]});draw(true)};
+$('n-iface').onclick=()=>bodies(false);$('n-full').onclick=()=>bodies(true);
 $('internal').onchange=e=>{S.internal=e.target.checked;draw(true)};
 $('prev').onclick=()=>{if(S.stop>0){S.stop--;draw()}};$('next').onclick=()=>{if(S.stop<stops().length-1){S.stop++;draw()}};
 document.addEventListener('keydown',e=>{if(S.tab<0||S.mode!=='guided'||/INPUT|TEXTAREA|SELECT|SUMMARY/.test(e.target.tagName)||e.target.classList.contains('code'))return;

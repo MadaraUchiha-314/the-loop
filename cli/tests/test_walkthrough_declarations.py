@@ -130,3 +130,23 @@ def test_a_python_type_statement_is_a_type():
     """Inline, because the syntax is newer than the oldest Python the CLI supports."""
     (found,) = extract("m.py", b"type Pair = tuple[int, int]\n")
     assert (found.kind, found.name) == ("type", "Pair")
+
+
+def _heads(name, source):
+    return {d.qualname: d.head_line for d in extract(name, source.encode())}
+
+
+def test_a_callable_says_where_its_interface_ends():
+    python = (
+        "def one(a):\n    return a\n\n\n"
+        "def two(\n    a,\n    b,\n):\n"
+        '    """Adds.\n\n    Twice.\n    """\n    return a + b\n\n\n'
+        "class Box:\n    def get(self):\n        return 1\n"
+    )
+    assert _heads("m.py", python) == {"one": 1, "two": 12, "Box": 0, "Box.get": 17}
+    go = "package m\n\nfunc Add(\n\ta int,\n) int {\n\treturn a\n}\n"
+    assert _heads("m.go", go) == {"Add": 5}
+    script = "export function add(a: number): number {\n  return a;\n}\nexport const LIMIT = 1;\n"
+    assert _heads("m.ts", script) == {"add": 1, "LIMIT": 0}
+    java = "class Box {\n  int get() {\n    return 1;\n  }\n}\n"
+    assert _heads("Box.java", java) == {"Box": 0, "Box.get": 2}

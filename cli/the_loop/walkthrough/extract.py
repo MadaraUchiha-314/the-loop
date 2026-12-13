@@ -486,6 +486,7 @@ def extract_model(
                 ),
                 "startLine": decl.start_line,
                 "endLine": decl.end_line,
+                "headLine": decl.head_line,
                 "body": _diff_lines(
                     previous.text if previous is not None else None,
                     None if change == "removed" else decl.text,

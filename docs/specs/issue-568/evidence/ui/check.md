@@ -2,7 +2,9 @@
 
 Run on 2026-12-13 on macOS with Chrome through Playwright, against the page
 `fixture.py` builds, after the page was changed to one stop per source file
-([decision-164](../../../../decisions/decision-164.md)). 122 checks, all ok.
+([decision-164](../../../../decisions/decision-164.md)). 134 checks, all ok.
+The run was repeated after the bodies of new code were folded; the output below is
+that run.
 `guided-flow.gif` is assembled from the three frames `flow-frame-1.png` to
 `flow-frame-3.png` that the check writes.
 
@@ -30,7 +32,7 @@ ok   light: hostile comment in the diff is visible as text
 ok   light: hostile signature in the diff is visible as text
 ok   light: hostile explanation is visible as text
 ok   light: keywords, strings, comments and numbers have their own colours
-ok   light: the coloured keywords are the language's own (from import def return class)
+ok   light: the coloured keywords are the language's own (from import def return class )
 ok   light: each explanation sits above the line its declaration starts on
 ok   light: the stop carries a note for each changed declaration (5)
 ok   light: callers, callees and tests fold under the note
@@ -56,12 +58,18 @@ ok   light: the keyboard reaches tab
 ok   light: the keyboard reaches m-guided
 ok   light: the keyboard reaches m-explore
 ok   light: the keyboard reaches o-flow
+ok   light: the keyboard reaches n-full
 ok   light: the keyboard reaches internal
 ok   light: the keyboard reaches next
 ok   light: the keyboard reaches node
 ok   light: the keyboard reaches link
 ok   light: the keyboard reaches code
 ok   light: the keyboard reaches SUMMARY
+ok   light: an added function shows its header, and its body is folded
+ok   light: a function that existed before keeps its changed lines open
+ok   light: one click opens the body of one added function
+ok   light: the switch opens every folded body
+ok   light: the switch folds every body again
 ok   light: the internal switch hides internal notes, says how many, and keeps the diff
 ok   light: explore mode lists every file, with no diff drawn until one is opened
 ok   light: an opened file shows its diff and notes, internal hidden
@@ -89,7 +97,7 @@ ok   dark: hostile comment in the diff is visible as text
 ok   dark: hostile signature in the diff is visible as text
 ok   dark: hostile explanation is visible as text
 ok   dark: keywords, strings, comments and numbers have their own colours
-ok   dark: the coloured keywords are the language's own (from import def return class)
+ok   dark: the coloured keywords are the language's own (from import def return class )
 ok   dark: each explanation sits above the line its declaration starts on
 ok   dark: the stop carries a note for each changed declaration (5)
 ok   dark: callers, callees and tests fold under the note
@@ -115,12 +123,18 @@ ok   dark: the keyboard reaches tab
 ok   dark: the keyboard reaches m-guided
 ok   dark: the keyboard reaches m-explore
 ok   dark: the keyboard reaches o-flow
+ok   dark: the keyboard reaches n-full
 ok   dark: the keyboard reaches internal
 ok   dark: the keyboard reaches next
 ok   dark: the keyboard reaches node
 ok   dark: the keyboard reaches link
 ok   dark: the keyboard reaches code
 ok   dark: the keyboard reaches SUMMARY
+ok   dark: an added function shows its header, and its body is folded
+ok   dark: a function that existed before keeps its changed lines open
+ok   dark: one click opens the body of one added function
+ok   dark: the switch opens every folded body
+ok   dark: the switch folds every body again
 ok   dark: the internal switch hides internal notes, says how many, and keeps the diff
 ok   dark: explore mode lists every file, with no diff drawn until one is opened
 ok   dark: an opened file shows its diff and notes, internal hidden
@@ -147,6 +161,7 @@ all checks passed
 | The settings stop | `settings-stop-light.png` | `settings-stop-dark.png` |
 | The tests stop with one diff open | `tests-light.png` | `tests-dark.png` |
 | By code flow | `by-flow-light.png` | `by-flow-dark.png` |
+| An added function: header shown, body folded | `new-code-interfaces-light.png` | `new-code-interfaces-dark.png` |
 | Explore mode, internal hidden | `explore-internal-hidden-light.png` | `explore-internal-hidden-dark.png` |
 | Guided mode at 390 px | `guided-mobile.png` | |
 | This pull request's own page | `pr-571-page-briefing.png`, `pr-571-page-stop.png` | |

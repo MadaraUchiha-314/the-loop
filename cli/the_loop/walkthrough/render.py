@@ -33,7 +33,7 @@ __all__ = [
 
 #: Bump when the template's structure changes: a page built from an older
 #: template is then stale.
-TEMPLATE_VERSION = 2
+TEMPLATE_VERSION = 3
 #: Above this the page leaves out diffs, test files first, and says so.
 MAX_PAGE_BYTES = 4 * 1024 * 1024
 #: A longer diff line (minified code, an embedded blob) is cut on the page.
@@ -266,6 +266,8 @@ def _item(
         # lines only in the old file.
         item["start"] = entry.get("startLine", 0)
         item["end"] = entry.get("endLine", 0)
+        if entry.get("headLine"):
+            item["head"] = entry["headLine"]
         item["side"] = "old" if entry["change"] == "removed" else "new"
     if entry.get("agent"):
         item["agent"] = True

@@ -171,6 +171,10 @@ def test_each_module_is_one_stop_with_its_whole_diff_and_where_each_note_goes(tm
     )
     total = tab["items"]["shop/cart.py::total::function"]
     assert (total["start"], total["end"], total["side"]) == (11, 12, "new")
+    # Where the interface of a callable ends: the page folds what follows it
+    # when the pull request adds the whole declaration.
+    assert total["head"] == 11
+    assert "head" not in tab["items"]["shop/cart.py::Mode::enum"]
     assert "body" not in total
     (test,) = tab["tests"]
     assert [x for h in test["diff"] for x in h["lines"]][

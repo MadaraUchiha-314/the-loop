@@ -1,8 +1,8 @@
 {
  "agentEntries": [],
- "base": "7df89cf2debd8a4dacbfa9c59c9e54ccaf1aa4a5",
+ "base": "3a5f7e49a977ba002a8cc337186f41ef398362dd",
  "codeDigest": "sha256:c9e1931b6907d75d3fea4cc8d2fedaf5392113ad4dbdbd3cc28b7faf1c35a37d",
- "head": "9ef3a14da846ef70714b17c5abdbf31e4a9bd4a7",
+ "head": "4b8d096d01bdec3c7999a813e6d6e3139e5579ea",
  "modules": [
   {
    "change": "modified",
@@ -15,6 +15,7 @@
      "change": "modified",
      "endLine": 3,
      "hash": "df3598c52a3287e7",
+     "headLine": 0,
      "id": "shop/cart.py::RATE::constant",
      "kind": "constant",
      "members": [],
@@ -46,6 +47,7 @@
      "change": "added",
      "endLine": 8,
      "hash": "09377a0b7a69ab55",
+     "headLine": 0,
      "id": "shop/cart.py::Mode::enum",
      "kind": "enum",
      "members": [],
@@ -78,6 +80,7 @@
      "change": "modified",
      "endLine": 12,
      "hash": "249ef78d50db3715",
+     "headLine": 11,
      "id": "shop/cart.py::total::function",
      "kind": "function",
      "members": [],
@@ -114,6 +117,7 @@
      "change": "added",
      "endLine": 16,
      "hash": "cf93ddcfdf74ab0f",
+     "headLine": 15,
      "id": "shop/cart.py::_round::function",
      "kind": "function",
      "members": [],
@@ -349,7 +353,7 @@
   "number": 7
  },
  "schema": 2,
- "templateVersion": 2,
+ "templateVersion": 3,
  "tests": [
   {
    "change": "modified",

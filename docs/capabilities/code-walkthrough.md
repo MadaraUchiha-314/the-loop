@@ -99,6 +99,10 @@ flowchart LR
   file, open, with line numbers and syntax colours. The explanation of a changed
   declaration sits above the line the declaration starts on; its callers, callees and
   tests fold under it.
+- A function or method that the pull request adds shows its interface only: its
+  header and, in Python, its docstring. Its body is folded under a line that counts
+  the hidden lines, and one click opens it. One switch, "New code: interfaces / Full",
+  opens or folds every such body. Lines added to code that existed before stay open.
 - All settings and data files share one stop, and all changed test files share one
   stop. A test file's diff is drawn when the reader opens it.
 - The files come **by module** (default) or **by code flow**, which starts at the file

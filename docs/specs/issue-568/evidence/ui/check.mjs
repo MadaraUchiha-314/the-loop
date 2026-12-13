@@ -199,8 +199,25 @@ for (const scheme of ['light', 'dark']) {
   await walk();
   await stopAt(page, named('shop/cart.py'), 'the stop of shop/cart.py, for the keyboard');
   await walk();
-  for (const want of ['tab', 'm-guided', 'm-explore', 'o-flow', 'internal', 'next', 'node', 'link', 'code', 'SUMMARY'])
+  for (const want of ['tab', 'm-guided', 'm-explore', 'o-flow', 'n-full', 'internal', 'next', 'node', 'link', 'code', 'SUMMARY'])
     check(reached.has(want), `${scheme}: the keyboard reaches ${want}`);
+
+  // New code shows its interface: the body of an added callable is folded.
+  await tabTo(page, 'PR #7');
+  await stopAt(page, named('shop/cart.py'), 'the stop of shop/cart.py, for the bodies of new code');
+  const body = page.locator('details.fold[data-body="shop/cart.py::_round::function"]');
+  const lineShown = t => page.locator('.code .l', { hasText: t }).first().isVisible();
+  check((await body.count()) === 1 && !(await body.evaluate(d => d.open)) && (await lineShown('def _round(value)'))
+    && !(await lineShown('return int(value) + _STEP - 1')), `${scheme}: an added function shows its header, and its body is folded`);
+  check((await page.locator('details.fold[data-body="shop/cart.py::total::function"]').count()) === 0 && (await lineShown('return n * RATE')),
+    `${scheme}: a function that existed before keeps its changed lines open`);
+  await page.waitForTimeout(500); await body.evaluate(d => d.scrollIntoView({ block: 'center' })); await shot('new-code-interfaces'); // after the card's entrance
+  await body.locator('summary').click(); await page.waitForTimeout(150);
+  check(await lineShown('return int(value) + _STEP - 1'), `${scheme}: one click opens the body of one added function`);
+  await press(page, 'Full'); 
+  check(await page.locator('details.fold').evaluateAll(a => a.length > 0 && a.every(d => d.open)), `${scheme}: the switch opens every folded body`);
+  await press(page, 'New code: interfaces');
+  check(await page.locator('details.fold').evaluateAll(a => a.length > 0 && a.every(d => !d.open)), `${scheme}: the switch folds every body again`);
 
   // Internal switch: the notes of internal declarations go, the diff stays.
   await tabTo(page, 'PR #7');

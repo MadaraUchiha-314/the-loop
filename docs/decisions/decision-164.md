@@ -50,6 +50,18 @@ change.
 On PR #571 the page went from 380 stops to 33: the briefing, 29 source files, settings,
 tests and other files.
 
+## Added after the author read the new page
+
+The author then asked for interfaces only on new code: reading the whole body of a new
+function, class or module does not make sense, and reading lines added to existing
+code does. So a function or method that the pull request adds shows its header (and,
+in Python, its docstring) and folds its body. One click opens one body, and one switch
+on the page opens or folds all of them. The page starts on "interfaces". Changed lines
+of a declaration that existed before are never folded. A class or enum that is new
+keeps its own lines open, because its fields and values are its interface; its new
+methods fold. The model records the last line of each callable's interface
+(`headLine`); the explanations do not change.
+
 ## Consequences
 
 - The model is about twice as large, because it holds each file's diff and marks as
