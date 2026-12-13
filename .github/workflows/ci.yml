@@ -44,6 +44,30 @@ jobs:
         run: |
           uv run python -c "import json; [json.load(open(p)) for p in ['.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', '.cursor-plugin/plugin.json', '.cursor-plugin/marketplace.json', '.the-loop/harness-config.schema.json', '.the-loop/collaborators.schema.json', 'hooks/hooks.json']]; print('json ok')"
 
+  # The code walkthrough's parser is a REQUIRED dependency (issue-568, decision-161),
+  # so a plain install of the CLI must find a prebuilt wheel for it everywhere the CLI
+  # runs: `--only-binary :all:` fails the job the moment one platform would need a
+  # compiler. Oldest and newest supported Python, four platforms. The walkthrough
+  # tests then run on each, which is also what proves the page's bytes are the same
+  # on every operating system (the golden-page test).
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+        python: ["3.10", "3.14"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the CLI from wheels only
+        run: python -m pip install --only-binary :all: ./cli pytest
+      - name: Run the walkthrough tests
+        working-directory: cli
+        run: python -m pytest -q -k walkthrough
+
   # The control-plane dashboard (ui/). Its own toolchain — bun, oxlint, vitest —
   # so it stays out of the pre-commit hooks, which are uv-resolved by design.
   # Same three commands the Pages workflow runs before it publishes.

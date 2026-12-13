@@ -40,7 +40,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
 
 ### Stage one: the page
 
-- [ ] 1. Add the parser as a required dependency and prove it installs
+- [x] 1. Add the parser as a required dependency and prove it installs
   - Add tree-sitter and the grammar packages for Python, TypeScript, JavaScript, Java
     and Go to `cli/pyproject.toml` as required dependencies, with no extra.
   - Add an install job to `.github/workflows/ci.yml`: Linux x86-64, Linux arm64, macOS
