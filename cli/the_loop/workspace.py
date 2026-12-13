@@ -361,18 +361,26 @@ class Workspace:
         logger.warning("repaired half-built clone %s (HEAD detached at %s)", dest, base)
 
     def _ensure_repo(
-        self, clone_url: str, dest: Path, *, timeout: Optional[float] = None
+        self,
+        clone_url: str,
+        dest: Path,
+        *,
+        repair: bool = False,
+        timeout: Optional[float] = None,
     ) -> bool:
         """Clone ``clone_url`` at ``dest`` if absent, else best-effort ``fetch``.
 
         True when this call made the clone. Runs under ``dest``'s lock.
+        ``repair`` is for a clone nobody works in: there a HEAD that does not
+        resolve can only be an aborted clone. In a session's own clone it may
+        be the session's unborn branch, which must be left alone.
         """
         with self._locked(dest, timeout=timeout):
             if not self._is_clone(dest):
                 logger.info("cloning %s -> %s", clone_url, dest)
                 self._clone_staged(clone_url, dest, timeout=timeout)
                 return True
-            if not self._head_resolves(dest, timeout=timeout):
+            if repair and not self._head_resolves(dest, timeout=timeout):
                 self._repair(dest, timeout=timeout)
                 return False
             try:  # a stale mirror is fine; a network blip must not block dispatch
@@ -386,7 +394,7 @@ class Workspace:
     ) -> Path:
         """Clone ``target`` if absent, else best-effort ``fetch``; return its dir."""
         repo_dir = self.repo_dir(target)
-        self._ensure_repo(target.clone_url, repo_dir, timeout=timeout)
+        self._ensure_repo(target.clone_url, repo_dir, repair=True, timeout=timeout)
         return repo_dir
 
     def default_branch(self, repo_dir: Path, *, timeout: Optional[float] = None) -> str:

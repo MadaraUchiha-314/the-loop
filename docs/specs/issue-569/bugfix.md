@@ -145,8 +145,11 @@ directories by hand.
 
 #### Acceptance criteria (EARS)
 
-1. WHEN a directory has `.git` but its HEAD does not resolve to a commit THEN the
-   system SHALL NOT treat it as a usable clone.
+1. WHEN the shared clone has `.git` but its HEAD does not resolve to a commit
+   THEN the system SHALL NOT treat it as a usable clone.
+   A per-work-item clone of the `clone` strategy is excluded: a session works in
+   it, and a HEAD that does not resolve there can be the session's own unborn
+   branch.
 2. WHEN the shared clone is found broken THEN the system SHALL repair it so that
    its HEAD resolves, and SHALL keep every registered worktree of that clone
    usable, with its branch, commits and uncommitted files intact.

@@ -50,7 +50,7 @@ cases in `design.md` § Security design.
 | T1 | R1.3 | a held lock on repository A does not delay `ensure_clone` for repository B |
 | T1 | R2.1, R2.2 | a clone of a bad URL raises, leaves no destination and no staging directory |
 | T1 | R2.3 | a staging directory left by a dead process does not stop the next clone |
-| T1 | R2.4 | the same two cases through `ensure_workitem_clone` |
+| T1 | R2.4, R3.1 | the same two cases through `ensure_workitem_clone`; a per-work-item clone on an unborn branch is left as it is |
 | T1, T10 | R3.1, R3.2, R3.3, R3.5 | a clone with HEAD at `refs/heads/.invalid`, no local branches and one worktree holding a commit and an uncommitted file: after `ensure_clone` HEAD resolves, a warning is logged, the worktree's branch, commit and file are unchanged |
 | T1 | R3.4 | a broken clone whose origin is unreachable raises and is left as it was |
 | T1 | design: empty origin | a clone of an empty repository is accepted on the second call |

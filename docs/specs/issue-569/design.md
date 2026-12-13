@@ -52,9 +52,10 @@ that departs from the ticket: repair in place instead of rebuild.
 
 ## Architecture
 
-The guarded path sits inside the workspace module. Both strategies use it: the shared
-clone of the `worktree` strategy and the per-work-item clone of the `clone`
-strategy. Worktree creation stays outside the lock.
+The guarded path sits inside the workspace module. Both strategies use its
+lock and staging: the shared clone of the `worktree` strategy and the
+per-work-item clone of the `clone` strategy. Only the shared clone is checked
+and repaired. Worktree creation stays outside the lock.
 
 ```mermaid
 flowchart TD
@@ -64,9 +65,9 @@ flowchart TD
     C -- no --> S[remove stale staging, clone into staging]
     S -- git failed --> X[remove staging, WorkspaceError]
     S -- ok --> R[rename staging to destination]
-    C -- yes --> V{HEAD resolves to a commit?}
-    V -- yes --> F[best-effort fetch, as today]
-    V -- no --> P[repair in place]
+    C -- yes --> V{shared clone whose HEAD does not resolve?}
+    V -- no --> F[best-effort fetch, as today]
+    V -- yes --> P[repair in place]
     P -- failed --> E2[WorkspaceError, directory untouched]
     P -- ok --> W[log warning]
     R --> U[release lock, return destination]
@@ -93,6 +94,10 @@ Why this arrangement:
   detached, at the tip of origin's default branch. It writes only the clone's own
   HEAD, index and files; it touches no branch and no worktree entry
   (Requirement 3.2).
+- **A session's own clone is never repaired.** Nobody works in the shared clone,
+  so a HEAD that does not resolve there can only be an aborted clone. In a
+  per-work-item clone it can be the session's unborn branch, and moving HEAD
+  would disturb live work. Staging already keeps new clones of that kind whole.
 - **An empty origin is not a broken clone.** When origin has no commits, HEAD
   cannot resolve and there is nothing to repair. The clone is accepted, as today.
 

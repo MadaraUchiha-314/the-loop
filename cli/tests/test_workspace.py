@@ -1168,8 +1168,12 @@ def test_workitem_clone_failure_leaves_no_destination_and_no_staging(tmp_path):
     assert not (ws.root / ".clone-staging" / dest.relative_to(ws.root)).exists()
 
 
-def test_workitem_clone_survives_stale_staging_and_repairs_a_broken_clone(tmp_path):
-    """Requirement: issue-569 R2.4, R3.1 — same guarded path, same validity check."""
+def test_workitem_clone_survives_stale_staging_and_keeps_an_unborn_branch(tmp_path):
+    """Requirement: issue-569 R2.4 — staged like the shared clone, never repaired.
+
+    A session works in this clone, so a HEAD that does not resolve may be its
+    own unborn branch.
+    """
     ws = Workspace(tmp_path / "root", strategy="clone")
     target = target_for(make_origin(tmp_path))
     dest = ws.clone_dir(target, "s-1")
@@ -1177,8 +1181,8 @@ def test_workitem_clone_survives_stale_staging_and_repairs_a_broken_clone(tmp_pa
     stale.mkdir(parents=True)
     assert ws.prepare(target, "s-1") == dest
     assert _head_resolves(dest) and not stale.exists()
-    _git(["checkout", "--detach"], dest)
-    _git(["update-ref", "-d", "refs/heads/main"], dest)
-    (dest / ".git" / "HEAD").write_text("ref: refs/heads/.invalid\n")
+    _git(["checkout", "--orphan", "wip"], dest)
+    _git(["rm", "-rf", "--cached", "."], dest)
+    assert not _head_resolves(dest)
     assert ws.prepare(target, "s-1") == dest
-    assert _head_resolves(dest)
+    assert (dest / ".git" / "HEAD").read_text() == "ref: refs/heads/wip\n"

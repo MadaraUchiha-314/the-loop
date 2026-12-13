@@ -39,10 +39,10 @@ updates the capability doc.
   - _Requirements:_ R3.1–R3.5, abuse case 2
   - _Test:_ T1, T10 — `pytest tests/test_workspace.py -k "repair or empty_origin"` (red→green; negative test: unreachable origin raises and the worktree's uncommitted file survives)
 - [x] 3. The `clone` strategy uses the same path
-  - `ensure_workitem_clone` clones through the lock and staging, and applies the
-    validity check and repair.
+  - `ensure_workitem_clone` clones through the lock and staging. It is not
+    repaired: a session works in it (self-review round 1, finding 3).
   - _Depends on:_ 2
-  - _Requirements:_ R2.4, R3.1
+  - _Requirements:_ R2.4, R3.1 (the exclusion)
   - _Test:_ T1 — `pytest tests/test_workspace.py -k "workitem_clone"` (red→green)
 - [x] 4. Capability doc
   - Describe the lock, the staging directory and the repair where the workspace

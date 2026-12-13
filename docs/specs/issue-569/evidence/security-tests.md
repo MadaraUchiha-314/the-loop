@@ -17,7 +17,7 @@ tests/test_workspace.py::test_clone_lock_excludes_another_holder_of_the_lock_fil
 tests/test_workspace.py::test_broken_clone_is_repaired_and_its_worktree_kept PASSED
 tests/test_workspace.py::test_repair_that_fails_raises_and_leaves_the_clone_alone PASSED
 tests/test_workspace.py::test_workitem_clone_failure_leaves_no_destination_and_no_staging PASSED
-tests/test_workspace.py::test_workitem_clone_survives_stale_staging_and_repairs_a_broken_clone PASSED
+tests/test_workspace.py::test_workitem_clone_survives_stale_staging_and_keeps_an_unborn_branch PASSED
 ====================== 10 passed, 44 deselected in 1.63s =======================
 ```
 
