@@ -17,6 +17,7 @@ seam: a ``FakeTmux`` whose ``spawn`` records what the config held.
 
 import json
 import os
+import subprocess
 import time
 
 import pytest
@@ -538,3 +539,65 @@ def test_disabled_plugins_leave_the_settings_file_alone(tmp_path, fake_home, wor
 
     assert trusted_dirs(fake_home / ".claude.json") == [str(workdir)]
     assert not (fake_home / ".claude" / "settings.json").exists()
+
+
+def _git(*args, cwd):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+        cwd=str(cwd),
+        check=True,
+        capture_output=True,
+        env=env,
+    )
+
+
+@pytest.mark.parametrize("scope", ["workspace-root", "directory"])
+def test_a_worktree_spawn_trusts_the_shared_clone(tmp_path, fake_home, scope):
+    """
+    Feature: Pre-trust a spawned session's workspace
+    Scenario: a worktree spawn trusts the shared clone
+      Given a workspace whose shared clone has a linked worktree for the work item
+      And routing.harnessTrust.scope is either value
+      When a labeled issues event spawns a session into that worktree
+      Then the shared clone, the repository root the harness reads for a
+        worktree, is marked trusted
+      And the worktree is marked trusted in its own right, as before
+      And both were already true at the moment the harness was started
+      And the workspace root is trusted only under scope workspace-root
+    Requirement: docs/specs/issue-570/bugfix.md#requirement-1
+    """
+    root = tmp_path / "workspace"
+    clone = root / "github.com" / "octo" / "repo"
+    clone.mkdir(parents=True)
+    _git("init", "-q", cwd=clone)
+    _git("commit", "-q", "--no-gpg-sign", "--allow-empty", "-m", "init", cwd=clone)
+    worktree = root / ".worktrees" / "github.com" / "octo" / "repo" / "s"
+    worktree.parent.mkdir(parents=True)
+    _git("worktree", "add", "-q", str(worktree), "-b", "s", cwd=clone)
+
+    log = tmp_path / "events.jsonl"
+    eventlog.configure("gh-webhook", path=log, enabled=True)
+    tmux = SnapshotTmux(fake_home / ".claude.json")
+    adapter = AvailableClaudeAdapter(trust=TrustConfig(scope=scope))
+    dispatcher = make_dispatcher(
+        tmp_path,
+        adapter,
+        tmux,
+        spawn_workdir=str(worktree),
+        workspace=StubWorkspace(root, worktree),
+        harness_trust=TrustConfig(scope=scope),
+    )
+
+    dispatcher.handle(routed_labeled_issue())
+    assert wait_until(lambda: len(tmux.spawns) == 1)
+    dispatcher.stop()
+
+    expected = [str(worktree), str(clone)]
+    if scope == "workspace-root":
+        expected.append(str(root))
+    assert [sorted(snap) for snap in tmux.trusted_at_spawn] == [sorted(expected)]
+    # the audit trail names the repository root, not just the worktree
+    records = [json.loads(line) for line in log.read_text().splitlines()]
+    trusted = next(r for r in records if r["event"] == "workspace.trusted")
+    assert any(f"its repository {clone}" in note for note in trusted["applied"])

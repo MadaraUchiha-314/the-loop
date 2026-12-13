@@ -418,6 +418,9 @@ routing:
     # into; directory stops at the spawn dir (least privilege) — use it when
     # the root holds more than the-loop's checkouts. A root that doesn't
     # contain the spawn dir, or one as broad as / or $HOME, is dropped.
+    # Under BOTH values the repository root of the spawn dir (the shared
+    # clone a worktree belongs to) is trusted too (issue-570): Claude Code
+    # reads that key for a worktree. Never / or $HOME.
     scope: workspace-root           # workspace-root | directory
     acceptBypassPermissions: auto   # auto | always | never
   # Enable the-loop's OWN plugin before the session starts (issue-143): the

@@ -231,7 +231,9 @@ apart ([decision-100](../decisions/decision-100.md)):
 - **`say` is not a spawn.** Neither the API nor a Slack message can bring a harness
   process into existence; starting one stays an operator's act.
 - **`cwd` must exist**, and is pre-trusted per `routing.harnessTrust` before the spawn, so
-  an unattended session does not stall on a workspace-trust dialog.
+  an unattended session does not stall on a workspace-trust dialog. When `cwd` is a git
+  worktree or a subdirectory of a repository, the repository root is pre-trusted too
+  (issue-570).
 
 ## Related
 
@@ -244,6 +246,7 @@ runner these share) · [channels](channels.md) (the Slack bot and its pipeline) 
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
+| issue-570 | The pre-spawn trust write also covers the repository root of `cwd`, so a standing session in a git worktree or a subdirectory does not stop on Claude Code's trust dialog | [spec](../specs/issue-570/), [interactive-sessions](interactive-sessions.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/570) |
 | issue-377 | An entry that omits `harnessArgs` — declared, or created through `the-loop standing create` / the API — inherits the harness's launch arguments through `modelchoice.launch_args`, so `harnesses[].args` reaches a standing session as it reaches a work item's; until then only the deprecated `routing.harnessArgs` was inherited | [spec](../specs/issue-377/), [interactive-sessions](interactive-sessions.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/377) |
 | issue-334 | `/the-loop standing list` and `/the-loop standing start\|stop\|restart <name>` from Slack, over Socket Mode, under the new `standing.command` grant — `core.standing.list_standing` / `control_standing` called from the Slack channel's slash-command handler and answered ephemerally; the name is validated against `NAME_RE` before any call; create/delete stay the control plane's | [spec](../specs/issue-334/), [decision-116](../decisions/decision-116.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/334) |
 | issue-277 | Introduced standing sessions: the `standingSessions` config block, the `StandingRegistry` under `<state.root>/local/standing/`, `loop-standing-<name>` tmux sessions, the `the-loop standing` command and its REST/MCP/SDK surfaces, the `start`/`stop`/`status` integration with resume-across-restart, the non-configurable boot directive, and the Slack thread a session is announced in and answered on. On review the owner ruled the control plane is **not** a channel and asked for create/delete instead, so a session can be brought into existence and removed through the API rather than only by editing the config — the record then carries the whole definition. The dashboard gained a **Standing** screen when the owner asked whether create works from the control-plane UI — it did not, and neither did `say`, so the third surface the ruling named was unwired | [spec](../specs/issue-277/), [decision-099](../decisions/decision-099.md), [decision-100](../decisions/decision-100.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/277) |

@@ -57,8 +57,19 @@ Either way a root that does not contain the spawn directory, or one broad enough
 to be meaningless (``/``, the home directory itself), is dropped and only the
 spawn directory is trusted.
 
+**The repository root is trusted under both scopes** (issue-570). Claude Code
+(seen on 2.1.345) treats a linked git worktree, and a subdirectory, as part of
+its repository: the exact-key check that gates the dialog reads the key of the
+**main worktree**, not the spawn directory's. So ``hasTrustDialogAccepted`` is
+also written on the main worktree of the spawn directory's repository, read
+from the checkout's ``.git``. It is the one directory the dialog itself names,
+never a wider ancestor; ``/`` and the home directory are refused, and when no
+repository root is found nothing extra is written. For a plain clone the two
+are the same directory and nothing changes.
+
 Spec: docs/specs/issue-90/design.md (decision-037), revised by
-docs/specs/issue-136/design.md (decision-052).
+docs/specs/issue-136/design.md (decision-052) and
+docs/specs/issue-570/design.md (decision-165).
 """
 
 from __future__ import annotations
@@ -83,6 +94,7 @@ __all__ = [
     "args_request_bypass",
     "is_too_broad",
     "is_within",
+    "repository_root",
     "update_json",
 ]
 
@@ -211,6 +223,47 @@ def is_too_broad(root: str, home: Optional[str] = None) -> bool:
         return True
     home_dir = home if home is not None else os.path.expanduser("~")
     return bool(home_dir) and resolved == Path(_normalised(home_dir))
+
+
+def repository_root(cwd: str, *, linked_only: bool = False) -> str:
+    """The main worktree of the git repository holding ``cwd``, else "".
+
+    Read from ``.git`` — a directory, or a linked worktree's *file*
+    (``gitdir: <main>/.git/worktrees/<n>``) — rather than asked of git, so
+    preparing an environment never runs a binary. A checkout that is its own
+    root (an ordinary clone, a submodule, a worktree of a bare repository)
+    answers with itself. ``linked_only`` answers for a linked worktree alone,
+    and "" for those. Never raises.
+    """
+    try:
+        probe = Path(os.path.realpath(cwd))
+        for directory in (probe, *probe.parents):
+            gitfile = directory / ".git"
+            if gitfile.is_dir():
+                return "" if linked_only else str(directory)
+            if gitfile.is_file():
+                content = gitfile.read_text(encoding="utf-8").strip()
+                if not content.startswith("gitdir:"):
+                    return ""
+                named = content[len("gitdir:") :].strip()
+                if not named:
+                    return ""
+                gitdir = Path(named)
+                if not gitdir.is_absolute():
+                    gitdir = (directory / gitdir).resolve()
+                # A stale entry names nothing. Codex's form answers from the
+                # text alone, as it always has.
+                if not linked_only and not gitdir.is_dir():
+                    return ""
+                # Exactly `<main>/.git/worktrees/<n>`: a submodule inside a
+                # worktree (`…/worktrees/<n>/modules/<m>`) is its own root.
+                parts = gitdir.parts
+                if parts[-3:-1] == (".git", "worktrees"):
+                    return os.path.normpath(str(Path(*parts[:-3])) or os.sep)
+                return "" if linked_only else str(directory)
+    except (OSError, ValueError, RuntimeError):  # unreadable, undecodable, a loop
+        pass
+    return ""
 
 
 def args_request_bypass(args) -> bool:
@@ -382,6 +435,37 @@ class ClaudeTrustStore:
             keys.append(real)
         return keys
 
+    def repository_keys(self, cwd: str) -> List[str]:
+        """The ``projects`` keys of ``cwd``'s repository root (issue-570).
+
+        The root is known by its real path. When ``cwd`` reaches the same
+        directory through a symlink, that name is a key too — the same
+        directory twice, like :meth:`project_keys`, never a wider one. Empty
+        when ``cwd`` is in no repository, and when the root is ``/`` or the home directory: trusting those would
+        blanket-trust the machine.
+        """
+        root = repository_root(cwd)
+        if not root:
+            return []
+        real = os.path.realpath(root)
+        keys = self.project_keys(root) + [
+            str(parent)
+            for parent in Path(_normalised(cwd)).parents
+            if os.path.realpath(parent) == real
+        ]
+        home = str(self.home_dir())
+        if real == os.path.realpath(home) or any(
+            is_too_broad(key, home) for key in keys
+        ):
+            logger.warning(
+                "the repository root of %s (%s) is too broad to trust; the "
+                "session may stop on the workspace-trust dialog",
+                cwd,
+                root,
+            )
+            return []
+        return keys
+
     # -- writes -----------------------------------------------------------------
 
     def trust(self, cwd: str, root: Optional[str] = None) -> TrustResult:
@@ -403,6 +487,9 @@ class ClaudeTrustStore:
         the-loop never spawned into. A ``root`` that does not actually contain
         ``cwd`` is dropped: trusting an unrelated tree is never what the caller
         meant.
+
+        The repository root of ``cwd`` gets a trust entry under every scope
+        (issue-570): for a worktree it is the key the dialog's gate reads.
         """
         if not str(cwd or "").strip():
             return TrustResult(ok=False, error=strings.t("trust.error.no-cwd"))
@@ -414,6 +501,9 @@ class ClaudeTrustStore:
                 key for key in self.project_keys(str(root)) if key not in trust_keys
             ]
             trust_keys += root_keys
+        # After the root, so a clone that *is* the workspace root stays a root.
+        repo_keys = [key for key in self.repository_keys(cwd) if key not in trust_keys]
+        trust_keys += repo_keys
 
         def mutate(data: dict) -> bool:
             projects = data.get("projects")
@@ -434,6 +524,8 @@ class ClaudeTrustStore:
             # owns, so it has to show the real scope. Realpath aliases stay out
             # — the same directory under a second name is noise, not scope.
             scope = onboarding_keys[0]
+            if repo_keys:
+                scope += strings.t("trust.applied.repository-scope", root=repo_keys[0])
             if root_keys:
                 scope += strings.t("trust.applied.root-scope", root=root_keys[0])
             result = TrustResult(

@@ -25,7 +25,7 @@ from ..codex_support import (
 )
 
 from .base import HarnessAdapter
-from ..trust import TrustResult, _lock_for, is_too_broad
+from ..trust import TrustResult, _lock_for, is_too_broad, repository_root
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -146,32 +146,8 @@ def _codex_config_path() -> Path:
 
 
 def _worktree_main_root(cwd: str) -> str:
-    """The main repository root when ``cwd`` is inside a linked worktree, else "".
-
-    Read from the worktree's ``.git`` *file* (``gitdir: <main>/.git/worktrees/<n>``)
-    rather than asked of git, so preparing an environment never runs a binary.
-    """
-    probe = Path(os.path.realpath(cwd))
-    for directory in (probe, *probe.parents):
-        gitfile = directory / ".git"
-        if gitfile.is_dir():
-            return ""  # an ordinary checkout: cwd's own entry already covers it
-        if gitfile.is_file():
-            try:
-                content = gitfile.read_text(encoding="utf-8").strip()
-            except OSError:
-                return ""
-            if not content.startswith("gitdir:"):
-                return ""
-            gitdir = Path(content[len("gitdir:") :].strip())
-            if not gitdir.is_absolute():
-                gitdir = (directory / gitdir).resolve()
-            parts = gitdir.parts
-            for i in range(len(parts) - 1):
-                if parts[i] == ".git" and parts[i + 1] == "worktrees":
-                    return os.path.normpath(str(Path(*parts[:i])) or os.sep)
-            return ""  # a .git file without a worktrees segment: not linked
-    return ""
+    """The main repository root when ``cwd`` is inside a linked worktree, else ""."""
+    return repository_root(cwd, linked_only=True)
 
 
 def _trust_in_codex_config(keys: List[str]) -> TrustResult:
