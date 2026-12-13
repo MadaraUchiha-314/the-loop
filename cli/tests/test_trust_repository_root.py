@@ -234,12 +234,26 @@ def test_guard_a_directory_outside_any_repository_is_unchanged(tmp_path, fake_ho
 
 @pytest.mark.parametrize(
     "content",
-    ["not a gitdir line\n", "gitdir: {tmp}/gone/.git/worktrees/slug\n", b"\xff\xfe"],
-    ids=["malformed", "main-worktree-gone", "undecodable"],
+    [
+        "not a gitdir line\n",
+        "gitdir: {tmp}/gone/.git/worktrees/slug\n",
+        # a stale entry under a directory that does exist must not trust it
+        "gitdir: {tmp}/.git/worktrees/missing\n",
+        "gitdir: loop/x\n",
+        b"\xff\xfe",
+    ],
+    ids=[
+        "malformed",
+        "main-worktree-gone",
+        "metadata-gone",
+        "symlink-loop",
+        "undecodable",
+    ],
 )
 def test_guard_broken_git_metadata_is_unchanged(layout, tmp_path, fake_home, content):
     """3.2 — a `.git` file that names nothing usable trusts nothing extra."""
     _, _, worktree = layout
+    (worktree / "loop").symlink_to("loop")
     if isinstance(content, bytes):
         (worktree / ".git").write_bytes(content)
     else:
@@ -274,3 +288,43 @@ def test_guard_no_binary_is_run_to_find_the_root(layout, fake_home, monkeypatch)
     monkeypatch.setattr(sp, "Popen", refuse)
 
     assert trust_module.repository_root(str(worktree)) == str(clone)
+
+
+def test_guard_an_unreadable_git_file_is_unchanged(layout, fake_home):
+    """3.2"""
+    _, _, worktree = layout
+    (worktree / ".git").chmod(0o000)
+    try:
+        assert store_for(fake_home).trust(str(worktree)).ok
+    finally:
+        (worktree / ".git").chmod(0o644)
+    assert list(projects_of(fake_home)) == [str(worktree)]
+
+
+def test_guard_the_filesystem_root_as_repository_root_is_refused(
+    tmp_path, fake_home, monkeypatch, caplog
+):
+    """3.1 — `/` cannot be made a repository here, so the lookup is stubbed."""
+    workdir = tmp_path / "work"
+    workdir.mkdir()
+    monkeypatch.setattr(trust_module, "repository_root", lambda cwd: os.sep)
+
+    with caplog.at_level(logging.WARNING, logger="the-loop.trust"):
+        result = store_for(fake_home).trust(str(workdir))
+
+    assert result.ok
+    assert list(projects_of(fake_home)) == [str(workdir)]
+    assert "too broad" in caplog.text
+
+
+def test_guard_a_submodule_inside_a_worktree_is_its_own_root(layout):
+    """Its gitdir sits under the worktree's metadata; the superproject is not it."""
+    _, clone, worktree = layout
+    module = worktree / "vendor" / "lib"
+    module.mkdir(parents=True)
+    gitdir = clone / ".git" / "worktrees" / "slug" / "modules" / "lib"
+    gitdir.mkdir(parents=True)
+    (module / ".git").write_text(f"gitdir: {gitdir}\n")
+
+    assert trust_module.repository_root(str(module)) == str(module)
+    assert trust_module.repository_root(str(module), linked_only=True) == ""

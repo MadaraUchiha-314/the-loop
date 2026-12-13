@@ -235,26 +235,27 @@ def repository_root(cwd: str, *, linked_only: bool = False) -> str:
     answers with itself. ``linked_only`` answers for a linked worktree alone,
     and "" for those. Never raises.
     """
-    probe = Path(os.path.realpath(cwd))
-    for directory in (probe, *probe.parents):
-        gitfile = directory / ".git"
-        if gitfile.is_dir():
-            return "" if linked_only else str(directory)
-        if gitfile.is_file():
-            try:
+    try:
+        probe = Path(os.path.realpath(cwd))
+        for directory in (probe, *probe.parents):
+            gitfile = directory / ".git"
+            if gitfile.is_dir():
+                return "" if linked_only else str(directory)
+            if gitfile.is_file():
                 content = gitfile.read_text(encoding="utf-8").strip()
-            except (OSError, ValueError):
-                return ""
-            if not content.startswith("gitdir:"):
-                return ""
-            gitdir = Path(content[len("gitdir:") :].strip())
-            if not gitdir.is_absolute():
-                gitdir = (directory / gitdir).resolve()
-            parts = gitdir.parts
-            for i in range(len(parts) - 1):
-                if parts[i] == ".git" and parts[i + 1] == "worktrees":
-                    return os.path.normpath(str(Path(*parts[:i])) or os.sep)
-            return "" if linked_only else str(directory)
+                if not content.startswith("gitdir:"):
+                    return ""
+                gitdir = Path(content[len("gitdir:") :].strip())
+                if not gitdir.is_absolute():
+                    gitdir = (directory / gitdir).resolve()
+                # Exactly `<main>/.git/worktrees/<n>`: a submodule inside a
+                # worktree (`…/worktrees/<n>/modules/<m>`) is its own root.
+                parts = gitdir.parts
+                if parts[-3:-1] == (".git", "worktrees"):
+                    return os.path.normpath(str(Path(*parts[:-3])) or os.sep)
+                return "" if linked_only else str(directory)
+    except (OSError, ValueError, RuntimeError):  # unreadable, undecodable, a loop
+        pass
     return ""
 
 
@@ -433,12 +434,12 @@ class ClaudeTrustStore:
         The root is known by its real path. When ``cwd`` reaches the same
         directory through a symlink, that name is a key too — the same
         directory twice, like :meth:`project_keys`, never a wider one. Empty
-        when ``cwd`` is in no repository or the root is not a directory, and
-        when the root is ``/`` or the home directory: trusting those would
+        when ``cwd`` is in no repository or the root holds no ``.git`` (a stale
+        entry must not trust whatever sits at that path), and when the root is ``/`` or the home directory: trusting those would
         blanket-trust the machine.
         """
         root = repository_root(cwd)
-        if not root or not os.path.isdir(root):
+        if not root:
             return []
         real = os.path.realpath(root)
         keys = self.project_keys(root) + [
@@ -456,6 +457,8 @@ class ClaudeTrustStore:
                 cwd,
                 root,
             )
+            return []
+        if not os.path.exists(os.path.join(root, ".git")):
             return []
         return keys
 
