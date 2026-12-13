@@ -878,8 +878,8 @@
    "text": "The size limit of the page, 4 MiB. Over it, the largest code bodies are dropped first."
   },
   "cli/the_loop/walkthrough/render.py::TEMPLATE_VERSION::constant": {
-   "hash": "4f9d1875a71f5ecc",
-   "text": "The version of the page template, now 4: the page draws call diagrams and has a new style sheet. A committed page built with another version is not current, so the gate asks for a rebuild."
+   "hash": "a4067c829c6d49a5",
+   "text": "The version of the page template, now 5: a new internal function's body stays folded when internal notes are hidden. A committed page built with another version is not current, so the gate asks for a rebuild."
   },
   "cli/the_loop/walkthrough/render.py::TemplateRefused::class": {
    "hash": "57f9c6a3abe0844f",
