@@ -311,18 +311,21 @@ class Workspace:
         """Clone into a staging directory, then rename it to ``dest``.
 
         The caller holds ``dest``'s lock. The rename is the commit point, so a
-        clone that fails or is killed never sits at the real path.
+        clone that fails or is killed never sits at the real path. Each attempt
+        clones into a directory of its own: the lock dies with this process but
+        its ``git clone`` may not, and an orphan must not share a directory
+        with the next attempt.
         """
-        staging = self.root / ".clone-staging" / self._under_root(dest)
-        shutil.rmtree(staging, ignore_errors=True)  # left by a dead process
-        staging.parent.mkdir(parents=True, exist_ok=True)
+        holder = self.root / ".clone-staging" / self._under_root(dest)
+        shutil.rmtree(holder, ignore_errors=True)  # left by a dead process
+        staging = holder / f"{os.getpid()}-{time.monotonic_ns()}"
+        holder.mkdir(parents=True, exist_ok=True)
         dest.parent.mkdir(parents=True, exist_ok=True)
         try:
             self._git(["clone", clone_url, str(staging)], timeout=timeout)
             os.rename(staging, dest)
-        except BaseException:
-            shutil.rmtree(staging, ignore_errors=True)
-            raise
+        finally:
+            shutil.rmtree(holder, ignore_errors=True)
 
     def _head_resolves(self, dest: Path, *, timeout: Optional[float] = None) -> bool:
         proc = self._git(

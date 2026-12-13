@@ -1186,3 +1186,16 @@ def test_workitem_clone_survives_stale_staging_and_keeps_an_unborn_branch(tmp_pa
     assert not _head_resolves(dest)
     assert ws.prepare(target, "s-1") == dest
     assert (dest / ".git" / "HEAD").read_text() == "ref: refs/heads/wip\n"
+
+
+def test_each_clone_attempt_stages_in_its_own_directory(tmp_path, monkeypatch):
+    """Requirement: issue-569 R2.3 — an orphaned git cannot share the next attempt's directory."""
+    ws = Workspace(tmp_path / "root")
+    bad = target_for(tmp_path / "does-not-exist.git", repo="nope")
+    clones = _count_clones(ws, monkeypatch)
+    for _ in range(2):
+        with pytest.raises(WorkspaceError):
+            ws.ensure_clone(bad)
+    first, second = (Path(args[-1]) for args in clones)
+    assert first != second
+    assert first.parent == second.parent == ws.root / ".clone-staging" / bad.rel_path
