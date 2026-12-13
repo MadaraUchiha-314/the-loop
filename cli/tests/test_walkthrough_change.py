@@ -2,7 +2,7 @@
 
 from the_loop.walkthrough.extract import code_digest, is_code_path
 from the_loop.walkthrough.gitio import Git, GitError
-from walkthrough_support import commit, decls, git, make_repo, model_of
+from walkthrough_support import commit, decls, git, make_repo, model_of, read_model
 
 import pytest
 
@@ -294,3 +294,38 @@ def test_a_docstring_a_multi_line_import_and_an_export_list_are_not_code(tmp_pat
     head = '"""New."""\n\nfrom a import (\n    b,\n    c,\n)\n\n__all__ = ["f", "g"]\n\n\ndef f():\n    return 2\n'
     model = model_of(tmp_path, {"app.py": base}, {"app.py": head})
     assert model["otherFiles"] == []
+
+
+def test_a_file_name_that_is_not_text_is_listed_and_the_build_goes_on(tmp_path):
+    """git allows any bytes in a name; the model is JSON and the page is UTF-8."""
+    import subprocess
+
+    from the_loop.walkthrough import build as build_mod
+
+    repo, base, _ = make_repo(
+        tmp_path,
+        {"a.py": "def f():\n    return 1\n"},
+        {"a.py": "def f():\n    return 2\n"},
+    )
+    blob = subprocess.run(
+        ["git", "-C", str(repo), "hash-object", "-w", "--stdin"],
+        input=b"def g():\n    return 1\n",
+        capture_output=True,
+        check=True,
+    ).stdout.strip()
+    for name in (b"caf\xe9.py", b"two\nlines.py"):
+        subprocess.run(
+            [b"git", b"-C", str(repo).encode(), b"update-index", b"--add"]
+            + [b"--cacheinfo", b"100644," + blob + b"," + name],
+            check=True,
+        )
+    git(repo, "commit", "-q", "-m", "odd names")
+    out = tmp_path / "out"
+    result = build_mod.build(str(repo), base, "HEAD", out, key="pr-1")
+    model = read_model(result.model_path)
+    assert [m["path"] for m in model["modules"]] == ["a.py"]
+    odd = [
+        o for o in model["otherFiles"] if o["reason"] == "file name is not plain text"
+    ]
+    assert sorted(o["path"] for o in odd) == ["caf�.py", "two lines.py"]
+    assert (out / "walkthrough.html").read_text("utf-8")

@@ -13,7 +13,30 @@ import subprocess
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
-__all__ = ["ChangedFile", "Git", "GitError"]
+__all__ = ["ChangedFile", "Git", "GitError", "plain", "shown"]
+
+
+def plain(path: str) -> bool:
+    """Whether a file name is text this package can carry.
+
+    git allows any bytes in a name. The model is JSON, the page is UTF-8 and
+    git is asked for several files one per line, so a name that is not valid
+    UTF-8 or that holds a line break is listed and never read.
+    """
+    if "\n" in path or "\r" in path or "\0" in path:
+        return False
+    try:
+        path.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def shown(path: str) -> str:
+    """A file name as text, with what cannot be shown replaced."""
+    text = path.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+    return " ".join(text.split())
+
 
 _BOTH_RE = re.compile(rb"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
 _HUNK_RE = re.compile(rb"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
@@ -96,6 +119,11 @@ class Git:
         result: Dict[str, Optional[bytes]] = {}
         if not specs:
             return result
+        # One spec per line: a name with a line break cannot be asked for here.
+        specs, odd = [s for s in specs if plain(s)], [s for s in specs if not plain(s)]
+        result.update({spec: None for spec in odd})
+        if not specs:
+            return result
         out = self.run("cat-file", "--batch", stdin=("\n".join(specs) + "\n").encode())
         pos = 0
         for spec in specs:
@@ -115,7 +143,8 @@ class Git:
 
     def tree_paths(self, commit: str) -> List[str]:
         raw = self.run("ls-tree", "-r", "-z", "--name-only", commit)
-        return [p.decode("utf-8", "surrogateescape") for p in raw.split(b"\0") if p]
+        paths = [p.decode("utf-8", "surrogateescape") for p in raw.split(b"\0") if p]
+        return [p for p in paths if plain(p)]
 
     def grep_files(
         self, commit: str, words: Iterable[str], extensions: Sequence[str]
@@ -132,7 +161,9 @@ class Git:
             done = self.run(*args, check=False)
             for item in done.split(b"\0"):
                 if item:
-                    found.add(item.decode("utf-8", "surrogateescape").split(":", 1)[1])
+                    name = item.decode("utf-8", "surrogateescape").split(":", 1)[1]
+                    if plain(name):
+                        found.add(name)
         return sorted(found)
 
     def hunks(self, base: str, head: str, path: str) -> List[Tuple[int, int, int, int]]:

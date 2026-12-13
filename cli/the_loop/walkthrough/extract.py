@@ -30,7 +30,7 @@ from .edges import (
     is_test_data_path,
     is_test_path,
 )
-from .gitio import ChangedFile, Git
+from .gitio import ChangedFile, Git, plain, shown
 
 __all__ = ["MODEL_SCHEMA", "code_digest", "extract_model", "is_code_path"]
 
@@ -233,7 +233,8 @@ def extract_model(
 ) -> Dict[str, Any]:
     """The model of the change between two commits of one repository."""
     changed = [f for f in git.changed(base, head)]
-    code = [f for f in changed if is_code_path(f.path, exclude)]
+    code = [f for f in changed if is_code_path(f.path, exclude) and plain(f.path)]
+    unnamed = [f for f in changed if not plain(f.path)]
 
     specs = []
     for file in code:
@@ -249,7 +250,15 @@ def extract_model(
     index = RepoIndex(git, head)
     modules: List[Dict[str, Any]] = []
     tests: List[Dict[str, Any]] = []
-    other: List[Dict[str, Any]] = []
+    other: List[Dict[str, Any]] = [
+        {
+            "path": shown(f.path),
+            "change": f.status,
+            "reason": "file name is not plain text",
+            "ranges": [],
+        }
+        for f in unnamed
+    ]
     head_decls: Dict[str, Declaration] = {}  # id -> declaration at the head
     changed_decls: List[Tuple[Declaration, str, Optional[Declaration]]] = []
     entries: Dict[str, Dict[str, Any]] = {}
