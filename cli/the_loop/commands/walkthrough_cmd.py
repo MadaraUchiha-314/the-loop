@@ -307,6 +307,11 @@ class WalkthroughCommand(Command):
             mapped = service_error(exc)
             if mapped is None:
                 raise
+            # The link is on record; only the description was not written. A
+            # service older than this CLI has no such route. The block is handed
+            # back so the session can post it as a comment.
             print(mapped[0], file=sys.stderr)
+            print(strings.t("cli.walkthrough.link.not-written"), file=sys.stderr)
+            print(block)
             return mapped[1]
         return _render(result)

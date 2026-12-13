@@ -2688,6 +2688,7 @@
   "cli.walkthrough.link.help": "record the artifact link and put the walkthrough block at the top of the pull request description",
   "cli.walkthrough.url.help": "the address of the published artifact (plain https); omit when there is none",
   "cli.walkthrough.link.not-built": "the-loop walkthrough: {label} has no walkthrough yet. Run `the-loop walkthrough build {work_item} --pr {number}` first",
+  "cli.walkthrough.link.not-written": "the-loop walkthrough: the description was not written. The service may be older than this CLI. The block is printed below: post it with `the-loop comment`, or run the verb again after the service is upgraded.",
   "cli.walkthrough.link.recorded": "Recorded in {evidence}. Commit it with the walkthrough folder.",
   "cli.walkthrough.status.help": "say whether each pull request's page is current; writes nothing",
   "cli.walkthrough.work-item.help": "the work item id (its folder under the spec root); omit for a standalone build",

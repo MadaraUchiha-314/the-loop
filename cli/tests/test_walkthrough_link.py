@@ -184,3 +184,20 @@ def test_a_description_that_cannot_be_written_is_exit_1_and_the_link_stays_recor
     assert URL in _evidence(repo)
     captured = capsys.readouterr()
     assert "left alone" in captured.out + captured.err
+
+
+def test_a_service_that_cannot_write_it_hands_the_block_back(repo, monkeypatch, capsys):
+    """Version skew: a running service older than this CLI has no such route."""
+    from the_loop.client import ApiError
+
+    _build(repo)
+
+    def routed(remote, local):
+        raise ApiError(404, "Not Found")
+
+    monkeypatch.setattr("the_loop.commands.walkthrough_cmd.harness_routed", routed)
+    assert _link(repo, "--url", URL) == 1
+    captured = capsys.readouterr()
+    assert "Not Found" in captured.err and "the-loop comment" in captured.err
+    assert prblock.START in captured.out and URL in captured.out
+    assert URL in _evidence(repo)
