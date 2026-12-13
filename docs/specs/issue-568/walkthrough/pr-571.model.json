@@ -1,8 +1,8 @@
 {
  "agentEntries": [],
  "base": "b362022c5027b079aa32280495ddfeb5df85585f",
- "codeDigest": "sha256:f45f16b34946252e445f456122d0ac8703296905b6e532666cf624b45387d346",
- "head": "04c323ada4bfc7f7a8bd5bfdc92771cae8522dca",
+ "codeDigest": "sha256:cffa6febd74875b4d49578042620731313ae6fee48a07ccf3830a2fbda4c8f9b",
+ "head": "a861dc46388f971b7e1705e794dbd32ccdbcfff4",
  "modules": [
   {
    "body": [
@@ -12632,6 +12632,11 @@
        "file": "cli/tests/test_walkthrough_validator.py",
        "line": 20,
        "name": "built"
+      },
+      {
+       "file": "cli/tests/test_walkthrough_validator.py",
+       "line": 261,
+       "name": "test_code_outside_a_declaration_can_be_given_an_entry"
       }
      ],
      "testsMore": 0,
@@ -12705,7 +12710,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 225,
+       "line": 233,
        "name": "extract_model"
       },
       {
@@ -13097,14 +13102,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::is_code_path::function",
-       "line": 47,
+       "line": 48,
        "name": "is_code_path"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::code_digest::function",
-       "line": 57,
+       "line": 58,
        "name": "code_digest"
       },
       {
@@ -13158,7 +13163,7 @@
       "+CALLABLE_KINDS = (\"function\", \"method\")"
      ],
      "change": "added",
-     "endLine": 34,
+     "endLine": 36,
      "hash": "26cb61e84d84ab28",
      "id": "cli/the_loop/walkthrough/declarations.py::CALLABLE_KINDS::constant",
      "kind": "constant",
@@ -13166,7 +13171,7 @@
      "name": "CALLABLE_KINDS",
      "qualname": "CALLABLE_KINDS",
      "signature": "CALLABLE_KINDS = (\"function\", \"method\")",
-     "startLine": 34,
+     "startLine": 36,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -13181,7 +13186,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 357,
+       "line": 365,
        "name": "extract_model"
       }
      ],
@@ -13194,7 +13199,7 @@
       "+CONTAINER_KINDS = (\"class\", \"enum\", \"interface\", \"struct\")"
      ],
      "change": "added",
-     "endLine": 35,
+     "endLine": 37,
      "hash": "b631bf4a697210bd",
      "id": "cli/the_loop/walkthrough/declarations.py::CONTAINER_KINDS::constant",
      "kind": "constant",
@@ -13202,7 +13207,7 @@
      "name": "CONTAINER_KINDS",
      "qualname": "CONTAINER_KINDS",
      "signature": "CONTAINER_KINDS = (\"class\", \"enum\", \"interface\", \"struct\")",
-     "startLine": 35,
+     "startLine": 37,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -13210,14 +13215,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::_explained_hash::function",
-       "line": 121,
+       "line": 122,
        "name": "_explained_hash"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 434,
+       "line": 442,
        "name": "extract_model"
       }
      ],
@@ -13230,7 +13235,7 @@
       "+_SIGNATURE_LIMIT = 240"
      ],
      "change": "added",
-     "endLine": 37,
+     "endLine": 39,
      "hash": "2c31475e8fafc1aa",
      "id": "cli/the_loop/walkthrough/declarations.py::_SIGNATURE_LIMIT::constant",
      "kind": "constant",
@@ -13238,7 +13243,7 @@
      "name": "_SIGNATURE_LIMIT",
      "qualname": "_SIGNATURE_LIMIT",
      "signature": "_SIGNATURE_LIMIT = 240",
-     "startLine": 37,
+     "startLine": 39,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -13246,7 +13251,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_Collector.add::method",
-       "line": 114,
+       "line": 116,
        "name": "_Collector.add"
       }
      ],
@@ -13259,7 +13264,7 @@
       "+_SPACE_RE = re.compile(r\"\\s+\")"
      ],
      "change": "added",
-     "endLine": 38,
+     "endLine": 40,
      "hash": "0e635468099a1702",
      "id": "cli/the_loop/walkthrough/declarations.py::_SPACE_RE::constant",
      "kind": "constant",
@@ -13267,7 +13272,7 @@
      "name": "_SPACE_RE",
      "qualname": "_SPACE_RE",
      "signature": "_SPACE_RE = re.compile(r\"\\s+\")",
-     "startLine": 38,
+     "startLine": 40,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -13275,7 +13280,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_Collector.add::method",
-       "line": 113,
+       "line": 115,
        "name": "_Collector.add"
       }
      ],
@@ -13288,7 +13293,7 @@
       "+_PY_ENUM_RE = re.compile(r\"\\b(?:Int|Str|Reprlib)?(?:Enum|Flag|IntFlag)\\b\")"
      ],
      "change": "added",
-     "endLine": 39,
+     "endLine": 41,
      "hash": "5638eba87a897e1e",
      "id": "cli/the_loop/walkthrough/declarations.py::_PY_ENUM_RE::constant",
      "kind": "constant",
@@ -13296,7 +13301,7 @@
      "name": "_PY_ENUM_RE",
      "qualname": "_PY_ENUM_RE",
      "signature": "_PY_ENUM_RE = re.compile(r\"\\b(?:Int|Str|Reprlib)?(?:Enum|Flag|IntFlag)\\b\")",
-     "startLine": 39,
+     "startLine": 41,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -13304,7 +13309,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_python::function",
-       "line": 189,
+       "line": 191,
        "name": "_python"
       }
      ],
@@ -13319,7 +13324,7 @@
       "+    return hashlib.sha256(text.encode(\"utf-8\")).hexdigest()[:16]"
      ],
      "change": "added",
-     "endLine": 44,
+     "endLine": 46,
      "hash": "dc99238e3e76eed9",
      "id": "cli/the_loop/walkthrough/declarations.py::body_hash::function",
      "kind": "function",
@@ -13327,7 +13332,7 @@
      "name": "body_hash",
      "qualname": "body_hash",
      "signature": "def body_hash(text: str) -> str",
-     "startLine": 42,
+     "startLine": 44,
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_change.py",
@@ -13341,35 +13346,35 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::Declaration.hash::method",
-       "line": 72,
+       "line": 74,
        "name": "Declaration.hash"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::_explained_hash::function",
-       "line": 145,
+       "line": 146,
        "name": "_explained_hash"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 365,
+       "line": 373,
        "name": "extract_model"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::resolve_entries::function",
-       "line": 131,
+       "line": 132,
        "name": "resolve_entries"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 243,
+       "line": 253,
        "name": "diff_settings"
       }
      ],
@@ -13407,7 +13412,7 @@
       "+        return body_hash(self.text)"
      ],
      "change": "added",
-     "endLine": 72,
+     "endLine": 74,
      "hash": "e90f9092dd4d1321",
      "id": "cli/the_loop/walkthrough/declarations.py::Declaration::class",
      "kind": "class",
@@ -13418,7 +13423,7 @@
      "name": "Declaration",
      "qualname": "Declaration",
      "signature": "@dataclass(frozen=True) class Declaration",
-     "startLine": 47,
+     "startLine": 49,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -13426,35 +13431,35 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_Collector.__init__::method",
-       "line": 80,
+       "line": 82,
        "name": "_Collector.__init__"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_Collector.add::method",
-       "line": 117,
+       "line": 119,
        "name": "_Collector.add"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::declaration_at::function",
-       "line": 541,
+       "line": 553,
        "name": "declaration_at"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::extract::function",
-       "line": 498,
+       "line": 500,
        "name": "extract"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::loose_statements::function",
-       "line": 510,
+       "line": 517,
        "name": "loose_statements"
       },
       {
@@ -13510,21 +13515,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::_explained_hash::function",
-       "line": 112,
+       "line": 113,
        "name": "_explained_hash"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::_pair::function",
-       "line": 184,
+       "line": 185,
        "name": "_pair"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 262,
+       "line": 270,
        "name": "extract_model"
       }
      ],
@@ -13534,7 +13539,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::body_hash::function",
-       "line": 42,
+       "line": 44,
        "name": "body_hash"
       }
      ],
@@ -13548,7 +13553,7 @@
       "+        return f\"{self.path}::{self.qualname}{suffix}::{self.kind}\""
      ],
      "change": "added",
-     "endLine": 68,
+     "endLine": 70,
      "hash": "b7b09c1ec0af8f2d",
      "id": "cli/the_loop/walkthrough/declarations.py::Declaration.id::method",
      "kind": "method",
@@ -13556,7 +13561,7 @@
      "name": "id",
      "qualname": "Declaration.id",
      "signature": "@property def id(self) -> str",
-     "startLine": 65,
+     "startLine": 67,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -13571,7 +13576,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 344,
+       "line": 352,
        "name": "extract_model"
       }
      ],
@@ -13586,7 +13591,7 @@
       "+        return body_hash(self.text)"
      ],
      "change": "added",
-     "endLine": 72,
+     "endLine": 74,
      "hash": "30ee5cef68449c7e",
      "id": "cli/the_loop/walkthrough/declarations.py::Declaration.hash::method",
      "kind": "method",
@@ -13594,7 +13599,7 @@
      "name": "hash",
      "qualname": "Declaration.hash",
      "signature": "@property def hash(self) -> str",
-     "startLine": 70,
+     "startLine": 72,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -13602,7 +13607,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::_explained_hash::function",
-       "line": 122,
+       "line": 123,
        "name": "_explained_hash"
       }
      ],
@@ -13612,7 +13617,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::body_hash::function",
-       "line": 42,
+       "line": 44,
        "name": "body_hash"
       }
      ],
@@ -13680,7 +13685,7 @@
       "+        )"
      ],
      "change": "added",
-     "endLine": 132,
+     "endLine": 134,
      "hash": "41fd3264fe0ab20e",
      "id": "cli/the_loop/walkthrough/declarations.py::_Collector::class",
      "kind": "class",
@@ -13692,7 +13697,7 @@
      "name": "_Collector",
      "qualname": "_Collector",
      "signature": "class _Collector",
-     "startLine": 75,
+     "startLine": 77,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -13700,63 +13705,63 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_WALKS::constant",
-       "line": 486,
+       "line": 488,
        "name": "_WALKS"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_field_text::function",
-       "line": 135,
+       "line": 137,
        "name": "_field_text"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_go::function",
-       "line": 411,
+       "line": 413,
        "name": "_go"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_go_receiver::function",
-       "line": 401,
+       "line": 403,
        "name": "_go_receiver"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_java::function",
-       "line": 341,
+       "line": 343,
        "name": "_java"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_py_exports::function",
-       "line": 143,
+       "line": 145,
        "name": "_py_exports"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_python::function",
-       "line": 162,
+       "line": 164,
        "name": "_python"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_script::function",
-       "line": 226,
+       "line": 228,
        "name": "_script"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::extract::function",
-       "line": 503,
+       "line": 505,
        "name": "extract"
       }
      ],
@@ -13766,21 +13771,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_SIGNATURE_LIMIT::constant",
-       "line": 37,
+       "line": 39,
        "name": "_SIGNATURE_LIMIT"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_SPACE_RE::constant",
-       "line": 38,
+       "line": 40,
        "name": "_SPACE_RE"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::Declaration::class",
-       "line": 47,
+       "line": 49,
        "name": "Declaration"
       }
      ],
@@ -13796,7 +13801,7 @@
       "+        self._seen: Dict[tuple, int] = {}"
      ],
      "change": "added",
-     "endLine": 81,
+     "endLine": 83,
      "hash": "2cd26c559e959795",
      "id": "cli/the_loop/walkthrough/declarations.py::_Collector.__init__::method",
      "kind": "method",
@@ -13804,7 +13809,7 @@
      "name": "__init__",
      "qualname": "_Collector.__init__",
      "signature": "def __init__(self, path: str, language: str, source: bytes)",
-     "startLine": 76,
+     "startLine": 78,
      "tests": [],
      "testsMore": 0,
      "usedBy": [],
@@ -13818,7 +13823,7 @@
       "+        return self.source[node.start_byte : node.end_byte].decode(\"utf-8\", \"replace\")"
      ],
      "change": "added",
-     "endLine": 84,
+     "endLine": 86,
      "hash": "1e2ae900bf9aa43b",
      "id": "cli/the_loop/walkthrough/declarations.py::_Collector.text::method",
      "kind": "method",
@@ -13826,7 +13831,7 @@
      "name": "text",
      "qualname": "_Collector.text",
      "signature": "def text(self, node: Node) -> str",
-     "startLine": 83,
+     "startLine": 85,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -13834,56 +13839,56 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_Collector.add::method",
-       "line": 98,
+       "line": 100,
        "name": "_Collector.add"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_field_text::function",
-       "line": 137,
+       "line": 139,
        "name": "_field_text"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_go::function",
-       "line": 477,
+       "line": 479,
        "name": "_go"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_go_receiver::function",
-       "line": 406,
+       "line": 408,
        "name": "_go_receiver"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_java::function",
-       "line": 345,
+       "line": 347,
        "name": "_java"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_py_exports::function",
-       "line": 152,
+       "line": 154,
        "name": "_py_exports"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_python::function",
-       "line": 196,
+       "line": 198,
        "name": "_python"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_script::function",
-       "line": 244,
+       "line": 246,
        "name": "_script"
       }
      ],
@@ -13942,7 +13947,7 @@
       "+        )"
      ],
      "change": "added",
-     "endLine": 132,
+     "endLine": 134,
      "hash": "a90829ac80d7b838",
      "id": "cli/the_loop/walkthrough/declarations.py::_Collector.add::method",
      "kind": "method",
@@ -13950,7 +13955,7 @@
      "name": "add",
      "qualname": "_Collector.add",
      "signature": "def add( self, node: Node, kind: str, name: str, prefix: str, public: bool, body: Optional[Node] = None, ) -> None",
-     "startLine": 86,
+     "startLine": 88,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -13958,28 +13963,28 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_go::function",
-       "line": 416,
+       "line": 418,
        "name": "_go"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_java::function",
-       "line": 364,
+       "line": 366,
        "name": "_java"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_python::function",
-       "line": 175,
+       "line": 177,
        "name": "_python"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_script::function",
-       "line": 248,
+       "line": 250,
        "name": "_script"
       }
      ],
@@ -13989,14 +13994,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::Declaration::class",
-       "line": 47,
+       "line": 49,
        "name": "Declaration"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_Collector.text::method",
-       "line": 83,
+       "line": 85,
        "name": "_Collector.text"
       }
      ],
@@ -14009,7 +14014,7 @@
       "+    return c.text(child) if child is not None else None"
      ],
      "change": "added",
-     "endLine": 137,
+     "endLine": 139,
      "hash": "1e3ea1309903ed30",
      "id": "cli/the_loop/walkthrough/declarations.py::_field_text::function",
      "kind": "function",
@@ -14017,7 +14022,7 @@
      "name": "_field_text",
      "qualname": "_field_text",
      "signature": "def _field_text(c: _Collector, node: Node, field: str) -> Optional[str]",
-     "startLine": 135,
+     "startLine": 137,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -14025,28 +14030,28 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_go::function",
-       "line": 414,
+       "line": 416,
        "name": "_go"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_java::function",
-       "line": 360,
+       "line": 362,
        "name": "_java"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_python::function",
-       "line": 170,
+       "line": 172,
        "name": "_python"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_script::function",
-       "line": 235,
+       "line": 237,
        "name": "_script"
       }
      ],
@@ -14056,7 +14061,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_Collector.text::method",
-       "line": 83,
+       "line": 85,
        "name": "_Collector.text"
       }
      ],
@@ -14079,7 +14084,7 @@
       "+    return None"
      ],
      "change": "added",
-     "endLine": 155,
+     "endLine": 157,
      "hash": "39171e1539d122d1",
      "id": "cli/the_loop/walkthrough/declarations.py::_py_exports::function",
      "kind": "function",
@@ -14087,7 +14092,7 @@
      "name": "_py_exports",
      "qualname": "_py_exports",
      "signature": "def _py_exports(c: _Collector, root: Node) -> Optional[Set[str]]",
-     "startLine": 143,
+     "startLine": 145,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -14095,7 +14100,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_python::function",
-       "line": 163,
+       "line": 165,
        "name": "_python"
       }
      ],
@@ -14105,7 +14110,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_Collector.text::method",
-       "line": 83,
+       "line": 85,
        "name": "_Collector.text"
       }
      ],
@@ -14117,7 +14122,7 @@
       "+    return not name.startswith(\"_\") or (name.startswith(\"__\") and name.endswith(\"__\"))"
      ],
      "change": "added",
-     "endLine": 159,
+     "endLine": 161,
      "hash": "472b293e2781cea2",
      "id": "cli/the_loop/walkthrough/declarations.py::_py_public::function",
      "kind": "function",
@@ -14125,7 +14130,7 @@
      "name": "_py_public",
      "qualname": "_py_public",
      "signature": "def _py_public(name: str) -> bool",
-     "startLine": 158,
+     "startLine": 160,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -14133,7 +14138,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_python::function",
-       "line": 172,
+       "line": 174,
        "name": "_python"
       }
      ],
@@ -14202,7 +14207,7 @@
       "+    visit(root, \"\", True, False)"
      ],
      "change": "added",
-     "endLine": 218,
+     "endLine": 220,
      "hash": "9b1635c662294cf7",
      "id": "cli/the_loop/walkthrough/declarations.py::_python::function",
      "kind": "function",
@@ -14210,7 +14215,7 @@
      "name": "_python",
      "qualname": "_python",
      "signature": "def _python(c: _Collector, root: Node) -> None",
-     "startLine": 162,
+     "startLine": 164,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -14218,7 +14223,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_WALKS::constant",
-       "line": 487,
+       "line": 489,
        "name": "_WALKS"
       }
      ],
@@ -14228,35 +14233,35 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_Collector.text::method",
-       "line": 83,
+       "line": 85,
        "name": "_Collector.text"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_Collector.add::method",
-       "line": 86,
+       "line": 88,
        "name": "_Collector.add"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_field_text::function",
-       "line": 135,
+       "line": 137,
        "name": "_field_text"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_py_exports::function",
-       "line": 143,
+       "line": 145,
        "name": "_py_exports"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_py_public::function",
-       "line": 158,
+       "line": 160,
        "name": "_py_public"
       }
      ],
@@ -14267,7 +14272,7 @@
       "+_SCRIPT_FUNCTION_VALUES = (\"arrow_function\", \"function_expression\", \"function\")"
      ],
      "change": "added",
-     "endLine": 223,
+     "endLine": 225,
      "hash": "6786a400edd58e1e",
      "id": "cli/the_loop/walkthrough/declarations.py::_SCRIPT_FUNCTION_VALUES::constant",
      "kind": "constant",
@@ -14275,7 +14280,7 @@
      "name": "_SCRIPT_FUNCTION_VALUES",
      "qualname": "_SCRIPT_FUNCTION_VALUES",
      "signature": "_SCRIPT_FUNCTION_VALUES = (\"arrow_function\", \"function_expression\", \"function\")",
-     "startLine": 223,
+     "startLine": 225,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -14283,7 +14288,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_script::function",
-       "line": 258,
+       "line": 260,
        "name": "_script"
       }
      ],
@@ -14397,7 +14402,7 @@
       "+            declare(child, child, False)"
      ],
      "change": "added",
-     "endLine": 327,
+     "endLine": 329,
      "hash": "94347f63bf9c2555",
      "id": "cli/the_loop/walkthrough/declarations.py::_script::function",
      "kind": "function",
@@ -14405,7 +14410,7 @@
      "name": "_script",
      "qualname": "_script",
      "signature": "def _script(c: _Collector, root: Node) -> None",
-     "startLine": 226,
+     "startLine": 228,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -14413,7 +14418,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_WALKS::constant",
-       "line": 488,
+       "line": 490,
        "name": "_WALKS"
       }
      ],
@@ -14423,14 +14428,14 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_Collector.text::method",
-       "line": 83,
+       "line": 85,
        "name": "_Collector.text"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_field_text::function",
-       "line": 135,
+       "line": 137,
        "name": "_field_text"
       }
      ],
@@ -14447,7 +14452,7 @@
       "+}"
      ],
      "change": "added",
-     "endLine": 338,
+     "endLine": 340,
      "hash": "3a005648be10f5c3",
      "id": "cli/the_loop/walkthrough/declarations.py::_JAVA_TYPES::constant",
      "kind": "constant",
@@ -14455,7 +14460,7 @@
      "name": "_JAVA_TYPES",
      "qualname": "_JAVA_TYPES",
      "signature": "_JAVA_TYPES =",
-     "startLine": 332,
+     "startLine": 334,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -14463,7 +14468,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_java::function",
-       "line": 362,
+       "line": 364,
        "name": "_java"
       }
      ],
@@ -14526,7 +14531,7 @@
       "+    visit(root, \"\", True, False)"
      ],
      "change": "added",
-     "endLine": 391,
+     "endLine": 393,
      "hash": "1996d95686a1173a",
      "id": "cli/the_loop/walkthrough/declarations.py::_java::function",
      "kind": "function",
@@ -14534,7 +14539,7 @@
      "name": "_java",
      "qualname": "_java",
      "signature": "def _java(c: _Collector, root: Node) -> None",
-     "startLine": 341,
+     "startLine": 343,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -14542,7 +14547,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_WALKS::constant",
-       "line": 491,
+       "line": 493,
        "name": "_WALKS"
       }
      ],
@@ -14552,21 +14557,21 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_Collector.text::method",
-       "line": 83,
+       "line": 85,
        "name": "_Collector.text"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_Collector.add::method",
-       "line": 86,
+       "line": 88,
        "name": "_Collector.add"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_field_text::function",
-       "line": 135,
+       "line": 137,
        "name": "_field_text"
       }
      ],
@@ -14578,7 +14583,7 @@
       "+    return name[:1].isupper()"
      ],
      "change": "added",
-     "endLine": 398,
+     "endLine": 400,
      "hash": "b1c9d499cba14778",
      "id": "cli/the_loop/walkthrough/declarations.py::_go_public::function",
      "kind": "function",
@@ -14586,7 +14591,7 @@
      "name": "_go_public",
      "qualname": "_go_public",
      "signature": "def _go_public(name: str) -> bool",
-     "startLine": 397,
+     "startLine": 399,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -14594,7 +14599,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_go::function",
-       "line": 421,
+       "line": 423,
        "name": "_go"
       }
      ],
@@ -14614,7 +14619,7 @@
       "+    return found.group(1) if found else \"\""
      ],
      "change": "added",
-     "endLine": 408,
+     "endLine": 410,
      "hash": "25fe5bcf892f1986",
      "id": "cli/the_loop/walkthrough/declarations.py::_go_receiver::function",
      "kind": "function",
@@ -14622,7 +14627,7 @@
      "name": "_go_receiver",
      "qualname": "_go_receiver",
      "signature": "def _go_receiver(c: _Collector, node: Node) -> str",
-     "startLine": 401,
+     "startLine": 403,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -14630,7 +14635,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_go::function",
-       "line": 426,
+       "line": 428,
        "name": "_go"
       }
      ],
@@ -14640,7 +14645,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_Collector.text::method",
-       "line": 83,
+       "line": 85,
        "name": "_Collector.text"
       }
      ],
@@ -14723,7 +14728,7 @@
       "+                    )"
      ],
      "change": "added",
-     "endLine": 483,
+     "endLine": 485,
      "hash": "752be6baf273add5",
      "id": "cli/the_loop/walkthrough/declarations.py::_go::function",
      "kind": "function",
@@ -14731,7 +14736,7 @@
      "name": "_go",
      "qualname": "_go",
      "signature": "def _go(c: _Collector, root: Node) -> None",
-     "startLine": 411,
+     "startLine": 413,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -14739,7 +14744,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_WALKS::constant",
-       "line": 492,
+       "line": 494,
        "name": "_WALKS"
       }
      ],
@@ -14749,35 +14754,35 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_Collector.text::method",
-       "line": 83,
+       "line": 85,
        "name": "_Collector.text"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_Collector.add::method",
-       "line": 86,
+       "line": 88,
        "name": "_Collector.add"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_field_text::function",
-       "line": 135,
+       "line": 137,
        "name": "_field_text"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_go_public::function",
-       "line": 397,
+       "line": 399,
        "name": "_go_public"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_go_receiver::function",
-       "line": 401,
+       "line": 403,
        "name": "_go_receiver"
       }
      ],
@@ -14795,7 +14800,7 @@
       "+}"
      ],
      "change": "added",
-     "endLine": 493,
+     "endLine": 495,
      "hash": "e288a66f71cf548d",
      "id": "cli/the_loop/walkthrough/declarations.py::_WALKS::constant",
      "kind": "constant",
@@ -14803,7 +14808,7 @@
      "name": "_WALKS",
      "qualname": "_WALKS",
      "signature": "_WALKS: Dict[str, Callable[[_Collector, Node], None]] =",
-     "startLine": 486,
+     "startLine": 488,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -14811,7 +14816,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::extract::function",
-       "line": 504,
+       "line": 506,
        "name": "extract"
       }
      ],
@@ -14834,7 +14839,7 @@
       "+    return collector.items"
      ],
      "change": "added",
-     "endLine": 506,
+     "endLine": 508,
      "hash": "8f6a6e35cce69739",
      "id": "cli/the_loop/walkthrough/declarations.py::extract::function",
      "kind": "function",
@@ -14842,7 +14847,7 @@
      "name": "extract",
      "qualname": "extract",
      "signature": "def extract( path: str, source: bytes, language: Optional[str] = None ) -> List[Declaration]",
-     "startLine": 496,
+     "startLine": 498,
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_declarations.py",
@@ -14898,7 +14903,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 335,
+       "line": 343,
        "name": "extract_model"
       }
      ],
@@ -14908,7 +14913,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::_Collector::class",
-       "line": 75,
+       "line": 77,
        "name": "_Collector"
       },
       {
@@ -14930,6 +14935,71 @@
     },
     {
      "body": [
+      "+LOOSE_REASON = \"code changed outside any declaration\""
+     ],
+     "change": "added",
+     "endLine": 512,
+     "hash": "c51dcc059b0d9639",
+     "id": "cli/the_loop/walkthrough/declarations.py::LOOSE_REASON::constant",
+     "kind": "constant",
+     "members": [],
+     "name": "LOOSE_REASON",
+     "qualname": "LOOSE_REASON",
+     "signature": "LOOSE_REASON = \"code changed outside any declaration\"",
+     "startLine": 512,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/extract.py",
+       "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
+       "line": 398,
+       "name": "extract_model"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/notes.py",
+       "id": "cli/the_loop/walkthrough/notes.py::resolve_entries::function",
+       "line": 88,
+       "name": "resolve_entries"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [],
+     "visibility": "public"
+    },
+    {
+     "body": [
+      "+_EXPORT_LIST_RE = re.compile(rb\"__all__\\s*(?::[^=\\n]*)?\\+?=\")"
+     ],
+     "change": "added",
+     "endLine": 513,
+     "hash": "104fcc99e665a36b",
+     "id": "cli/the_loop/walkthrough/declarations.py::_EXPORT_LIST_RE::constant",
+     "kind": "constant",
+     "members": [],
+     "name": "_EXPORT_LIST_RE",
+     "qualname": "_EXPORT_LIST_RE",
+     "signature": "_EXPORT_LIST_RE = re.compile(rb\"__all__\\s*(?::[^=\\n]*)?\\+?=\")",
+     "startLine": 513,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/declarations.py",
+       "id": "cli/the_loop/walkthrough/declarations.py::loose_statements::function",
+       "line": 540,
+       "name": "loose_statements"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [],
+     "visibility": "internal"
+    },
+    {
+     "body": [
       "+def loose_statements(",
       "+    source: bytes, language: str, declarations: Sequence[Declaration]",
       "+) -> List[tuple]:",
@@ -14939,6 +15009,11 @@
       "+    condition: code the walks above give no card. Imports, comments, a package",
       "+    line and a docstring are left out, because they are not behaviour.",
       "+    \"\"\"",
+      "+    ordered = sorted(declarations, key=lambda d: d.start_byte)",
+      "+    starts = [d.start_byte for d in ordered]",
+      "+    furthest: List[int] = []",
+      "+    for decl in ordered:",
+      "+        furthest.append(max(decl.end_byte, furthest[-1] if furthest else 0))",
       "+    found = []",
       "+    for node in parser.parse(source, language).root_node.named_children:",
       "+        kind = node.type",
@@ -14949,27 +15024,27 @@
       "+            for child in node.named_children",
       "+        ):",
       "+            continue",
-      "+        if source[node.start_byte : node.start_byte + 8] == b\"__all__ \":",
+      "+        if _EXPORT_LIST_RE.match(source, node.start_byte):",
       "+            # Python's export list: each card already says public or internal.",
       "+            continue",
-      "+        if any(",
-      "+            d.start_byte < node.end_byte and node.start_byte < d.end_byte",
-      "+            for d in declarations",
-      "+        ):",
+      "+        # A declaration overlaps the statement when it starts before the",
+      "+        # statement ends and one of those ends after the statement starts.",
+      "+        before = bisect.bisect_left(starts, node.end_byte)",
+      "+        if before and furthest[before - 1] > node.start_byte:",
       "+            continue",
       "+        found.append((node.start_point[0] + 1, node.end_point[0] + 1))",
       "+    return found"
      ],
      "change": "added",
-     "endLine": 537,
-     "hash": "5e54b8bb770de678",
+     "endLine": 549,
+     "hash": "2674a923424e3be6",
      "id": "cli/the_loop/walkthrough/declarations.py::loose_statements::function",
      "kind": "function",
      "members": [],
      "name": "loose_statements",
      "qualname": "loose_statements",
      "signature": "def loose_statements( source: bytes, language: str, declarations: Sequence[Declaration] ) -> List[tuple]",
-     "startLine": 509,
+     "startLine": 516,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -14977,7 +15052,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 378,
+       "line": 386,
        "name": "extract_model"
       }
      ],
@@ -15009,7 +15084,7 @@
       "+    return best"
      ],
      "change": "added",
-     "endLine": 551,
+     "endLine": 563,
      "hash": "d3fa54b901521986",
      "id": "cli/the_loop/walkthrough/declarations.py::declaration_at::function",
      "kind": "function",
@@ -15017,7 +15092,7 @@
      "name": "declaration_at",
      "qualname": "declaration_at",
      "signature": "def declaration_at( declarations: List[Declaration], start_byte: int, end_byte: int ) -> Optional[Declaration]",
-     "startLine": 540,
+     "startLine": 552,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -15062,7 +15137,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 470,
+       "line": 478,
        "name": "extract_model"
       }
      ],
@@ -15528,7 +15603,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 284,
+       "line": 292,
        "name": "extract_model"
       }
      ],
@@ -15592,7 +15667,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 285,
+       "line": 293,
        "name": "extract_model"
       }
      ],
@@ -15641,7 +15716,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 353,
+       "line": 361,
        "name": "extract_model"
       }
      ],
@@ -16008,7 +16083,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::Declaration::class",
-       "line": 47,
+       "line": 49,
        "name": "Declaration"
       }
      ],
@@ -16204,21 +16279,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::Declaration::class",
-       "line": 47,
+       "line": 49,
        "name": "Declaration"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::extract::function",
-       "line": 496,
+       "line": 498,
        "name": "extract"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::declaration_at::function",
-       "line": 540,
+       "line": 552,
        "name": "declaration_at"
       },
       {
@@ -16347,7 +16422,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::extract::function",
-       "line": 496,
+       "line": 498,
        "name": "extract"
       },
       {
@@ -16641,7 +16716,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::declaration_at::function",
-       "line": 540,
+       "line": 552,
        "name": "declaration_at"
       },
       {
@@ -17168,7 +17243,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 250,
+       "line": 258,
        "name": "extract_model"
       }
      ],
@@ -17178,14 +17253,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::CALLABLE_KINDS::constant",
-       "line": 34,
+       "line": 36,
        "name": "CALLABLE_KINDS"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::Declaration::class",
-       "line": 47,
+       "line": 49,
        "name": "Declaration"
       },
       {
@@ -17351,7 +17426,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 340,
+       "line": 348,
        "name": "extract_model"
       }
      ],
@@ -17648,7 +17723,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 448,
+       "line": 456,
        "name": "extract_model"
       }
      ],
@@ -17993,7 +18068,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 490,
+       "line": 498,
        "name": "extract_model"
       }
      ],
@@ -18106,7 +18181,7 @@
       "+MODEL_SCHEMA = 1"
      ],
      "change": "added",
-     "endLine": 37,
+     "endLine": 38,
      "hash": "d33d2cc61649fe6b",
      "id": "cli/the_loop/walkthrough/extract.py::MODEL_SCHEMA::constant",
      "kind": "constant",
@@ -18114,7 +18189,7 @@
      "name": "MODEL_SCHEMA",
      "qualname": "MODEL_SCHEMA",
      "signature": "MODEL_SCHEMA = 1",
-     "startLine": 37,
+     "startLine": 38,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -18122,7 +18197,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 509,
+       "line": 517,
        "name": "extract_model"
       }
      ],
@@ -18135,7 +18210,7 @@
       "+_MAX_PARSE_BYTES = 1_000_000"
      ],
      "change": "added",
-     "endLine": 38,
+     "endLine": 39,
      "hash": "3eabe11efb80c3dd",
      "id": "cli/the_loop/walkthrough/extract.py::_MAX_PARSE_BYTES::constant",
      "kind": "constant",
@@ -18143,7 +18218,7 @@
      "name": "_MAX_PARSE_BYTES",
      "qualname": "_MAX_PARSE_BYTES",
      "signature": "_MAX_PARSE_BYTES = 1_000_000",
-     "startLine": 38,
+     "startLine": 39,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -18151,7 +18226,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::_unparsed::function",
-       "line": 94,
+       "line": 95,
        "name": "_unparsed"
       }
      ],
@@ -18167,7 +18242,7 @@
       "+}"
      ],
      "change": "added",
-     "endLine": 44,
+     "endLine": 45,
      "hash": "74fe89aae7f30d76",
      "id": "cli/the_loop/walkthrough/extract.py::_NOT_CODE::constant",
      "kind": "constant",
@@ -18175,7 +18250,7 @@
      "name": "_NOT_CODE",
      "qualname": "_NOT_CODE",
      "signature": "_NOT_CODE =",
-     "startLine": 41,
+     "startLine": 42,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -18183,7 +18258,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::is_code_path::function",
-       "line": 54,
+       "line": 55,
        "name": "is_code_path"
       }
      ],
@@ -18203,7 +18278,7 @@
       "+    return os.path.splitext(normal)[1].lower() not in _NOT_CODE"
      ],
      "change": "added",
-     "endLine": 54,
+     "endLine": 55,
      "hash": "2c13eefd3b6fc313",
      "id": "cli/the_loop/walkthrough/extract.py::is_code_path::function",
      "kind": "function",
@@ -18211,7 +18286,7 @@
      "name": "is_code_path",
      "qualname": "is_code_path",
      "signature": "def is_code_path(path: str, exclude: Sequence[str] = ()) -> bool",
-     "startLine": 47,
+     "startLine": 48,
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_change.py",
@@ -18232,14 +18307,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::code_digest::function",
-       "line": 65,
+       "line": 66,
        "name": "code_digest"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 236,
+       "line": 244,
        "name": "extract_model"
       }
      ],
@@ -18266,7 +18341,7 @@
       "+    return \"sha256:\" + digest.hexdigest()"
      ],
      "change": "added",
-     "endLine": 71,
+     "endLine": 72,
      "hash": "1cab5cf9be095b68",
      "id": "cli/the_loop/walkthrough/extract.py::code_digest::function",
      "kind": "function",
@@ -18274,7 +18349,7 @@
      "name": "code_digest",
      "qualname": "code_digest",
      "signature": "def code_digest(files: Sequence[ChangedFile], exclude: Sequence[str] = ()) -> str",
-     "startLine": 57,
+     "startLine": 58,
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_change.py",
@@ -18295,7 +18370,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 514,
+       "line": 522,
        "name": "extract_model"
       }
      ],
@@ -18305,7 +18380,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::is_code_path::function",
-       "line": 47,
+       "line": 48,
        "name": "is_code_path"
       }
      ],
@@ -18328,7 +18403,7 @@
       "+    return lines"
      ],
      "change": "added",
-     "endLine": 86,
+     "endLine": 87,
      "hash": "8d5594a7cb596d15",
      "id": "cli/the_loop/walkthrough/extract.py::_diff_lines::function",
      "kind": "function",
@@ -18336,7 +18411,7 @@
      "name": "_diff_lines",
      "qualname": "_diff_lines",
      "signature": "def _diff_lines(old: Optional[str], new: Optional[str]) -> List[str]",
-     "startLine": 74,
+     "startLine": 75,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -18344,7 +18419,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 410,
+       "line": 418,
        "name": "extract_model"
       }
      ],
@@ -18364,7 +18439,7 @@
       "+    return None"
      ],
      "change": "added",
-     "endLine": 96,
+     "endLine": 97,
      "hash": "1375efb7bc487a0f",
      "id": "cli/the_loop/walkthrough/extract.py::_unparsed::function",
      "kind": "function",
@@ -18372,7 +18447,7 @@
      "name": "_unparsed",
      "qualname": "_unparsed",
      "signature": "def _unparsed(source: Optional[bytes]) -> Optional[str]",
-     "startLine": 89,
+     "startLine": 90,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -18380,7 +18455,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 286,
+       "line": 294,
        "name": "extract_model"
       }
      ],
@@ -18403,7 +18478,7 @@
       "+    return entry"
      ],
      "change": "added",
-     "endLine": 109,
+     "endLine": 110,
      "hash": "9415ccbac6605cdf",
      "id": "cli/the_loop/walkthrough/extract.py::_user_entry::function",
      "kind": "function",
@@ -18411,7 +18486,7 @@
      "name": "_user_entry",
      "qualname": "_user_entry",
      "signature": "def _user_entry(ref, certainty: str, changed_ids: Set[str]) -> Dict[str, Any]",
-     "startLine": 99,
+     "startLine": 100,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -18419,7 +18494,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 454,
+       "line": 462,
        "name": "extract_model"
       }
      ],
@@ -18465,7 +18540,7 @@
       "+    return body_hash(\"\\n\".join(line for line in text.split(\"\\n\") if line.strip()))"
      ],
      "change": "added",
-     "endLine": 145,
+     "endLine": 146,
      "hash": "d80c0781d8af858b",
      "id": "cli/the_loop/walkthrough/extract.py::_explained_hash::function",
      "kind": "function",
@@ -18473,7 +18548,7 @@
      "name": "_explained_hash",
      "qualname": "_explained_hash",
      "signature": "def _explained_hash(decl: Declaration, siblings: Iterable[Declaration]) -> str",
-     "startLine": 112,
+     "startLine": 113,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -18481,7 +18556,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 405,
+       "line": 413,
        "name": "extract_model"
       }
      ],
@@ -18491,7 +18566,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::body_hash::function",
-       "line": 42,
+       "line": 44,
        "name": "body_hash"
       }
      ],
@@ -18534,7 +18609,7 @@
       "+    return ranges"
      ],
      "change": "added",
-     "endLine": 180,
+     "endLine": 181,
      "hash": "68a0f34a778b4791",
      "id": "cli/the_loop/walkthrough/extract.py::_outside::function",
      "kind": "function",
@@ -18542,7 +18617,7 @@
      "name": "_outside",
      "qualname": "_outside",
      "signature": "def _outside( hunks: Sequence[Tuple[int, int, int, int]], loose_old: Sequence[Tuple[int, int]], loose_new: Sequence[Tuple[int, int]], last_line: int, ) -> List[Tuple[int, int]]",
-     "startLine": 148,
+     "startLine": 149,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -18550,7 +18625,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 376,
+       "line": 384,
        "name": "extract_model"
       }
      ],
@@ -18580,14 +18655,21 @@
       "+    removed: List[Declaration] = []",
       "+    taken = {d.id for d in after}",
       "+    for olds, news in groups.values():",
-      "+        left_old, left_new = list(olds), []",
+      "+        by_text: Dict[str, List[Declaration]] = {}",
+      "+        for old in reversed(olds):",
+      "+            by_text.setdefault(old.text, []).append(old)",
+      "+        matched: Set[int] = set()",
+      "+        left_new = []",
       "+        for new in news:",
-      "+            same = next((o for o in left_old if o.text == new.text), None)",
-      "+            if same is None:",
-      "+                left_new.append(new)",
+      "+            same = by_text.get(new.text)",
+      "+            if same:",
+      "+                # The earliest old one with this text that is still free.",
+      "+                old = same.pop()",
+      "+                previous_of[new.id] = old",
+      "+                matched.add(id(old))",
       "+            else:",
-      "+                previous_of[new.id] = same",
-      "+                left_old.remove(same)",
+      "+                left_new.append(new)",
+      "+        left_old = [o for o in olds if id(o) not in matched]",
       "+        for new, old in zip(left_new, left_old):",
       "+            previous_of[new.id] = old",
       "+        for old in left_old[len(left_new) :]:",
@@ -18602,15 +18684,15 @@
       "+    return previous_of, removed"
      ],
      "change": "added",
-     "endLine": 222,
-     "hash": "df29c5ae52a8c2ba",
+     "endLine": 230,
+     "hash": "57ce3526c8af919a",
      "id": "cli/the_loop/walkthrough/extract.py::_pair::function",
      "kind": "function",
      "members": [],
      "name": "_pair",
      "qualname": "_pair",
      "signature": "def _pair( before: Sequence[Declaration], after: Sequence[Declaration] ) -> Tuple[Dict[str, Declaration], List[Declaration]]",
-     "startLine": 183,
+     "startLine": 184,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -18618,7 +18700,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 338,
+       "line": 346,
        "name": "extract_model"
       }
      ],
@@ -18793,7 +18875,7 @@
       "+                {",
       "+                    \"path\": file.path,",
       "+                    \"change\": file.status,",
-      "+                    \"reason\": \"code changed outside any declaration\",",
+      "+                    \"reason\": LOOSE_REASON,",
       "+                    \"ranges\": [list(r) for r in loose],",
       "+                }",
       "+            )",
@@ -18926,15 +19008,15 @@
       "+    return model"
      ],
      "change": "added",
-     "endLine": 520,
-     "hash": "6faf5b8666d2954a",
+     "endLine": 528,
+     "hash": "9d8f8cf298e604a9",
      "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
      "kind": "function",
      "members": [],
      "name": "extract_model",
      "qualname": "extract_model",
      "signature": "def extract_model( git: Git, base: str, head: str, *, exclude: Sequence[str] = (), pull_request: Optional[Dict[str, Any]] = None, template_version: int = 1, ) -> Dict[str, Any]",
-     "startLine": 225,
+     "startLine": 233,
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_change.py",
@@ -18963,21 +19045,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::body_hash::function",
-       "line": 42,
+       "line": 44,
        "name": "body_hash"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::extract::function",
-       "line": 496,
+       "line": 498,
        "name": "extract"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::loose_statements::function",
-       "line": 509,
+       "line": 516,
        "name": "loose_statements"
       },
       {
@@ -19033,56 +19115,56 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::is_code_path::function",
-       "line": 47,
+       "line": 48,
        "name": "is_code_path"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::code_digest::function",
-       "line": 57,
+       "line": 58,
        "name": "code_digest"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::_diff_lines::function",
-       "line": 74,
+       "line": 75,
        "name": "_diff_lines"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::_unparsed::function",
-       "line": 89,
+       "line": 90,
        "name": "_unparsed"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::_user_entry::function",
-       "line": 99,
+       "line": 100,
        "name": "_user_entry"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::_explained_hash::function",
-       "line": 112,
+       "line": 113,
        "name": "_explained_hash"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::_outside::function",
-       "line": 148,
+       "line": 149,
        "name": "_outside"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::_pair::function",
-       "line": 183,
+       "line": 184,
        "name": "_pair"
       },
       {
@@ -19117,14 +19199,14 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/gitio.py",
        "id": "cli/the_loop/walkthrough/gitio.py::Git.hunks::method",
-       "line": 169,
+       "line": 175,
        "name": "Git.hunks"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/gitio.py",
        "id": "cli/the_loop/walkthrough/gitio.py::Git.changed_ranges::method",
-       "line": 177,
+       "line": 183,
        "name": "Git.changed_ranges"
       },
       {
@@ -19159,7 +19241,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 199,
+       "line": 209,
        "name": "diff_settings"
       }
      ],
@@ -19207,7 +19289,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 236,
+       "line": 244,
        "name": "extract_model"
       },
       {
@@ -19260,7 +19342,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 255,
+       "line": 263,
        "name": "extract_model"
       }
      ],
@@ -19289,7 +19371,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/gitio.py",
        "id": "cli/the_loop/walkthrough/gitio.py::Git.hunks::method",
-       "line": 174,
+       "line": 180,
        "name": "Git.hunks"
       }
      ],
@@ -19318,7 +19400,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/gitio.py",
        "id": "cli/the_loop/walkthrough/gitio.py::Git.changed_ranges::method",
-       "line": 181,
+       "line": 187,
        "name": "Git.changed_ranges"
       }
      ],
@@ -19485,14 +19567,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::code_digest::function",
-       "line": 57,
+       "line": 58,
        "name": "code_digest"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 266,
+       "line": 274,
        "name": "extract_model"
       },
       {
@@ -19620,9 +19702,15 @@
       "+                        found.add(name)",
       "+        return sorted(found)",
       "+",
+      "+    def _diff_of(self, base: str, head: str, path: str) -> bytes:",
+      "+        # A file name is a name here, never a pattern: `a*.py` is one file.",
+      "+        return self.run(",
+      "+            \"--literal-pathspecs\", \"diff\", \"-U0\", \"--no-renames\", base, head, \"--\", path",
+      "+        )",
+      "+",
       "+    def hunks(self, base: str, head: str, path: str) -> List[Tuple[int, int, int, int]]:",
       "+        \"\"\"Each hunk of ``path`` as old start, old count, new start, new count.\"\"\"",
-      "+        raw = self.run(\"diff\", \"-U0\", \"--no-renames\", base, head, \"--\", path)",
+      "+        raw = self._diff_of(base, head, path)",
       "+        return [",
       "+            (int(a), int(b) if b else 1, int(c), int(d) if d else 1)",
       "+            for a, b, c, d in _BOTH_RE.findall(raw)",
@@ -19630,7 +19718,7 @@
       "+",
       "+    def changed_ranges(self, base: str, head: str, path: str) -> List[Tuple[int, int]]:",
       "+        \"\"\"Line ranges of ``path`` at ``head`` that the change touches.\"\"\"",
-      "+        raw = self.run(\"diff\", \"-U0\", \"--no-renames\", base, head, \"--\", path)",
+      "+        raw = self._diff_of(base, head, path)",
       "+        ranges = []",
       "+        for start, count in _HUNK_RE.findall(raw):",
       "+            n = int(count) if count else 1",
@@ -19639,12 +19727,13 @@
       "+        return ranges"
      ],
      "change": "added",
-     "endLine": 185,
+     "endLine": 191,
      "hash": "1539e35d5631d000",
      "id": "cli/the_loop/walkthrough/gitio.py::Git::class",
      "kind": "class",
      "members": [
       "cli/the_loop/walkthrough/gitio.py::Git.__init__::method",
+      "cli/the_loop/walkthrough/gitio.py::Git._diff_of::method",
       "cli/the_loop/walkthrough/gitio.py::Git.blob::method",
       "cli/the_loop/walkthrough/gitio.py::Git.blobs::method",
       "cli/the_loop/walkthrough/gitio.py::Git.changed::method",
@@ -19722,7 +19811,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 226,
+       "line": 234,
        "name": "extract_model"
       },
       {
@@ -19873,6 +19962,13 @@
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/gitio.py",
+       "id": "cli/the_loop/walkthrough/gitio.py::Git._diff_of::method",
+       "line": 171,
+       "name": "Git._diff_of"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/gitio.py",
        "id": "cli/the_loop/walkthrough/gitio.py::Git.blobs::method",
        "line": 127,
        "name": "Git.blobs"
@@ -19887,23 +19983,9 @@
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/gitio.py",
-       "id": "cli/the_loop/walkthrough/gitio.py::Git.changed_ranges::method",
-       "line": 179,
-       "name": "Git.changed_ranges"
-      },
-      {
-       "certainty": "resolved",
-       "file": "cli/the_loop/walkthrough/gitio.py",
        "id": "cli/the_loop/walkthrough/gitio.py::Git.grep_files::method",
        "line": 161,
        "name": "Git.grep_files"
-      },
-      {
-       "certainty": "resolved",
-       "file": "cli/the_loop/walkthrough/gitio.py",
-       "id": "cli/the_loop/walkthrough/gitio.py::Git.hunks::method",
-       "line": 171,
-       "name": "Git.hunks"
       },
       {
        "certainty": "resolved",
@@ -20170,7 +20252,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 235,
+       "line": 243,
        "name": "extract_model"
       }
      ],
@@ -20250,7 +20332,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 245,
+       "line": 253,
        "name": "extract_model"
       },
       {
@@ -20413,33 +20495,38 @@
     },
     {
      "body": [
-      "+def hunks(self, base: str, head: str, path: str) -> List[Tuple[int, int, int, int]]:",
-      "+        \"\"\"Each hunk of ``path`` as old start, old count, new start, new count.\"\"\"",
-      "+        raw = self.run(\"diff\", \"-U0\", \"--no-renames\", base, head, \"--\", path)",
-      "+        return [",
-      "+            (int(a), int(b) if b else 1, int(c), int(d) if d else 1)",
-      "+            for a, b, c, d in _BOTH_RE.findall(raw)",
-      "+        ]"
+      "+def _diff_of(self, base: str, head: str, path: str) -> bytes:",
+      "+        # A file name is a name here, never a pattern: `a*.py` is one file.",
+      "+        return self.run(",
+      "+            \"--literal-pathspecs\", \"diff\", \"-U0\", \"--no-renames\", base, head, \"--\", path",
+      "+        )"
      ],
      "change": "added",
-     "endLine": 175,
-     "hash": "878b44d7c9395a22",
-     "id": "cli/the_loop/walkthrough/gitio.py::Git.hunks::method",
+     "endLine": 173,
+     "hash": "733c213b7bc102f1",
+     "id": "cli/the_loop/walkthrough/gitio.py::Git._diff_of::method",
      "kind": "method",
      "members": [],
-     "name": "hunks",
-     "qualname": "Git.hunks",
-     "signature": "def hunks(self, base: str, head: str, path: str) -> List[Tuple[int, int, int, int]]",
+     "name": "_diff_of",
+     "qualname": "Git._diff_of",
+     "signature": "def _diff_of(self, base: str, head: str, path: str) -> bytes",
      "startLine": 169,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
       {
-       "certainty": "approximate",
-       "file": "cli/the_loop/walkthrough/extract.py",
-       "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 377,
-       "name": "extract_model"
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/gitio.py",
+       "id": "cli/the_loop/walkthrough/gitio.py::Git.changed_ranges::method",
+       "line": 185,
+       "name": "Git.changed_ranges"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/gitio.py",
+       "id": "cli/the_loop/walkthrough/gitio.py::Git.hunks::method",
+       "line": 177,
+       "name": "Git.hunks"
       }
      ],
      "usedByMore": 0,
@@ -20450,6 +20537,49 @@
        "id": "cli/the_loop/walkthrough/gitio.py::Git.run::method",
        "line": 62,
        "name": "Git.run"
+      }
+     ],
+     "visibility": "internal"
+    },
+    {
+     "body": [
+      "+def hunks(self, base: str, head: str, path: str) -> List[Tuple[int, int, int, int]]:",
+      "+        \"\"\"Each hunk of ``path`` as old start, old count, new start, new count.\"\"\"",
+      "+        raw = self._diff_of(base, head, path)",
+      "+        return [",
+      "+            (int(a), int(b) if b else 1, int(c), int(d) if d else 1)",
+      "+            for a, b, c, d in _BOTH_RE.findall(raw)",
+      "+        ]"
+     ],
+     "change": "added",
+     "endLine": 181,
+     "hash": "04f480c722650216",
+     "id": "cli/the_loop/walkthrough/gitio.py::Git.hunks::method",
+     "kind": "method",
+     "members": [],
+     "name": "hunks",
+     "qualname": "Git.hunks",
+     "signature": "def hunks(self, base: str, head: str, path: str) -> List[Tuple[int, int, int, int]]",
+     "startLine": 175,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "approximate",
+       "file": "cli/the_loop/walkthrough/extract.py",
+       "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
+       "line": 385,
+       "name": "extract_model"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/gitio.py",
+       "id": "cli/the_loop/walkthrough/gitio.py::Git._diff_of::method",
+       "line": 169,
+       "name": "Git._diff_of"
       }
      ],
      "visibility": "public"
@@ -20458,7 +20588,7 @@
      "body": [
       "+def changed_ranges(self, base: str, head: str, path: str) -> List[Tuple[int, int]]:",
       "+        \"\"\"Line ranges of ``path`` at ``head`` that the change touches.\"\"\"",
-      "+        raw = self.run(\"diff\", \"-U0\", \"--no-renames\", base, head, \"--\", path)",
+      "+        raw = self._diff_of(base, head, path)",
       "+        ranges = []",
       "+        for start, count in _HUNK_RE.findall(raw):",
       "+            n = int(count) if count else 1",
@@ -20467,15 +20597,15 @@
       "+        return ranges"
      ],
      "change": "added",
-     "endLine": 185,
-     "hash": "25e771f74b82c889",
+     "endLine": 191,
+     "hash": "4ad2f4e660320c57",
      "id": "cli/the_loop/walkthrough/gitio.py::Git.changed_ranges::method",
      "kind": "method",
      "members": [],
      "name": "changed_ranges",
      "qualname": "Git.changed_ranges",
      "signature": "def changed_ranges(self, base: str, head: str, path: str) -> List[Tuple[int, int]]",
-     "startLine": 177,
+     "startLine": 183,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -20483,7 +20613,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 268,
+       "line": 276,
        "name": "extract_model"
       }
      ],
@@ -20492,9 +20622,9 @@
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/gitio.py",
-       "id": "cli/the_loop/walkthrough/gitio.py::Git.run::method",
-       "line": 62,
-       "name": "Git.run"
+       "id": "cli/the_loop/walkthrough/gitio.py::Git._diff_of::method",
+       "line": 169,
+       "name": "Git._diff_of"
       }
      ],
      "visibility": "public"
@@ -20557,7 +20687,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::check::function",
-       "line": 247,
+       "line": 248,
        "name": "check"
       },
       {
@@ -20624,7 +20754,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::_words::function",
-       "line": 166,
+       "line": 167,
        "name": "_words"
       }
      ],
@@ -20657,6 +20787,11 @@
        "file": "cli/tests/test_walkthrough_validator.py",
        "line": 196,
        "name": "test_an_entry_outside_the_change_refuses_the_build"
+      },
+      {
+       "file": "cli/tests/test_walkthrough_validator.py",
+       "line": 278,
+       "name": "test_code_outside_a_declaration_can_be_given_an_entry"
       },
       {
        "file": "cli/tests/test_walkthrough_validator.py",
@@ -20696,7 +20831,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::check::function",
-       "line": 193,
+       "line": 194,
        "name": "check"
       },
       {
@@ -20788,6 +20923,11 @@
        "file": "cli/tests/test_walkthrough_validator.py",
        "line": 52,
        "name": "test_an_internal_constant_needs_no_explanation"
+      },
+      {
+       "file": "cli/tests/test_walkthrough_validator.py",
+       "line": 262,
+       "name": "test_code_outside_a_declaration_can_be_given_an_entry"
       }
      ],
      "testsMore": 0,
@@ -20897,7 +21037,8 @@
       "+            raise Refused(f\"an entry of {path} has no name\")",
       "+        if kind not in _ENTRY_KINDS:",
       "+            raise Refused(f\"entry {name} of {path}: unknown kind {kind!r}\")",
-      "+        if path in parsed:",
+      "+        loose = other.get(path, {}).get(\"reason\") == LOOSE_REASON",
+      "+        if path in parsed and not loose:",
       "+            raise Refused(f\"entry {name}: the CLI already extracts {path}\")",
       "+        if path not in other:",
       "+            raise Refused(",
@@ -20960,8 +21101,8 @@
       "+    return entries"
      ],
      "change": "added",
-     "endLine": 148,
-     "hash": "142add99534fa578",
+     "endLine": 149,
+     "hash": "1f58094e6fcb2212",
      "id": "cli/the_loop/walkthrough/notes.py::resolve_entries::function",
      "kind": "function",
      "members": [],
@@ -20986,7 +21127,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::body_hash::function",
-       "line": 42,
+       "line": 44,
        "name": "body_hash"
       },
       {
@@ -21018,7 +21159,7 @@
       "+    return not (decl[\"kind\"] == \"constant\" and decl.get(\"visibility\") == \"internal\")"
      ],
      "change": "added",
-     "endLine": 158,
+     "endLine": 159,
      "hash": "63e85695a109039e",
      "id": "cli/the_loop/walkthrough/notes.py::needs_explanation::function",
      "kind": "function",
@@ -21026,7 +21167,7 @@
      "name": "needs_explanation",
      "qualname": "needs_explanation",
      "signature": "def needs_explanation(decl: Mapping[str, Any]) -> bool",
-     "startLine": 151,
+     "startLine": 152,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -21034,14 +21175,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::check::function",
-       "line": 202,
+       "line": 203,
        "name": "check"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::required::function",
-       "line": 175,
+       "line": 176,
        "name": "required"
       }
      ],
@@ -21060,7 +21201,7 @@
       "+    return (words or None), (item_hash if isinstance(item_hash, str) else None)"
      ],
      "change": "added",
-     "endLine": 167,
+     "endLine": 168,
      "hash": "577cb65a98022f49",
      "id": "cli/the_loop/walkthrough/notes.py::_words::function",
      "kind": "function",
@@ -21068,7 +21209,7 @@
      "name": "_words",
      "qualname": "_words",
      "signature": "def _words(note: Any) -> Tuple[Optional[str], Optional[str]]",
-     "startLine": 161,
+     "startLine": 162,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -21076,7 +21217,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::check::function",
-       "line": 216,
+       "line": 217,
        "name": "check"
       }
      ],
@@ -21102,7 +21243,7 @@
       "+    return wanted"
      ],
      "change": "added",
-     "endLine": 183,
+     "endLine": 184,
      "hash": "1ba357a12bd322a8",
      "id": "cli/the_loop/walkthrough/notes.py::required::function",
      "kind": "function",
@@ -21110,7 +21251,7 @@
      "name": "required",
      "qualname": "required",
      "signature": "def required(model: Mapping[str, Any]) -> List[Tuple[str, str]]",
-     "startLine": 170,
+     "startLine": 171,
      "tests": [
       {
        "file": "cli/tests/test_pdlc_e2e/runner.py",
@@ -21176,7 +21317,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::check::function",
-       "line": 197,
+       "line": 198,
        "name": "check"
       },
       {
@@ -21192,7 +21333,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::needs_explanation::function",
-       "line": 151,
+       "line": 152,
        "name": "needs_explanation"
       }
      ],
@@ -21271,7 +21412,7 @@
       "+    }"
      ],
      "change": "added",
-     "endLine": 254,
+     "endLine": 255,
      "hash": "170fe164d93ce5ec",
      "id": "cli/the_loop/walkthrough/notes.py::check::function",
      "kind": "function",
@@ -21279,7 +21420,7 @@
      "name": "check",
      "qualname": "check",
      "signature": "def check(model: Mapping[str, Any], notes: Mapping[str, Any]) -> Dict[str, Any]",
-     "startLine": 186,
+     "startLine": 187,
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_validator.py",
@@ -21351,21 +21492,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::needs_explanation::function",
-       "line": 151,
+       "line": 152,
        "name": "needs_explanation"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::_words::function",
-       "line": 161,
+       "line": 162,
        "name": "_words"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::required::function",
-       "line": 170,
+       "line": 171,
        "name": "required"
       }
      ],
@@ -21504,7 +21645,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 519,
+       "line": 527,
        "name": "extract_model"
       }
      ],
@@ -21612,7 +21753,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 445,
+       "line": 453,
        "name": "extract_model"
       },
       {
@@ -21698,7 +21839,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::extract::function",
-       "line": 500,
+       "line": 502,
        "name": "extract"
       },
       {
@@ -21726,7 +21867,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 281,
+       "line": 289,
        "name": "extract_model"
       }
      ],
@@ -21859,14 +22000,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::extract::function",
-       "line": 504,
+       "line": 506,
        "name": "extract"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::loose_statements::function",
-       "line": 519,
+       "line": 531,
        "name": "loose_statements"
       },
       {
@@ -23841,7 +23982,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 244,
+       "line": 254,
        "name": "diff_settings"
       }
      ],
@@ -23971,7 +24112,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 221,
+       "line": 231,
        "name": "diff_settings"
       }
      ],
@@ -24007,7 +24148,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_values::function",
-       "line": 150,
+       "line": 152,
        "name": "_values"
       }
      ],
@@ -24036,7 +24177,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_values::function",
-       "line": 150,
+       "line": 152,
        "name": "_values"
       }
      ],
@@ -24101,7 +24242,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_plain_keys::function",
-       "line": 179,
+       "line": 181,
        "name": "_plain_keys"
       }
      ],
@@ -24137,14 +24278,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_values::function",
-       "line": 151,
+       "line": 153,
        "name": "_values"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 219,
+       "line": 229,
        "name": "diff_settings"
       }
      ],
@@ -24185,7 +24326,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 298,
+       "line": 306,
        "name": "extract_model"
       },
       {
@@ -24199,7 +24340,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_plain_keys::function",
-       "line": 182,
+       "line": 184,
        "name": "_plain_keys"
       }
      ],
@@ -24229,14 +24370,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 293,
+       "line": 301,
        "name": "extract_model"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 206,
+       "line": 216,
        "name": "diff_settings"
       }
      ],
@@ -24278,7 +24419,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 283,
+       "line": 291,
        "name": "extract_model"
       }
      ],
@@ -24321,7 +24462,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 211,
+       "line": 221,
        "name": "diff_settings"
       }
      ],
@@ -24338,7 +24479,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_plain_keys::function",
-       "line": 169,
+       "line": 171,
        "name": "_plain_keys"
       }
      ],
@@ -24432,7 +24573,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 215,
+       "line": 225,
        "name": "diff_settings"
       }
      ],
@@ -24477,7 +24618,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_values::function",
-       "line": 152,
+       "line": 154,
        "name": "_values"
       }
      ],
@@ -24493,11 +24634,13 @@
       "+        return None",
       "+    if isinstance(value, str) and not quoted:",
       "+        return value",
-      "+    return _canonical(value)"
+      "+    if value is None or isinstance(value, (str, bool, int, float, dict, list)):",
+      "+        return _canonical(value)",
+      "+    return str(value)"
      ],
      "change": "added",
-     "endLine": 144,
-     "hash": "30afc184d46627f6",
+     "endLine": 146,
+     "hash": "a62bad3f5119e5ed",
      "id": "cli/the_loop/walkthrough/settings.py::_shown::function",
      "kind": "function",
      "members": [],
@@ -24512,7 +24655,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_values::function",
-       "line": 162,
+       "line": 164,
        "name": "_values"
       }
      ],
@@ -24522,7 +24665,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_canonical::function",
-       "line": 195,
+       "line": 205,
        "name": "_canonical"
       }
      ],
@@ -24552,7 +24695,7 @@
       "+    return changes"
      ],
      "change": "added",
-     "endLine": 166,
+     "endLine": 168,
      "hash": "84255a7f229a3bd1",
      "id": "cli/the_loop/walkthrough/settings.py::_values::function",
      "kind": "function",
@@ -24560,7 +24703,7 @@
      "name": "_values",
      "qualname": "_values",
      "signature": "def _values(old: Any, new: Any, section: str) -> List[Dict[str, Optional[str]]]",
-     "startLine": 147,
+     "startLine": 149,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -24568,7 +24711,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 233,
+       "line": 243,
        "name": "diff_settings"
       }
      ],
@@ -24592,7 +24735,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_canonical::function",
-       "line": 195,
+       "line": 205,
        "name": "_canonical"
       }
      ],
@@ -24623,18 +24766,21 @@
       "+        }",
       "+    if isinstance(value, list):",
       "+        return [_plain_keys(v, budget) for v in value]",
+      "+    if isinstance(value, (set, frozenset)):",
+      "+        # A set has no order of its own, and Python's differs in every process.",
+      "+        return sorted((_plain_keys(v, budget) for v in value), key=_canonical)",
       "+    return value"
      ],
      "change": "added",
-     "endLine": 192,
-     "hash": "3aaac4fb97d5be10",
+     "endLine": 197,
+     "hash": "d438d1395d0c7f58",
      "id": "cli/the_loop/walkthrough/settings.py::_plain_keys::function",
      "kind": "function",
      "members": [],
      "name": "_plain_keys",
      "qualname": "_plain_keys",
      "signature": "def _plain_keys(value: Any, budget: Optional[List[int]] = None) -> Any",
-     "startLine": 169,
+     "startLine": 171,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -24660,41 +24806,79 @@
     },
     {
      "body": [
-      "+def _canonical(value: Any) -> str:",
-      "+    return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)"
+      "+def _tagged(value: Any) -> Any:",
+      "+    # A date, a time or bytes is not the text that prints the same.",
+      "+    return {\"!\" + type(value).__name__: str(value)}"
      ],
      "change": "added",
-     "endLine": 196,
-     "hash": "dd624e81a33bb325",
-     "id": "cli/the_loop/walkthrough/settings.py::_canonical::function",
+     "endLine": 202,
+     "hash": "a3de312b6ee97bab",
+     "id": "cli/the_loop/walkthrough/settings.py::_tagged::function",
      "kind": "function",
      "members": [],
-     "name": "_canonical",
-     "qualname": "_canonical",
-     "signature": "def _canonical(value: Any) -> str",
-     "startLine": 195,
+     "name": "_tagged",
+     "qualname": "_tagged",
+     "signature": "def _tagged(value: Any) -> Any",
+     "startLine": 200,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
+       "id": "cli/the_loop/walkthrough/settings.py::_canonical::function",
+       "line": 206,
+       "name": "_canonical"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [],
+     "visibility": "internal"
+    },
+    {
+     "body": [
+      "+def _canonical(value: Any) -> str:",
+      "+    return json.dumps(value, ensure_ascii=False, sort_keys=True, default=_tagged)"
+     ],
+     "change": "added",
+     "endLine": 206,
+     "hash": "ec191ba1695950c0",
+     "id": "cli/the_loop/walkthrough/settings.py::_canonical::function",
+     "kind": "function",
+     "members": [],
+     "name": "_canonical",
+     "qualname": "_canonical",
+     "signature": "def _canonical(value: Any) -> str",
+     "startLine": 205,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/settings.py",
+       "id": "cli/the_loop/walkthrough/settings.py::_plain_keys::function",
+       "line": 196,
+       "name": "_plain_keys"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_shown::function",
-       "line": 144,
+       "line": 145,
        "name": "_shown"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_values::function",
-       "line": 159,
+       "line": 161,
        "name": "_values"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 228,
+       "line": 238,
        "name": "diff_settings"
       }
      ],
@@ -24756,7 +24940,7 @@
       "+    return settings"
      ],
      "change": "added",
-     "endLine": 248,
+     "endLine": 258,
      "hash": "3506bea0c4f3cda7",
      "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
      "kind": "function",
@@ -24764,12 +24948,17 @@
      "name": "diff_settings",
      "qualname": "diff_settings",
      "signature": "def diff_settings( path: str, base: Optional[bytes], head: Optional[bytes] ) -> List[Dict[str, Any]]",
-     "startLine": 199,
+     "startLine": 209,
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_settings.py",
        "line": 23,
        "name": "test_a_changed_key_gives_a_setting_with_old_and_new_values"
+      },
+      {
+       "file": "cli/tests/test_walkthrough_settings.py",
+       "line": 209,
+       "name": "test_a_date_that_becomes_text_is_a_change"
       },
       {
        "file": "cli/tests/test_walkthrough_settings.py",
@@ -24838,7 +25027,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/extract.py",
        "id": "cli/the_loop/walkthrough/extract.py::extract_model::function",
-       "line": 297,
+       "line": 305,
        "name": "extract_model"
       }
      ],
@@ -24848,7 +25037,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/declarations.py",
        "id": "cli/the_loop/walkthrough/declarations.py::body_hash::function",
-       "line": 42,
+       "line": 44,
        "name": "body_hash"
       },
       {
@@ -24876,14 +25065,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_values::function",
-       "line": 147,
+       "line": 149,
        "name": "_values"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_canonical::function",
-       "line": 195,
+       "line": 205,
        "name": "_canonical"
       }
      ],
@@ -29210,6 +29399,7 @@
    "cli/the_loop/walkthrough/gitio.py::shown::function",
    "cli/the_loop/walkthrough/gitio.py::Git.changed::method",
    "cli/the_loop/walkthrough/gitio.py::Git.hunks::method",
+   "cli/the_loop/walkthrough/gitio.py::Git._diff_of::method",
    "cli/the_loop/walkthrough/gitio.py::Git.changed_ranges::method",
    "cli/the_loop/walkthrough/order.py::orders::function",
    "cli/the_loop/walkthrough/order.py::_edges::function",
@@ -29356,6 +29546,7 @@
    "cli/the_loop/walkthrough/settings.py::_MAX_NODES::constant",
    "cli/the_loop/walkthrough/settings.py::_MISSING::constant",
    "cli/the_loop/walkthrough/settings.py::ParseFailure::class",
+   "cli/the_loop/walkthrough/settings.py::_tagged::function",
    "cli/the_loop/walkthrough/declarations.py::CALLABLE_KINDS::constant",
    "cli/the_loop/walkthrough/declarations.py::CONTAINER_KINDS::constant",
    "cli/the_loop/walkthrough/declarations.py::_SIGNATURE_LIMIT::constant",
@@ -29368,6 +29559,8 @@
    "cli/the_loop/walkthrough/declarations.py::_SCRIPT_FUNCTION_VALUES::constant",
    "cli/the_loop/walkthrough/declarations.py::_JAVA_TYPES::constant",
    "cli/the_loop/walkthrough/declarations.py::_WALKS::constant",
+   "cli/the_loop/walkthrough/declarations.py::LOOSE_REASON::constant",
+   "cli/the_loop/walkthrough/declarations.py::_EXPORT_LIST_RE::constant",
    "cli/the_loop/walkthrough/parser.py::_EXTENSIONS::constant",
    "cli/the_loop/walkthrough/parser.py::LANGUAGE_FAMILY::constant",
    "cli/the_loop/webhook/router.py::Router::class",
@@ -30044,9 +30237,17 @@
     {
      "change": "added",
      "name": "test_a_file_name_that_is_not_text_is_listed_and_the_build_goes_on"
+    },
+    {
+     "change": "added",
+     "name": "test_a_file_name_with_pattern_characters_is_read_as_a_name"
+    },
+    {
+     "change": "added",
+     "name": "test_an_export_list_without_spaces_is_not_code"
     }
    ],
-   "hash": "adbd76eef3061843",
+   "hash": "c7f57286ebe78adb",
    "id": "cli/tests/test_walkthrough_change.py::tests::test",
    "language": "python",
    "path": "cli/tests/test_walkthrough_change.py"
@@ -30861,9 +31062,17 @@
     {
      "change": "added",
      "name": "test_a_data_file_changed_only_in_a_comment_is_still_listed"
+    },
+    {
+     "change": "added",
+     "name": "test_a_date_that_becomes_text_is_a_change"
+    },
+    {
+     "change": "added",
+     "name": "test_a_yaml_set_gives_the_same_model_in_every_process"
     }
    ],
-   "hash": "67c82d793ec7572d",
+   "hash": "ef892bd3f78513e1",
    "id": "cli/tests/test_walkthrough_settings.py::tests::test",
    "language": "python",
    "path": "cli/tests/test_walkthrough_settings.py"
@@ -31012,9 +31221,13 @@
     {
      "change": "added",
      "name": "test_a_card_and_a_score_make_the_briefing_current"
+    },
+    {
+     "change": "added",
+     "name": "test_code_outside_a_declaration_can_be_given_an_entry"
     }
    ],
-   "hash": "550dcaec2c1359c1",
+   "hash": "dc2395de163dfbbd",
    "id": "cli/tests/test_walkthrough_validator.py::tests::test",
    "language": "python",
    "path": "cli/tests/test_walkthrough_validator.py"
