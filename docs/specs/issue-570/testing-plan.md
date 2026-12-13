@@ -118,20 +118,40 @@ committed.
 
 ## Verification activities
 
-- [ ] T1-red — run the worktree test against the unfixed code and record the failure
-- [ ] T1 — `cd cli && uv run python -m pytest -v tests/test_trust_repository_root.py`
-- [ ] T2 — `cd cli && uv run python -m pytest -v tests/test_trust_integration.py -k "shared_clone"`
-- [ ] T8 — `cd cli && uv run python -m pytest -v tests/test_trust_repository_root.py -k "guard"`
-- [ ] T11 — the manual procedure above, both captures recorded
-- [ ] T12 — `make check`
+- [x] T1-red — run the worktree test against the unfixed code and record the failure
+- [x] T1 — `cd cli && uv run python -m pytest -v tests/test_trust_repository_root.py`
+- [x] T2 — `cd cli && uv run python -m pytest -v tests/test_trust_integration.py -k "shared_clone"`
+- [x] T8 — `cd cli && uv run python -m pytest -v tests/test_trust_repository_root.py -k "guard"`
+- [x] T11 — the manual procedure above, both captures recorded
+- [x] T12 — `make check`
 
 ## Verification results
 
-_Not yet executed._
+Executed on 2026-12-13 at commit `85e588a2`, macOS, Python 3.15. Every test command ran
+with `THE_LOOP_INSTANCE`, `THE_LOOP_WORK_ITEM` and `THE_LOOP_CLI_CONFIG` unset.
 
 | Activity | Command / procedure | Outcome | Evidence |
 |----------|--------------------|---------|----------|
-| | | | |
+| T1-red | the new test file on a checkout of `origin/main` (`cfd2f9e3`) | failed as expected: 13 failed, 13 passed (the "no extra key" cases) | [`evidence/red-green.md`](evidence/red-green.md) |
+| T1 | `cd cli && python -m pytest -q tests/test_trust_repository_root.py` | 26 passed | [`evidence/tests.md`](evidence/tests.md) |
+| T2 | `cd cli && python -m pytest -q tests/test_trust_integration.py -k shared_clone` | 2 passed | [`evidence/tests.md`](evidence/tests.md) |
+| T8 | `cd cli && python -m pytest -v tests/test_trust_repository_root.py -k guard` | 16 passed, each mapped to its guard | [`evidence/security-tests.md`](evidence/security-tests.md) |
+| T11 | the manual procedure, Claude Code 2.1.346, throwaway `CLAUDE_CONFIG_DIR` | the dialog shows with today's keys; no dialog after the fixed trust step | [`evidence/manual.md`](evidence/manual.md) |
+| T12 | each step of `make check`, with uv 0.12.17 | lint, format, markdown and config validation clean; 1 type error and 3 test failures, none from this change | [`evidence/static-checks.md`](evidence/static-checks.md), [`evidence/tests.md`](evidence/tests.md) |
+
+**Changed from the plan:**
+
+- The lookup reads the checkout's `.git` entry instead of running git (self-review
+  finding F1). The "git missing" and "git failing" guards became broken-metadata guards,
+  and a test now fails if any subprocess starts.
+- T8 grew from 6 planned guards to 16 tests after the critic review.
+- `make check` was run step by step, because the installed `uv` is newer than the
+  version the repository pins.
+
+**Not clean, and why it does not block:** the whole suite has 3 local failures and
+pyright has 1 error. None is in code this change touches, and each is recorded for
+issue-568 on the same machine; one fails on an unmodified `origin/main`. CI on the pull
+request is the authority.
 
 ## Review comments
 

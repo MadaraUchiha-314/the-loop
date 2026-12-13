@@ -130,6 +130,10 @@ enforced as follows.
     (`gitdir: <path>`). Anything else is "no answer". The path it names is used only as
     a path: it is normalised like every other key, checked to be an existing directory,
     then compared and written as a JSON key. It is never executed, and no program is run.
+    A `.git` file must name a git directory that exists, and a worktree entry must have
+    the exact shape `<main>/.git/worktrees/<name>`. A stale or misshapen entry is "no
+    answer". The Codex adapter's form of the lookup keeps answering from the text alone,
+    as before.
 - **Secrets handling:** none involved. The audit note holds paths only, as today.
 - **Least privilege:** exactly one extra directory is trusted, the one Claude Code names
   in its dialog. No other ancestor or sibling is derived (criterion 3.3). The lookup
@@ -145,7 +149,8 @@ enforced as follows.
   | A repository whose main worktree is `/` or the home directory makes the-loop blanket-trust the machine | The too-broad rule refuses that root before the write | The home directory as repository root, spawn in a subdirectory: no key for the home directory |
   | The lookup widens trust beyond the repository (a parent of the clone, a sibling) | Only the main worktree the metadata names is used; no ancestor of it is derived | A worktree spawn writes exactly the spawn keys, the workspace root (when in scope) and the repository root |
   | A broken or hostile checkout makes the lookup hang or crash and blocks every spawn | No program is run; every read error is "no answer" | Malformed, undecodable and stale `.git` entries and a non-repository directory each leave today's keys and a successful result; a test fails if any subprocess is started |
-  | A stale `.git` entry names a directory that no longer exists, and that path is trusted for whatever appears there later | The root must be an existing directory | A `.git` entry naming a removed main worktree writes no extra key |
+  | A stale `.git` entry names a directory that no longer exists, and that path is trusted for whatever appears there later | The git directory the entry names must exist | Stale entries (main worktree gone, metadata gone, inside a real repository, above a subdirectory) write no extra key |
+  | A submodule inside a linked worktree is read as the superproject, which is then trusted | A worktree entry must have the exact `<main>/.git/worktrees/<name>` shape | A submodule under a worktree's metadata answers with itself |
   | Committed repository content steers the key | The repository root comes from the `.git` entry, which is outside the tracked tree; a `.git` entry cannot be committed | Covered by the mechanism; no test |
 
 ## Testing strategy
