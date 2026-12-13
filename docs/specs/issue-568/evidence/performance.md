@@ -1,0 +1,46 @@
+---
+type: evidence
+workItem: "issue-568"
+---
+
+# Performance of a build and of the gate check (T7)
+
+Command: `cd cli && uv run python -m pytest -q -m slow -k walkthrough_performance`
+
+Machine: Apple M6 laptop, 12 cores, 32 GB, macOS, Python 3.15, no network used.
+
+The test writes a Python repository of 2,000 files and 202,000 lines, changes every
+function of 65 files, builds the model and the page, and then runs the gate's check.
+
+| Measure | Result | Limit |
+|---|---|---|
+| lines in the repository | 202,000 | at least 200,000 |
+| changed lines | 6,370 insertions and 6,370 deletions | at least 5,000 |
+| changed declarations | 650 | — |
+| build (model and page) | 3.0 s | 60 s |
+| gate check (`status`) | 0.04 s | 2 s |
+
+```text
+walkthrough performance: 202000 lines in the repository; 65 files changed, 6370 insertions(+), 6370 deletions(-); 650 changed declarations; build 3.0s (limit 60s); gate check 0.04s (limit 2s)
+1 passed, 9159 deselected in 5.02s
+```
+
+## The first run failed
+
+The first run of this test took **213 s** for the build, against the limit of 60 s. The
+change then was 500 declarations with one changed line each.
+
+The cause: for every use of a changed name, the certainty check filtered one flat list
+of every declaration of that name in the repository. The time grew with the square of
+the repository. The list is now kept by file, because each use asks only about its own
+file (`cli/the_loop/walkthrough/edges.py`, commit `aaa5ff58`). The same
+500-declaration change then took 2.2 s. The 217 walkthrough tests pass unchanged.
+
+## What this does not measure
+
+- Only Python is measured. The other four languages use the same index and the same
+  check, with their own tree walks.
+- The synthetic files are uniform. A real repository has larger files and more names
+  that collide.
+- This pull request itself (271 changed declarations in a repository of 656
+  Python files) builds in 8 to 12 s on the same machine.
