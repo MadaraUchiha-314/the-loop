@@ -197,3 +197,45 @@ def test_a_declaration_without_members_is_hashed_whole(tmp_path):
         {"m.py": "def f():\n    return 2\n"},
     )
     assert decls(model)["f"]["hash"] == body_hash("def f():\n    return 2")
+
+
+def test_a_class_change_on_a_line_it_shares_with_a_member_changes_its_hash(tmp_path):
+    """Members are cut out by position, not by whole lines."""
+    base = "class C {\n  static limit = 1; run() { return 2 }\n}\n"
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    one = model_of(tmp_path / "a", {"c.ts": "class C {}\n"}, {"c.ts": base})
+    two = model_of(
+        tmp_path / "b",
+        {"c.ts": "class C {}\n"},
+        {"c.ts": base.replace("limit = 1", "limit = 999")},
+    )
+    assert decls(one)["C"]["hash"] != decls(two)["C"]["hash"]
+    assert decls(one)["C.run"]["hash"] == decls(two)["C.run"]["hash"]
+
+
+_PROPERTY = (
+    "class C:\n"
+    "    @property\n"
+    "    def x(self):\n"
+    "        return self._x\n"
+    "\n"
+    "    @x.setter\n"
+    "    def x(self, value):\n"
+    "        self._x = value\n"
+)
+
+
+def test_a_removed_getter_is_not_diffed_against_its_setter(tmp_path):
+    """Two declarations share a name: the one whose text is unchanged is the same one."""
+    head = "class C:\n    @x.setter\n    def x(self, value):\n        self._x = value\n"
+    model = model_of(tmp_path, {"c.py": _PROPERTY}, {"c.py": head})
+    changed = [
+        (d["qualname"], d["change"])
+        for m in model["modules"]
+        for d in m["declarations"]
+        if d["qualname"] == "C.x"
+    ]
+    assert changed == [("C.x", "removed")]
+    ids = [d["id"] for m in model["modules"] for d in m["declarations"]]
+    assert len(ids) == len(set(ids))

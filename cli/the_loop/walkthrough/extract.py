@@ -9,6 +9,7 @@ in source order.
 from __future__ import annotations
 
 import difflib
+from dataclasses import replace
 import hashlib
 import os
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
@@ -119,23 +120,70 @@ def _explained_hash(decl: Declaration, siblings: Iterable[Declaration]) -> str:
     if decl.kind not in CONTAINER_KINDS:
         return decl.hash
     inside = sorted(
-        (d.start_line, d.end_line)
+        (d.start_byte, d.end_byte)
         for d in siblings
         if d is not decl
-        and d.start_line >= decl.start_line
-        and d.end_line <= decl.end_line
-        and (d.start_line, d.end_line) != (decl.start_line, decl.end_line)
+        and d.start_byte >= decl.start_byte
+        and d.end_byte <= decl.end_byte
+        and (d.start_byte, d.end_byte) != (decl.start_byte, decl.end_byte)
     )
-    if not inside:
+    raw = decl.text.encode("utf-8")
+    if not inside or len(raw) != decl.end_byte - decl.start_byte:
+        # No member, or text that was not valid UTF-8 and so has other offsets.
         return decl.hash
-    lines = decl.text.split("\n")
-    kept = [
-        line
-        for number, line in enumerate(lines, decl.start_line)
-        # Blank lines only separate members: a new method must not change the hash.
-        if line.strip() and not any(start <= number <= end for start, end in inside)
-    ]
-    return body_hash("\n".join(kept))
+    # Members are cut out by position, not by line: a class's own code on a
+    # line it shares with a member stays in the hash.
+    own, at = [], decl.start_byte
+    for start, end in inside:
+        if start > at:
+            own.append(raw[at - decl.start_byte : start - decl.start_byte])
+        at = max(at, end)
+    own.append(raw[at - decl.start_byte :])
+    text = b"\n".join(own).decode("utf-8", "replace")
+    # Blank lines only separate members: a new method must not change the hash.
+    return body_hash("\n".join(line for line in text.split("\n") if line.strip()))
+
+
+def _pair(
+    before: Sequence[Declaration], after: Sequence[Declaration]
+) -> Tuple[Dict[str, Declaration], List[Declaration]]:
+    """Which old declaration each new one continues, and the old ones that ended.
+
+    A name is normally declared once, and the id pairs the two versions. A name
+    declared twice (a property's getter and setter, an overload) has ids that
+    only count: remove the first and the second takes its id. So among
+    declarations that share a name and kind, the ones with unchanged text are
+    paired first, and only the rest by their order.
+    """
+    groups: Dict[Tuple[str, str], Tuple[List[Declaration], List[Declaration]]] = {}
+    for decl in before:
+        groups.setdefault((decl.qualname, decl.kind), ([], []))[0].append(decl)
+    for decl in after:
+        groups.setdefault((decl.qualname, decl.kind), ([], []))[1].append(decl)
+    previous_of: Dict[str, Declaration] = {}
+    removed: List[Declaration] = []
+    taken = {d.id for d in after}
+    for olds, news in groups.values():
+        left_old, left_new = list(olds), []
+        for new in news:
+            same = next((o for o in left_old if o.text == new.text), None)
+            if same is None:
+                left_new.append(new)
+            else:
+                previous_of[new.id] = same
+                left_old.remove(same)
+        for new, old in zip(left_new, left_old):
+            previous_of[new.id] = old
+        for old in left_old[len(left_new) :]:
+            # An ended declaration keeps its id unless a new one now has it.
+            ordinal = old.ordinal
+            while replace(old, ordinal=ordinal).id in taken:
+                ordinal += 1
+            ended = replace(old, ordinal=ordinal)
+            taken.add(ended.id)
+            removed.append(ended)
+    removed.sort(key=lambda d: (d.start_byte, d.id))
+    return previous_of, removed
 
 
 def extract_model(
@@ -239,26 +287,22 @@ def extract_model(
                 list_other(file, "no setting changed")
             continue
 
-        before = (
-            {d.id: d for d in extract(file.path, old, language)}
-            if old is not None
-            else {}
-        )
+        before_list = extract(file.path, old, language) if old is not None else []
         after_list = extract(file.path, new, language) if new is not None else []
         after = {d.id: d for d in after_list}
+        previous_of, removed = _pair(before_list, after_list)
         if new is not None:
             index.preload({file.path: new})
         head_decls.update(after)
         rows: List[Tuple[Declaration, str, Optional[Declaration]]] = []
         for decl in after_list:
-            previous = before.get(decl.id)
+            previous = previous_of.get(decl.id)
             if previous is None:
                 rows.append((decl, "added", None))
             elif previous.text != decl.text:
                 rows.append((decl, "modified", previous))
-        for decl_id, previous in before.items():
-            if decl_id not in after:
-                rows.append((previous, "removed", previous))
+        for previous in removed:
+            rows.append((previous, "removed", previous))
         rows.sort(key=lambda r: (r[1] == "removed", r[0].start_byte, r[0].id))
 
         if is_test_path(file.path):
@@ -295,7 +339,7 @@ def extract_model(
                 "visibility": decl.visibility,
                 "signature": decl.signature,
                 "hash": _explained_hash(
-                    decl, before.values() if change == "removed" else after_list
+                    decl, before_list if change == "removed" else after_list
                 ),
                 "startLine": decl.start_line,
                 "endLine": decl.end_line,
