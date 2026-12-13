@@ -1,10 +1,11 @@
 {
  "briefing": {
-  "card": "This pull request adds the code walkthrough. The CLI extracts what a pull request changed and who uses it, an agent writes only the explanations, and the CLI checks them and renders one page. A new node, a gate and a turn-end check keep the page in step with the code, and `walkthrough link` puts it in the pull request description. Start at cli/the_loop/walkthrough/build.py, then extract.py. Read notes.py and render.py first for security.",
+  "card": "This pull request adds the code walkthrough. The CLI extracts what a pull request changed and who uses it, an agent writes only the explanations, and the CLI checks them and renders one page: one stop per source file, with the file's whole diff open and syntax highlighted. A new node, a gate and a turn-end check keep the page in step with the code, and `walkthrough link` puts it in the pull request description. Start at cli/the_loop/walkthrough/build.py, then extract.py. Read notes.py and render.py first for security.",
   "decisions": [
    "tree-sitter and its five grammars are required dependencies, not an optional extra, so the extractor is never absent; a CI job proves the wheels install on four platforms.",
    "Each explanation carries the hash of the code it explains. A changed body makes it stale, and an explanation for an unknown id refuses the whole notes file.",
    "The page is one fixed template with the data embedded as escaped JSON. The agent writes no HTML, and a template that could load from the network is refused.",
+   "A stop is one source file, not one declaration (decision-164, asked for in review). The CLI computes the syntax colours from the syntax tree, so the page tokenizes nothing and still loads nothing.",
    "Callers are searched in the whole repository with `git grep` and then confirmed on the syntax tree; callees go one level deep. An edge that rests on a name alone is marked approximate.",
    "No changed file is left off the page: what has no card is listed, with the lines of code that are outside every declaration.",
    "The page masks credentials by their form, and a setting value when its key names a secret. It does not look at the build machine's environment, so the same input gives the same page on every machine.",
@@ -15,7 +16,7 @@
    "Outside the walkthrough: `critic run` now waits as long as a round may take. It gave up after 120 seconds and this pull request's critic round could not run."
   ],
   "effort": {
-   "reason": "It is a large new package with five language walks and name-based caller resolution, where a wrong rule shows a false edge to the reviewer. Two self-review rounds, a critic round and two security reads raised 24 findings: 22 are fixed in full, one in part, and one is an accepted limit.",
+   "reason": "It is a large new package with five language walks and name-based caller resolution, where a wrong rule shows a false edge to the reviewer. Two self-review rounds, a critic round and two security reads raised 24 findings: 22 are fixed in full, one in part, and one is an accepted limit. The page was then changed to one stop per file after the author's review; that change had one self-review read and no critic round.",
    "score": 4
   },
   "evidence": [
@@ -29,10 +30,11 @@
   "questions": [
    "Security sign-off: do you accept the three risks left as designed in evidence/security-review.md?",
    "Should the fix to `critic run` stay in this pull request or move to its own work item?",
-   "Method calls matched by name alone give approximate edges. Is that acceptable, or should such edges be hidden by default?"
+   "Method calls matched by name alone give approximate edges. Is that acceptable, or should such edges be hidden by default?",
+   "The CLI still asks for one explanation per changed declaration. Do you want one per file instead, to cut the output tokens of a build?"
   ]
  },
- "delivers": "A `the-loop walkthrough` command that turns a pull request into one HTML page of its changed declarations, settings and tests, each with a checked explanation.",
+ "delivers": "A `the-loop walkthrough` command that turns a pull request into one HTML page: the highlighted diff of each changed source file, with a checked explanation of each changed declaration, setting and test file.",
  "entries": [],
  "explanations": {
   ".github/workflows/ci.yml::jobs::setting": {
@@ -76,12 +78,12 @@
    "text": "Adds one test: the description edit that link causes is not delivered to the session, and an edit with other text still is."
   },
   "cli/tests/test_walkthrough_abuse.py::tests::test": {
-   "hash": "98c578acd7467eb0",
-   "text": "Proves hostile text in code, names and notes stays text on the page, and credentials are masked. The change gives its briefing a score."
+   "hash": "a22dc5fe1bd54c41",
+   "text": "One negative test per abuse case of the security design. New for the per-file diff: a key that starts above the hunk is masked in source and test files, a credential on a very long line is masked before the cut, and two keys in one block never move a line."
   },
   "cli/tests/test_walkthrough_change.py::tests::test": {
-   "hash": "c7f57286ebe78adb",
-   "text": "Proves what counts as changed and what the digest covers. Cases from the two review rounds: a class change on a line shared with a member, a removed getter beside its setter, code changed or removed outside any declaration, what does not count as such code, file names that are not text, and a file name with pattern characters."
+   "hash": "3679ccec932ef12a",
+   "text": "Tests of what the extractor finds in a change. New tests cover the per-file diff: code outside declarations is in it, far-apart changes are separate hunks with line numbers, test and data files carry a diff, a long diff is cut and counted, and the reader's git settings do not change it."
   },
   "cli/tests/test_walkthrough_declarations.py::tests::test": {
    "hash": "a7167c85fd78443f",
@@ -94,6 +96,10 @@
   "cli/tests/test_walkthrough_graph.py::tests::test": {
    "hash": "fbcf2cb67716d408",
    "text": "Proves where the node sits in both loops, which gates carry the hook, what a frozen or unticked work item does, and that a pull request's own loop holds at the node until the page is committed."
+  },
+  "cli/tests/test_walkthrough_highlight.py::tests::test": {
+   "hash": "659666d38d029ede",
+   "text": "Tests of the colour marks: Python, TypeScript, Java and Go keywords, strings, comments, numbers and calls; a line inside a docstring is a string; columns after non-ASCII text; malformed code; and YAML, JSON and TOML lines."
   },
   "cli/tests/test_walkthrough_hook.py::tests::test": {
    "hash": "b44800663c332dc1",
@@ -124,8 +130,8 @@
    "text": "Proves the block's exact text, the limits on what can reach a description, where the block goes, and that core refuses an unowned pull request and text that is not one block. New: a marker split around another marker cannot be rebuilt."
   },
   "cli/tests/test_walkthrough_render.py::tests::test": {
-   "hash": "5773ce290e37ac15",
-   "text": "Prove the page: its data, identical bytes on every build and platform, no stale text shown, bodies dropped over the size limit, and a network-loading template refused. New: the page does not depend on the machine's environment, and a committed page that is not text is a reason. From the critic round: a password in a setting value is masked in its table, and an entry for code outside a declaration joins its file's module. From the security review: a secret named by its key is nowhere on the page, unquoted or one level under the key."
+   "hash": "11dbf1de807baedd",
+   "text": "Tests of the renderer. New tests cover the page data of one stop per file: each module has its diff and counts, each note knows its lines, a removed declaration is placed by its old lines, a masked line loses its colours, a very long line is cut with the marks that still fit, and an oversize page drops test diffs first."
   },
   "cli/tests/test_walkthrough_settings.py::tests::test": {
    "hash": "5946f42b43f1ba1a",
@@ -295,13 +301,17 @@
    "hash": "bbca4353339b26f6",
    "text": "The facade of a manager instance, which routes an act to the member that owns the work item. One new method, below."
   },
+  "cli/the_loop/redact.py::private_key_lines::function": {
+   "hash": "ed396691c1678259",
+   "text": "Returns the first and last line of each private key in a text. The walkthrough uses it on the whole file, because a diff hunk can show the middle of a key without the line that opens it."
+  },
   "cli/the_loop/redact.py::scrub_credentials::function": {
    "hash": "40c4fd9b68c1af4c",
    "text": "Masks values that look like credentials and leaves ordinary source code alone. Check that the masks stay visible and that identifiers, paths and e-mail addresses are not touched."
   },
   "cli/the_loop/schemas/walkthrough-model.schema.json::(whole file)::setting": {
-   "hash": "c50a7e0c7c02aaa2",
-   "text": "The published shape of the model file the build writes. A test checks the golden model against it."
+   "hash": "62d12917aa28bcda",
+   "text": "The contract of the model file, now at schema 2. Each module and each test file must carry `diff` (a list of hunks) and `diffMore`. A hunk has the old and new start line, its lines and one list of colour marks per line."
   },
   "cli/the_loop/schemas/walkthrough-notes.schema.json::(whole file)::setting": {
    "hash": "5c9c409bbc0e4d7f",
@@ -608,8 +618,8 @@
    "text": "Says whether a file is a test by its language's naming rule. Check the Go rule, which accepts only `_test.go`."
   },
   "cli/the_loop/walkthrough/extract.py::MODEL_SCHEMA::constant": {
-   "hash": "d33d2cc61649fe6b",
-   "text": "The version number written in every model file. Raise it when the model's shape changes."
+   "hash": "c990d8b4af6a578f",
+   "text": "The version of the model's shape. It is 2 because every module and test file now carries its diff."
   },
   "cli/the_loop/walkthrough/extract.py::_diff_lines::function": {
    "hash": "8d5594a7cb596d15",
@@ -618,6 +628,10 @@
   "cli/the_loop/walkthrough/extract.py::_explained_hash::function": {
    "hash": "d80c0781d8af858b",
    "text": "The hash an explanation is tied to. For a class it covers only the class's own code, not its members. New: members are cut out by byte position, not by whole lines, so a class's own change on a line it shares with a member still changes the hash."
+  },
+  "cli/the_loop/walkthrough/extract.py::_file_diff::function": {
+   "hash": "b42b8dfbb6b758c2",
+   "text": "Builds the diff of one file for the page. It reads the hunks from git, keeps at most 4,000 lines per file and counts the rest. It asks the highlighter for the marks of each line: old-file marks for removed lines, new-file marks for the others. Lines that lie inside a private key of the whole file are masked here, because a hunk alone may not show where the key starts. Start here to see what a stop of the page is made of."
   },
   "cli/the_loop/walkthrough/extract.py::_outside::function": {
    "hash": "68a0f34a778b4791",
@@ -640,8 +654,8 @@
    "text": "One hash over the path and content of every changed code file. It is how the status check sees that code changed after the page was built."
   },
   "cli/the_loop/walkthrough/extract.py::extract_model::function": {
-   "hash": "9d8f8cf298e604a9",
-   "text": "Builds the whole model of one pull request: modules, declarations, settings, tests, other files and the two orders. Start here to follow a build. New: a file whose name is not text is listed and not read, a data file with no changed setting is listed, and changed code outside any declaration is listed beside the file's cards."
+   "hash": "9ff8ca3192d45929",
+   "text": "Turns the change between two commits into the model. For each changed file it decides: listed only, a data file with settings, a test file, or a module with declarations. It then adds who uses each declaration, what each one calls, and the two orders. New here: a module and a test file also get the diff of the whole file, and a data file's diff comes from git like the others."
   },
   "cli/the_loop/walkthrough/extract.py::is_code_path::function": {
    "hash": "2c13eefd3b6fc313",
@@ -656,8 +670,8 @@
    "text": "Stores the repository path that each call passes to `git -C`."
   },
   "cli/the_loop/walkthrough/gitio.py::Git._diff_of::method": {
-   "hash": "733c213b7bc102f1",
-   "text": "Runs the one-file diff with the file name taken literally. Without that, git reads a name such as a*.py as a pattern and returns the lines of other files."
+   "hash": "54fa4896cb52ccb8",
+   "text": "Runs `git diff` for one file. Every option git would otherwise take from the reader's settings (context, algorithm, indent heuristic, colour, external diff) is given on the command line, so two machines get the same diff from the same commits. The path is passed as a literal name, never a pattern."
   },
   "cli/the_loop/walkthrough/gitio.py::Git.blob::method": {
    "hash": "140d33acca39ac06",
@@ -674,6 +688,10 @@
   "cli/the_loop/walkthrough/gitio.py::Git.changed_ranges::method": {
    "hash": "4ad2f4e660320c57",
    "text": "Returns the line ranges of one file that the change touches at the head. It now shares the literal-name diff."
+  },
+  "cli/the_loop/walkthrough/gitio.py::Git.file_hunks::method": {
+   "hash": "549b798703fe2b05",
+   "text": "Parses the diff of one file into hunks: old start, new start and the lines, each starting with `+`, `-` or a space. The counts in a hunk's header say where the hunk ends, so a line of the file that looks like a header cannot start a new hunk."
   },
   "cli/the_loop/walkthrough/gitio.py::Git.grep_files::method": {
    "hash": "3309acf6e56cf50e",
@@ -718,6 +736,26 @@
   "cli/the_loop/walkthrough/gitio.py::shown::function": {
    "hash": "051d1a0db1873598",
    "text": "Makes a file name showable: bytes that are not text are replaced, and line breaks become spaces."
+  },
+  "cli/the_loop/walkthrough/highlight.py::_class_of::function": {
+   "hash": "7c73729ffc625fc5",
+   "text": "Decides the colour class of one syntax-tree node, or says to look inside it. A comment or a string is coloured whole. A leaf that the grammar names by its own word (`def`, `return`) is a keyword. Number, type and called-name nodes get their own class. This is the only place that knows grammar node names."
+  },
+  "cli/the_loop/walkthrough/highlight.py::_data_line::function": {
+   "hash": "ca9b392f9941e499",
+   "text": "Marks one line of a YAML, JSON or TOML file with a few patterns: the key, strings, numbers, words like `true`, and a comment. It has no grammar, so it never looks at another line."
+  },
+  "cli/the_loop/walkthrough/highlight.py::_units::function": {
+   "hash": "e2825530fa615e33",
+   "text": "Converts a byte column of a line into a count of UTF-16 units. The syntax tree counts bytes and the page's script counts UTF-16 units, so text that is not ASCII needs this to colour the right characters."
+  },
+  "cli/the_loop/walkthrough/highlight.py::code_marks::function": {
+   "hash": "551773a965ebc061",
+   "text": "Returns the colour marks of the wanted lines of a source file. It walks the syntax tree and skips every subtree that reaches no wanted line, so the cost follows the diff and not the file. A node that spans lines, such as a docstring, marks each of its lines. Marks of a line are in order and never overlap."
+  },
+  "cli/the_loop/walkthrough/highlight.py::data_marks::function": {
+   "hash": "9357165d07e3776a",
+   "text": "Marks each line of a data file's diff, line by line. A file type it does not know gets no marks."
   },
   "cli/the_loop/walkthrough/notes.py::BRIEFING_ID::constant": {
    "hash": "951652d78b29bc1a",
@@ -831,37 +869,41 @@
    "hash": "b103ba821556c1be",
    "text": "Says whether a text is exactly one marker pair with nothing outside it. Core calls it before it reads the pull request."
   },
+  "cli/the_loop/walkthrough/render.py::MAX_LINE_CHARS::constant": {
+   "hash": "e51e983c3bd54511",
+   "text": "The longest diff line the page shows. A longer line is cut, after it is masked."
+  },
   "cli/the_loop/walkthrough/render.py::MAX_PAGE_BYTES::constant": {
    "hash": "3c3ab1670834fc3f",
    "text": "The size limit of the page, 4 MiB. Over it, the largest code bodies are dropped first."
   },
   "cli/the_loop/walkthrough/render.py::TEMPLATE_VERSION::constant": {
-   "hash": "e05bff36dda0e0ab",
-   "text": "The version of the page template, stored in each model. Raise it when the template changes, so older pages are reported as stale."
+   "hash": "ce297308f6c6d199",
+   "text": "The version of the page template. It is 2 for the page with one stop per source file; a page built from template 1 is stale and is rebuilt."
   },
   "cli/the_loop/walkthrough/render.py::TemplateRefused::class": {
    "hash": "57f9c6a3abe0844f",
    "text": "Raised when the template could load something from the network. The build then writes no page."
   },
+  "cli/the_loop/walkthrough/render.py::_counts::function": {
+   "hash": "8d9ec5c6d725b8e6",
+   "text": "Counts the added and removed lines of a diff, for the `+12 −3` shown beside a file name."
+  },
   "cli/the_loop/walkthrough/render.py::_cross::function": {
    "hash": "96e7013f6316cade",
    "text": "Lists the uses that go from one pull request's code into another's, matched by file and name, for the overview."
   },
-  "cli/the_loop/walkthrough/render.py::_data_body::function": {
-   "hash": "63cc14b5b2ba6298",
-   "text": "Masks the diff of a data file: the usual credential forms, then every value the file's setting table masks, then any unquoted value after a key that names a secret. Without it the table hid a password and the diff beside it showed it."
-  },
-  "cli/the_loop/walkthrough/render.py::_drop_bodies::function": {
-   "hash": "dfc493b8310ed18e",
-   "text": "Removes code bodies, largest first, until the page fits its size limit. Check that each dropped body is flagged so the page can say so."
+  "cli/the_loop/walkthrough/render.py::_drop_diffs::function": {
+   "hash": "59dbe98c73409ddf",
+   "text": "Makes a page fit its size limit by leaving out diffs: test files first, then the largest module. The explanations and the lists stay, and the page says a diff was left out."
   },
   "cli/the_loop/walkthrough/render.py::_has_code::function": {
    "hash": "191ec3efa36e8a25",
    "text": "Says whether a pull request changed any code. Without code it gets no tab."
   },
   "cli/the_loop/walkthrough/render.py::_item::function": {
-   "hash": "e1dbf145d8f71a48",
-   "text": "Turns one declaration or setting of the model into the page's item. New: every row of a setting goes through the key-aware masking."
+   "hash": "b097c2a971acb5a5",
+   "text": "Builds the page record of one declaration or setting: names, kind, change, the explanation and its status, and its callers, callees and tests. It no longer carries a body. It carries the lines where the declaration starts and ends, and which side of the diff they count on, so the page can put the note at the right line."
   },
   "cli/the_loop/walkthrough/render.py::_mask::function": {
    "hash": "0f1ce6d536ca89b1",
@@ -870,6 +912,10 @@
   "cli/the_loop/walkthrough/render.py::_masked_value::function": {
    "hash": "b18e574f9115d413",
    "text": "Masks the old and new value of one setting row when a key on its path names a secret."
+  },
+  "cli/the_loop/walkthrough/render.py::_module_diff::function": {
+   "hash": "c3fbc82c4f1064aa",
+   "text": "Returns the masked diff of a module. For a data file it first collects the values that a key such as `password` names as secret, so they are masked in the diff as well as in the table."
   },
   "cli/the_loop/walkthrough/render.py::_named_secret::function": {
    "hash": "97df22ff5a4bd643",
@@ -880,12 +926,16 @@
    "text": "Masks credential-shaped values in every string of the page data, at any depth. New: it uses the form-only masking."
   },
   "cli/the_loop/walkthrough/render.py::_scrub_body::function": {
-   "hash": "229d5b4b48580905",
-   "text": "Masks credentials in a code body as one text, so a key that spans several lines is caught. New: it uses the form-only masking. Check that each line keeps its diff mark."
+   "hash": "667ab28bbbd7b1a2",
+   "text": "Masks credentials in a block of diff lines as one text, so a credential that spans lines is caught. It returns as many lines as it got, each with its own mark. When a credential took several lines, everything between the first and the last masked line is masked, because those lines can no longer be matched one to one."
+  },
+  "cli/the_loop/walkthrough/render.py::_scrub_hunks::function": {
+   "hash": "e74f9e142a7ff555",
+   "text": "Masks credentials in a file's diff, hunk by hunk. For a data file it also masks values a setting's key names as secret. A line that masking changed loses its colour marks. A very long line is cut only after masking, so a credential is never cut in two and left unmasked."
   },
   "cli/the_loop/walkthrough/render.py::_tab::function": {
-   "hash": "2a593cfde9293d10",
-   "text": "Builds one pull request's tab: items, modules, tests, other files, the order and the briefing. An agent-written entry for a file that already has cards joins that file's module. New: a setting's card shows the data file's diff with named secrets masked."
+   "hash": "cefed8146675b3e8",
+   "text": "Builds the page data of one pull request: its modules with their diffs and counts, the items, the tests with their diffs, the other files, the briefing and the two orders. Entries the agent wrote join the module of their file. A module is marked as data when it has settings and no declarations; the page puts those on the shared settings stop."
   },
   "cli/the_loop/walkthrough/render.py::check_template::function": {
    "hash": "26d9e51942d26a5e",
@@ -904,8 +954,8 @@
    "text": "Assembles the whole data block of the page: title, one tab per pull request with code, and the links between them."
   },
   "cli/the_loop/walkthrough/render.py::render_page::function": {
-   "hash": "ae8afe280de84282",
-   "text": "Puts the data into the template and returns the page text. Check the order: the template check and the credential masking both come before the data is embedded."
+   "hash": "16001ae7dd675b9a",
+   "text": "Renders the whole page from the models and notes of a work item. It checks the template, masks the data, leaves out diffs if the page is over its size limit, and puts the data into the template's one slot."
   },
   "cli/the_loop/walkthrough/settings.py::MAX_VALUES::constant": {
    "hash": "b5850fd5ba6e0c7f",
