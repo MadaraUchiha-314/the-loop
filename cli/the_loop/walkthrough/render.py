@@ -84,9 +84,19 @@ def embed(data: Any) -> str:
     )
 
 
+def _mask(text: str) -> str:
+    """Mask what is a credential by its form, and nothing from the environment.
+
+    The page is built on one machine and compared on another. A value masked
+    only because a variable of this process holds it would differ there, and no
+    rebuild could make the two match.
+    """
+    return redact.scrub_credentials(text, env={})
+
+
 def _scrub(value: Any) -> Any:
     if isinstance(value, str):
-        return redact.scrub_credentials(value)
+        return _mask(value)
     if isinstance(value, list):
         return [_scrub(v) for v in value]
     if isinstance(value, dict):
@@ -99,7 +109,7 @@ def _scrub_body(lines: Optional[List[str]]) -> Optional[List[str]]:
     if not lines:
         return lines
     marks = [line[:1] for line in lines]
-    joined = redact.scrub_credentials("\n".join(line[1:] for line in lines))
+    joined = _mask("\n".join(line[1:] for line in lines))
     out = joined.split("\n")
     if len(out) != len(lines):
         return [(marks[0] if marks else " ") + line for line in out]

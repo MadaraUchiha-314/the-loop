@@ -211,3 +211,45 @@ def test_a_template_that_loads_from_the_network_fails_the_build(bad):
 
 def test_the_shipped_template_passes_its_own_check():
     render.check_template(render.load_template())
+
+
+def test_the_page_does_not_depend_on_the_environment(tmp_path, monkeypatch):
+    """A page built on one machine is checked on another. A value masked only
+    because a variable held it here would never match there, and no rebuild
+    could make it match."""
+    from the_loop.walkthrough.build import status
+
+    value = "return 1 + 2 + 3 + 4"
+    head = dict(HEAD)
+    path = next(p for p in head if p.endswith(".py"))
+    head[path] = head[path] + f"\n\ndef extra():\n    {value}\n"
+    monkeypatch.setenv("WALKTHROUGH_TEST_TOKEN", value)
+    out, result = _build(tmp_path, NOTES, head=head)
+    with_variable = (out / "walkthrough.html").read_bytes()
+    assert b"redacted:env" not in with_variable
+    monkeypatch.delenv("WALKTHROUGH_TEST_TOKEN")
+    report = status(
+        str(tmp_path / "repo"), "main", "HEAD", out, key="pr-7", work_item="issue-1"
+    )
+    assert "the page does not match its model and notes" not in report.reasons
+
+
+def test_a_committed_page_that_is_not_text_is_a_reason_not_a_crash(tmp_path):
+    from the_loop.walkthrough.build import status
+
+    from the_loop.walkthrough import notes as notes_mod
+    from walkthrough_support import read_model
+
+    out, _ = _build(tmp_path)
+    notes = notes_mod.empty_notes()
+    notes["briefing"] = {"card": "What changed.", "effort": {"score": 2}}
+    notes["explanations"] = {
+        i: {"hash": h, "text": "why"}
+        for i, h in notes_mod.required(read_model(out / "pr-7.model.json"))
+    }
+    (out / "pr-7.notes.json").write_text(json.dumps(notes), encoding="utf-8")
+    (out / "walkthrough.html").write_bytes(b"\xff\xfe not utf-8")
+    report = status(
+        str(tmp_path / "repo"), "main", "HEAD", out, key="pr-7", work_item="issue-1"
+    )
+    assert report.reasons == ["the page is missing"]
