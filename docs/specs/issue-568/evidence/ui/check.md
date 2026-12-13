@@ -2,7 +2,7 @@
 
 Run on 2026-12-13 on macOS with Chrome through Playwright, against the page
 `fixture.py` builds, after the page was changed to one stop per source file
-([decision-164](../../../../decisions/decision-164.md)). 144 checks, all ok.
+([decision-164](../../../../decisions/decision-164.md)). 146 checks, all ok.
 The run was repeated after the bodies of new code were folded, and again after the
 call diagrams and the new look; the output below is the last run.
 `guided-flow.gif` is assembled from the three frames `flow-frame-1.png` to
@@ -76,6 +76,7 @@ ok   light: one click opens the body of one added function
 ok   light: the switch opens every folded body
 ok   light: the switch folds every body again
 ok   light: the internal switch hides internal notes, says how many, and keeps the diff
+ok   light: the body of a new internal function stays folded when internal notes are hidden
 ok   light: explore mode lists every file, with no diff drawn until one is opened
 ok   light: an opened file shows its diff and notes, internal hidden
 ok   light explore: no serious or critical axe violation
@@ -146,6 +147,7 @@ ok   dark: one click opens the body of one added function
 ok   dark: the switch opens every folded body
 ok   dark: the switch folds every body again
 ok   dark: the internal switch hides internal notes, says how many, and keeps the diff
+ok   dark: the body of a new internal function stays folded when internal notes are hidden
 ok   dark: explore mode lists every file, with no diff drawn until one is opened
 ok   dark: an opened file shows its diff and notes, internal hidden
 ok   dark explore: no serious or critical axe violation

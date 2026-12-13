@@ -260,7 +260,7 @@ function fold(d){const det=el('details','fold'),key='body:'+d.id;det.setAttribut
   det.append(el('summary',null,'Body of '+short(d)+' · '+(d.end-d.head)+(d.end-d.head===1?' new line':' new lines')));return det}
 // The diff of one file. The note of a declaration goes above the line the
 // declaration starts on, or at the top of the first hunk that reaches it.
-function diffInto(box,rec,notes){
+function diffInto(box,rec,notes,all){
   if(rec.diffDropped){box.append(el('p','plain','The diff is left out to keep this page under its size limit. Read it in the pull request.'));notes.forEach(d=>box.append(note(d,true)));return}
   const hunks=rec.diff||[],placed=new Map(),rest=[];
   notes.forEach(d=>{const side=d.side==='old'?'old':'new';let done=false;
@@ -273,8 +273,9 @@ function diffInto(box,rec,notes){
       if(first>=0&&(side==='old'?k.oldStart:k.newStart)<=d.end&&last>=d.start){const key=h+':'+first;if(!placed.has(key))placed.set(key,[]);placed.get(key).push(d);done=true}}
     if(!done)rest.push(d)});
   rest.forEach(d=>box.append(note(d,true)));
-  // A callable that the change adds shows its interface; its body is folded.
-  const folds=notes.filter(d=>d.change==='added'&&d.head&&d.end>d.head);
+  // A callable that the change adds shows its interface; its body is folded,
+  // whether its note is shown or not.
+  const folds=(all||notes).filter(d=>d.change==='added'&&d.head&&d.end>d.head);
   hunks.forEach((k,h)=>{const hk=el('div','hunk');let o=k.oldStart,n=k.newStart,code=null,to=hk,cur=null;
     k.lines.forEach((line,i)=>{const m=line[0],f=m==='-'?cur:folds.find(d=>n>d.head&&n<=d.end)||null;
       if(f!==cur){cur=f;code=null;to=f?fold(f):hk;if(f)hk.append(to)}
@@ -289,7 +290,7 @@ function moduleBody(c,m){const all=itemsOf(m),items=all.filter(shown),hidden=all
   if(items.length){const ul=el('ul','index');items.forEach(d=>{const li=el('li');li.append(el('span','badge kind',d.kind),goLink(short(d),()=>go(d.id)));ul.append(li)});c.append(ul)}
   if(hidden)c.append(el('p','plain',hidden+' internal hidden'));
   if(m.diff==null&&!m.diffDropped){items.forEach(d=>c.append(note(d,true)));return}
-  diffInto(c,m,items)}
+  diffInto(c,m,items,all)}
 function moduleHead(k,m){k.append(el('span','badge kind',m.language||'file'),changed(m.change));counts(k,m)}
 function moduleCard(m,animate,crumb){const c=el('section','card'+(animate?' enter':''));
   if(crumb)c.append(el('div','crumb',crumb));const k=el('div','kicker');moduleHead(k,m);c.append(k);

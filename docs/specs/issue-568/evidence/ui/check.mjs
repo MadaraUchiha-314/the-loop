@@ -242,6 +242,9 @@ for (const scheme of ['light', 'dark']) {
   const withoutInternal = await text(page, '.card');
   check(/hidden/.test(await text(page, '#hiddencount')) && (await page.locator('.note[data-item="shop/cart.py::_round::function"]').count()) === 0
     && withoutInternal.includes('def _round(value)'), `${scheme}: the internal switch hides internal notes, says how many, and keeps the diff`);
+  check(await page.locator('details.fold[data-body="shop/cart.py::_round::function"]').evaluateAll(a => a.length === 1 && !a[0].open)
+    && !(await page.locator('.code .l', { hasText: 'return int(value) + _STEP - 1' }).first().isVisible()),
+    `${scheme}: the body of a new internal function stays folded when internal notes are hidden`);
 
   // Explore: every file on one page, each opened where it stands.
   await press(page, 'Explore');
