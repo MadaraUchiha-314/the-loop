@@ -324,6 +324,42 @@ class Workspace:
             shutil.rmtree(staging, ignore_errors=True)
             raise
 
+    def _head_resolves(self, dest: Path, *, timeout: Optional[float] = None) -> bool:
+        proc = self._git(
+            ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"],
+            cwd=dest,
+            timeout=timeout,
+            check=False,
+        )
+        return proc.returncode == 0
+
+    def _repair(self, dest: Path, *, timeout: Optional[float] = None) -> None:
+        """Give a half-built clone a HEAD that resolves, in place (issue-569).
+
+        An aborted ``git clone`` leaves ``.git`` with HEAD at a placeholder. The
+        clone is never deleted: worktrees keep their git data inside its
+        ``.git``. HEAD is detached, because a worktree may hold the default
+        branch. Raises :class:`WorkspaceError`, changing nothing, when origin
+        cannot be reached. The caller holds ``dest``'s lock.
+        """
+        self._git(["fetch", "--prune", "origin"], cwd=dest, timeout=timeout)
+        refs = self._git(
+            ["for-each-ref", "--count=1", "refs/remotes/origin"],
+            cwd=dest,
+            timeout=timeout,
+        )
+        if not refs.stdout.strip():
+            return  # an origin with no commits: nothing to point HEAD at
+        self._git(
+            ["remote", "set-head", "origin", "--auto"],
+            cwd=dest,
+            timeout=timeout,
+            check=False,
+        )
+        base = f"origin/{self.default_branch(dest, timeout=timeout)}"
+        self._git(["checkout", "--detach", base], cwd=dest, timeout=timeout)
+        logger.warning("repaired half-built clone %s (HEAD detached at %s)", dest, base)
+
     def _ensure_repo(
         self, clone_url: str, dest: Path, *, timeout: Optional[float] = None
     ) -> bool:
@@ -336,6 +372,9 @@ class Workspace:
                 logger.info("cloning %s -> %s", clone_url, dest)
                 self._clone_staged(clone_url, dest, timeout=timeout)
                 return True
+            if not self._head_resolves(dest, timeout=timeout):
+                self._repair(dest, timeout=timeout)
+                return False
             try:  # a stale mirror is fine; a network blip must not block dispatch
                 self._git(["fetch", "--prune", "origin"], cwd=dest, timeout=timeout)
             except WorkspaceError as exc:
@@ -492,15 +531,8 @@ class Workspace:
         remains — a head ref origin does not have.
         """
         dest = self.clone_dir(target, slug)
-        if (dest / ".git").exists():
-            try:  # a network blip on refresh must not block dispatch
-                self._git(["fetch", "--prune", "origin"], cwd=dest, timeout=timeout)
-            except WorkspaceError as exc:
-                logger.warning("fetch of %s failed (using cached clone): %s", dest, exc)
-            return dest
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        logger.info("cloning %s -> %s (work-item folder)", target.clone_url, dest)
-        self._git(["clone", target.clone_url, str(dest)], timeout=timeout)
+        if not self._ensure_repo(target.clone_url, dest, timeout=timeout):
+            return dest  # reused (fetched, or repaired — issue-569)
         if branch:
             try:
                 self._git(["fetch", "origin", branch], cwd=dest, timeout=timeout)

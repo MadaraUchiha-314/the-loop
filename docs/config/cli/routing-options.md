@@ -855,6 +855,18 @@ Checkout layout:
 | `worktree` | one shared clone per repo at `<root>/<host>/<owner>/<repo>`, plus one git worktree per work item under `<root>/.worktrees/…` | concurrent work items on a repo share objects — cheap |
 | `clone` | one folder per work item at `<root>/.work-items/<slug>/`, holding a full clone of each repo it touches | self-contained, simpler to reason about and clean up when a work item spans several repos, at the cost of a full clone each |
 
+Both layouts make each clone the same way (issue-569). One caller at a time
+checks, clones or fetches a destination, under a lock file at
+`<root>/.locks/<destination>.lock`; a caller that waits longer than
+`dispatchTimeoutSeconds` fails and the spawn is retried. A new clone is built
+under `<root>/.clone-staging/` and renamed into place when git succeeds, so a
+failed or killed clone never sits at the real path. A clone whose HEAD does not
+resolve (left half-built by an older version) is repaired in place on the next
+spawn: the-loop fetches, detaches HEAD at origin's default branch and logs a
+warning. It never deletes the clone, because worktrees keep their git data in
+it. Both hidden directories are the-loop's own and safe to delete while no
+spawn is running.
+
 ### `workspace.cloneProtocol`
 
 - **Type:** `'https' | 'ssh'`

@@ -30,7 +30,7 @@ updates the capability doc.
   - _Depends on:_ none
   - _Requirements:_ R1.1–R1.5, R2.1–R2.3, R4, abuse cases 1–3
   - _Test:_ T1, T8 — `pytest tests/test_workspace.py -k "concurrent or lock or staging or outside"` (red→green; negative tests: lock timeout, failed clone leaves no destination, destination outside root)
-- [ ] 2. Validity check and in-place repair
+- [x] 2. Validity check and in-place repair
   - A clone is usable when `.git` exists and HEAD resolves to a commit, or origin
     has no commits.
   - Repair under the lock: fetch, detach HEAD at origin's default branch, log
@@ -38,13 +38,13 @@ updates the capability doc.
   - _Depends on:_ 1
   - _Requirements:_ R3.1–R3.5, abuse case 2
   - _Test:_ T1, T10 — `pytest tests/test_workspace.py -k "repair or empty_origin"` (red→green; negative test: unreachable origin raises and the worktree's uncommitted file survives)
-- [ ] 3. The `clone` strategy uses the same path
+- [x] 3. The `clone` strategy uses the same path
   - `ensure_workitem_clone` clones through the lock and staging, and applies the
     validity check and repair.
   - _Depends on:_ 2
   - _Requirements:_ R2.4, R3.1
   - _Test:_ T1 — `pytest tests/test_workspace.py -k "workitem_clone"` (red→green)
-- [ ] 4. Capability doc
+- [x] 4. Capability doc
   - Describe the lock, the staging directory and the repair where the workspace
     is documented under `docs/capabilities/`, with an issue-569 row in its
     history table.
