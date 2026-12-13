@@ -1,8 +1,8 @@
 {
  "agentEntries": [],
  "base": "b362022c5027b079aa32280495ddfeb5df85585f",
- "codeDigest": "sha256:1244a54e10d9f36945f3bb0a91a7b6eb74470272577a5860b766396cdca84579",
- "head": "0dd8e1639e0921ea8139221495be5ee287cd51ce",
+ "codeDigest": "sha256:1c0547fa66934bc4931997f85370dfbd052c602e7fee374f743ec3caa557d88b",
+ "head": "98522532b70b225ef8987b9339e36d960ea91c01",
  "modules": [
   {
    "body": [
@@ -13082,6 +13082,11 @@
       },
       {
        "file": "cli/tests/test_walkthrough_render.py",
+       "line": 321,
+       "name": "test_a_secret_named_by_its_key_is_not_on_the_page_at_all"
+      },
+      {
+       "file": "cli/tests/test_walkthrough_render.py",
        "line": 286,
        "name": "test_an_entry_for_code_outside_a_declaration_joins_the_file_s_module"
       },
@@ -13104,6 +13109,11 @@
        "file": "cli/tests/test_walkthrough_validator.py",
        "line": 20,
        "name": "built"
+      },
+      {
+       "file": "cli/tests/test_walkthrough_validator.py",
+       "line": 301,
+       "name": "test_an_entry_cannot_stand_in_for_a_declaration_the_cli_extracted"
       },
       {
        "file": "cli/tests/test_walkthrough_validator.py",
@@ -13217,7 +13227,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 319,
+       "line": 351,
        "name": "render_page"
       }
      ],
@@ -13616,7 +13626,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 319,
+       "line": 351,
        "name": "render_page"
       }
      ],
@@ -13839,7 +13849,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::resolve_entries::function",
-       "line": 132,
+       "line": 151,
        "name": "resolve_entries"
       },
       {
@@ -15447,7 +15457,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::resolve_entries::function",
-       "line": 88,
+       "line": 97,
        "name": "resolve_entries"
       }
      ],
@@ -21352,7 +21362,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::check::function",
-       "line": 248,
+       "line": 267,
        "name": "check"
       },
       {
@@ -21390,7 +21400,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::resolve_entries::function",
-       "line": 86,
+       "line": 95,
        "name": "resolve_entries"
       }
      ],
@@ -21419,7 +21429,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::_words::function",
-       "line": 167,
+       "line": 186,
        "name": "_words"
       }
      ],
@@ -21447,6 +21457,11 @@
        "file": "cli/tests/test_walkthrough_validator.py",
        "line": 92,
        "name": "test_a_note_for_an_unknown_declaration_refuses_the_build"
+      },
+      {
+       "file": "cli/tests/test_walkthrough_validator.py",
+       "line": 305,
+       "name": "test_an_entry_cannot_stand_in_for_a_declaration_the_cli_extracted"
       },
       {
        "file": "cli/tests/test_walkthrough_validator.py",
@@ -21496,14 +21511,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::check::function",
-       "line": 194,
+       "line": 213,
        "name": "check"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::resolve_entries::function",
-       "line": 80,
+       "line": 89,
        "name": "resolve_entries"
       }
      ],
@@ -21591,6 +21606,11 @@
       },
       {
        "file": "cli/tests/test_walkthrough_validator.py",
+       "line": 302,
+       "name": "test_an_entry_cannot_stand_in_for_a_declaration_the_cli_extracted"
+      },
+      {
+       "file": "cli/tests/test_walkthrough_validator.py",
        "line": 52,
        "name": "test_an_internal_constant_needs_no_explanation"
       },
@@ -21663,7 +21683,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::resolve_entries::function",
-       "line": 81,
+       "line": 90,
        "name": "resolve_entries"
       }
      ],
@@ -21695,6 +21715,15 @@
       "+    parsed = {m[\"path\"] for m in model.get(\"modules\", [])} | {",
       "+        t[\"path\"] for t in model.get(\"tests\", [])",
       "+    }",
+      "+    taken = {t[\"id\"] for t in model.get(\"tests\", [])}",
+      "+    spans: Dict[str, List[Tuple[str, int, int]]] = {}",
+      "+    for module in model.get(\"modules\", []):",
+      "+        for item in list(module[\"declarations\"]) + list(module[\"settings\"]):",
+      "+            taken.add(item[\"id\"])",
+      "+            if item.get(\"change\") != \"removed\" and \"startLine\" in item:",
+      "+                spans.setdefault(module[\"path\"], []).append(",
+      "+                    (item[\"qualname\"], item[\"startLine\"], item[\"endLine\"])",
+      "+                )",
       "+    seen = set()",
       "+    entries = []",
       "+    for raw in notes.get(\"entries\") or []:",
@@ -21733,6 +21762,16 @@
       "+                f\"entry {name}: lines {start}-{end} of {path} are outside the diff\"",
       "+            )",
       "+        entry_id = f\"{path}::{name}::{kind}\"",
+      "+        if entry_id in taken:",
+      "+            # With a card's own id the entry would replace that card and the",
+      "+            # hash its explanation is checked against.",
+      "+            raise Refused(f\"entry {name}: {path} already has a card with this id\")",
+      "+        for qualname, first, last in spans.get(path, ()):",
+      "+            if first <= end and start <= last:",
+      "+                raise Refused(",
+      "+                    f\"entry {name}: lines {start}-{end} covers {qualname}, \"",
+      "+                    \"which has its own card\"",
+      "+                )",
       "+        if entry_id in seen:",
       "+            raise Refused(f\"entry {name} of {path} is written twice\")",
       "+        seen.add(entry_id)",
@@ -21771,8 +21810,8 @@
       "+    return entries"
      ],
      "change": "added",
-     "endLine": 149,
-     "hash": "1f58094e6fcb2212",
+     "endLine": 168,
+     "hash": "22fc1f738c9f8dab",
      "id": "cli/the_loop/walkthrough/notes.py::resolve_entries::function",
      "kind": "function",
      "members": [],
@@ -21829,7 +21868,7 @@
       "+    return not (decl[\"kind\"] == \"constant\" and decl.get(\"visibility\") == \"internal\")"
      ],
      "change": "added",
-     "endLine": 159,
+     "endLine": 178,
      "hash": "63e85695a109039e",
      "id": "cli/the_loop/walkthrough/notes.py::needs_explanation::function",
      "kind": "function",
@@ -21837,7 +21876,7 @@
      "name": "needs_explanation",
      "qualname": "needs_explanation",
      "signature": "def needs_explanation(decl: Mapping[str, Any]) -> bool",
-     "startLine": 152,
+     "startLine": 171,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -21845,14 +21884,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::check::function",
-       "line": 203,
+       "line": 222,
        "name": "check"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::required::function",
-       "line": 176,
+       "line": 195,
        "name": "required"
       }
      ],
@@ -21871,7 +21910,7 @@
       "+    return (words or None), (item_hash if isinstance(item_hash, str) else None)"
      ],
      "change": "added",
-     "endLine": 168,
+     "endLine": 187,
      "hash": "577cb65a98022f49",
      "id": "cli/the_loop/walkthrough/notes.py::_words::function",
      "kind": "function",
@@ -21879,7 +21918,7 @@
      "name": "_words",
      "qualname": "_words",
      "signature": "def _words(note: Any) -> Tuple[Optional[str], Optional[str]]",
-     "startLine": 162,
+     "startLine": 181,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -21887,7 +21926,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::check::function",
-       "line": 217,
+       "line": 236,
        "name": "check"
       }
      ],
@@ -21913,7 +21952,7 @@
       "+    return wanted"
      ],
      "change": "added",
-     "endLine": 184,
+     "endLine": 203,
      "hash": "1ba357a12bd322a8",
      "id": "cli/the_loop/walkthrough/notes.py::required::function",
      "kind": "function",
@@ -21921,7 +21960,7 @@
      "name": "required",
      "qualname": "required",
      "signature": "def required(model: Mapping[str, Any]) -> List[Tuple[str, str]]",
-     "startLine": 171,
+     "startLine": 190,
      "tests": [
       {
        "file": "cli/tests/test_pdlc_e2e/runner.py",
@@ -21987,7 +22026,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::check::function",
-       "line": 198,
+       "line": 217,
        "name": "check"
       },
       {
@@ -22003,7 +22042,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::needs_explanation::function",
-       "line": 152,
+       "line": 171,
        "name": "needs_explanation"
       }
      ],
@@ -22082,7 +22121,7 @@
       "+    }"
      ],
      "change": "added",
-     "endLine": 255,
+     "endLine": 274,
      "hash": "170fe164d93ce5ec",
      "id": "cli/the_loop/walkthrough/notes.py::check::function",
      "kind": "function",
@@ -22090,7 +22129,7 @@
      "name": "check",
      "qualname": "check",
      "signature": "def check(model: Mapping[str, Any], notes: Mapping[str, Any]) -> Dict[str, Any]",
-     "startLine": 187,
+     "startLine": 206,
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_validator.py",
@@ -22138,7 +22177,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_tab::function",
-       "line": 173,
+       "line": 205,
        "name": "_tab"
       },
       {
@@ -22162,21 +22201,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::needs_explanation::function",
-       "line": 152,
+       "line": 171,
        "name": "needs_explanation"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::_words::function",
-       "line": 162,
+       "line": 181,
        "name": "_words"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/notes.py",
        "id": "cli/the_loop/walkthrough/notes.py::required::function",
-       "line": 171,
+       "line": 190,
        "name": "required"
       }
      ],
@@ -23590,7 +23629,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 334,
+       "line": 366,
        "name": "render_page"
       }
      ],
@@ -23619,7 +23658,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 324,
+       "line": 356,
        "name": "render_page"
       }
      ],
@@ -23655,7 +23694,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 341,
+       "line": 373,
        "name": "render_page"
       }
      ],
@@ -23684,7 +23723,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 334,
+       "line": 366,
        "name": "render_page"
       }
      ],
@@ -23873,7 +23912,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 331,
+       "line": 363,
        "name": "render_page"
       }
      ],
@@ -23926,7 +23965,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 332,
+       "line": 364,
        "name": "render_page"
       }
      ],
@@ -23980,7 +24019,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 337,
+       "line": 369,
        "name": "render_page"
       }
      ],
@@ -24015,9 +24054,9 @@
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
-       "id": "cli/the_loop/walkthrough/render.py::_masked_value::function",
-       "line": 137,
-       "name": "_masked_value"
+       "id": "cli/the_loop/walkthrough/render.py::_named_secret::function",
+       "line": 141,
+       "name": "_named_secret"
       },
       {
        "certainty": "resolved",
@@ -24074,7 +24113,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 333,
+       "line": 365,
        "name": "render_page"
       }
      ],
@@ -24119,16 +24158,16 @@
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
-       "id": "cli/the_loop/walkthrough/render.py::_item::function",
-       "line": 165,
-       "name": "_item"
+       "id": "cli/the_loop/walkthrough/render.py::_data_body::function",
+       "line": 157,
+       "name": "_data_body"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
-       "id": "cli/the_loop/walkthrough/render.py::_tab::function",
-       "line": 184,
-       "name": "_tab"
+       "id": "cli/the_loop/walkthrough/render.py::_item::function",
+       "line": 197,
+       "name": "_item"
       }
      ],
      "usedByMore": 0,
@@ -24145,17 +24184,17 @@
     },
     {
      "body": [
-      "+_LEAF_KEY_RE = re.compile(r\"\"\"([^.\\[\\]\"]+)(?:\"?\\])?(?:\\[\\d+\\])*$\"\"\")"
+      "+_KEY_WORD_RE = re.compile(r\"[A-Za-z_][\\w-]*\")"
      ],
      "change": "added",
      "endLine": 119,
-     "hash": "2af185f9aaddc228",
-     "id": "cli/the_loop/walkthrough/render.py::_LEAF_KEY_RE::constant",
+     "hash": "7a35702cd8f6f07b",
+     "id": "cli/the_loop/walkthrough/render.py::_KEY_WORD_RE::constant",
      "kind": "constant",
      "members": [],
-     "name": "_LEAF_KEY_RE",
-     "qualname": "_LEAF_KEY_RE",
-     "signature": "_LEAF_KEY_RE = re.compile(r\"\"\"([^.\\[\\]\"]+)(?:\"?\\])?(?:\\[\\d+\\])*$\"\"\")",
+     "name": "_KEY_WORD_RE",
+     "qualname": "_KEY_WORD_RE",
+     "signature": "_KEY_WORD_RE = re.compile(r\"[A-Za-z_][\\w-]*\")",
      "startLine": 119,
      "tests": [],
      "testsMore": 0,
@@ -24163,8 +24202,44 @@
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
+       "id": "cli/the_loop/walkthrough/render.py::_named_secret::function",
+       "line": 139,
+       "name": "_named_secret"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [],
+     "visibility": "internal"
+    },
+    {
+     "body": [
+      "+_MASK = \"<redacted:token>\""
+     ],
+     "change": "added",
+     "endLine": 120,
+     "hash": "7ec20e85dd60e1eb",
+     "id": "cli/the_loop/walkthrough/render.py::_MASK::constant",
+     "kind": "constant",
+     "members": [],
+     "name": "_MASK",
+     "qualname": "_MASK",
+     "signature": "_MASK = \"<redacted:token>\"",
+     "startLine": 120,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/render.py",
+       "id": "cli/the_loop/walkthrough/render.py::_data_body::function",
+       "line": 169,
+       "name": "_data_body"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_masked_value::function",
-       "line": 130,
+       "line": 151,
        "name": "_masked_value"
       }
      ],
@@ -24174,34 +24249,20 @@
     },
     {
      "body": [
-      "+def _masked_value(value: Mapping[str, Any]) -> Dict[str, Any]:",
-      "+    \"\"\"One row of a setting, with a value its key names as a secret masked.",
-      "+",
-      "+    Some credentials have no form of their own: only the key beside them",
-      "+    (``password``, ``api_key``) says what they are. A row holds the key in its",
-      "+    path and the value apart, so the two are put together for the check.",
-      "+    \"\"\"",
-      "+    row = dict(value)",
-      "+    found = _LEAF_KEY_RE.search(str(row.get(\"path\", \"\")))",
-      "+    key = found.group(1) if found else \"\"",
-      "+    for side in (\"old\", \"new\"):",
-      "+        text = row.get(side)",
-      "+        if isinstance(text, str) and key:",
-      "+            bare = text.strip(\"\\\"'\")",
-      "+            probe = f'{key}: \"{bare}\"'",
-      "+            if _mask(probe) != probe:",
-      "+                row[side] = \"<redacted:token>\"",
-      "+    return row"
+      "+_BARE_SECRET_RE = re.compile(",
+      "+    r\"(?i)((?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)\"",
+      "+    r\"[\\w-]*[\\\"']?\\s*[:=]\\s*)(?=[^\\s\\\"',]*[0-9])(?=[^\\s\\\"',]*[A-Za-z])([^\\s\\\"',<]{16,})\"",
+      "+)"
      ],
      "change": "added",
-     "endLine": 139,
-     "hash": "8fa78862762f847c",
-     "id": "cli/the_loop/walkthrough/render.py::_masked_value::function",
-     "kind": "function",
+     "endLine": 125,
+     "hash": "0c948e413438c3ff",
+     "id": "cli/the_loop/walkthrough/render.py::_BARE_SECRET_RE::constant",
+     "kind": "constant",
      "members": [],
-     "name": "_masked_value",
-     "qualname": "_masked_value",
-     "signature": "def _masked_value(value: Mapping[str, Any]) -> Dict[str, Any]",
+     "name": "_BARE_SECRET_RE",
+     "qualname": "_BARE_SECRET_RE",
+     "signature": "_BARE_SECRET_RE = re.compile(",
      "startLine": 122,
      "tests": [],
      "testsMore": 0,
@@ -24209,9 +24270,60 @@
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
-       "id": "cli/the_loop/walkthrough/render.py::_item::function",
-       "line": 158,
-       "name": "_item"
+       "id": "cli/the_loop/walkthrough/render.py::_data_body::function",
+       "line": 170,
+       "name": "_data_body"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [],
+     "visibility": "internal"
+    },
+    {
+     "body": [
+      "+def _named_secret(path: str, text: Any) -> str:",
+      "+    \"\"\"The bare value when a key on its path names it as a secret, else ``\"\"``.",
+      "+",
+      "+    Some credentials have no form of their own: only the key beside them",
+      "+    (``password``, ``api_key``) says what they are. A setting row holds the",
+      "+    keys in its path and the value apart, so they are put together for the",
+      "+    check. Every key of the path counts, so ``password.value`` is covered.",
+      "+    \"\"\"",
+      "+    if not isinstance(text, str):",
+      "+        return \"\"",
+      "+    bare = text.strip(\"\\\"'\")",
+      "+    for key in _KEY_WORD_RE.findall(path):",
+      "+        probe = f'{key}: \"{bare}\"'",
+      "+        if _mask(probe) != probe:",
+      "+            return bare",
+      "+    return \"\""
+     ],
+     "change": "added",
+     "endLine": 143,
+     "hash": "97df22ff5a4bd643",
+     "id": "cli/the_loop/walkthrough/render.py::_named_secret::function",
+     "kind": "function",
+     "members": [],
+     "name": "_named_secret",
+     "qualname": "_named_secret",
+     "signature": "def _named_secret(path: str, text: Any) -> str",
+     "startLine": 128,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/render.py",
+       "id": "cli/the_loop/walkthrough/render.py::_data_body::function",
+       "line": 161,
+       "name": "_data_body"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/render.py",
+       "id": "cli/the_loop/walkthrough/render.py::_masked_value::function",
+       "line": 150,
+       "name": "_masked_value"
       }
      ],
      "usedByMore": 0,
@@ -24222,6 +24334,109 @@
        "id": "cli/the_loop/walkthrough/render.py::_mask::function",
        "line": 87,
        "name": "_mask"
+      }
+     ],
+     "visibility": "internal"
+    },
+    {
+     "body": [
+      "+def _masked_value(value: Mapping[str, Any]) -> Dict[str, Any]:",
+      "+    \"\"\"One row of a setting, with a value its key names as a secret masked.\"\"\"",
+      "+    row = dict(value)",
+      "+    for side in (\"old\", \"new\"):",
+      "+        if _named_secret(str(row.get(\"path\", \"\")), row.get(side)):",
+      "+            row[side] = _MASK",
+      "+    return row"
+     ],
+     "change": "added",
+     "endLine": 152,
+     "hash": "b18e574f9115d413",
+     "id": "cli/the_loop/walkthrough/render.py::_masked_value::function",
+     "kind": "function",
+     "members": [],
+     "name": "_masked_value",
+     "qualname": "_masked_value",
+     "signature": "def _masked_value(value: Mapping[str, Any]) -> Dict[str, Any]",
+     "startLine": 146,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/render.py",
+       "id": "cli/the_loop/walkthrough/render.py::_item::function",
+       "line": 190,
+       "name": "_item"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/render.py",
+       "id": "cli/the_loop/walkthrough/render.py::_named_secret::function",
+       "line": 128,
+       "name": "_named_secret"
+      }
+     ],
+     "visibility": "internal"
+    },
+    {
+     "body": [
+      "+def _data_body(module: Mapping[str, Any]) -> Optional[List[str]]:",
+      "+    \"\"\"The diff of a data file, with the secrets its keys name masked too.\"\"\"",
+      "+    body = _scrub_body(module.get(\"body\"))",
+      "+    if body is None:",
+      "+        return None",
+      "+    secrets = {",
+      "+        _named_secret(str(row.get(\"path\", \"\")), row.get(side))",
+      "+        for setting in module.get(\"settings\", [])",
+      "+        for row in setting.get(\"values\", [])",
+      "+        for side in (\"old\", \"new\")",
+      "+    } - {\"\"}",
+      "+    masked = []",
+      "+    for line in body:",
+      "+        for secret in sorted(secrets, key=len, reverse=True):",
+      "+            line = line.replace(secret, _MASK)",
+      "+        masked.append(_BARE_SECRET_RE.sub(r\"\\1\" + _MASK, line))",
+      "+    return masked"
+     ],
+     "change": "added",
+     "endLine": 171,
+     "hash": "63cc14b5b2ba6298",
+     "id": "cli/the_loop/walkthrough/render.py::_data_body::function",
+     "kind": "function",
+     "members": [],
+     "name": "_data_body",
+     "qualname": "_data_body",
+     "signature": "def _data_body(module: Mapping[str, Any]) -> Optional[List[str]]",
+     "startLine": 155,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/render.py",
+       "id": "cli/the_loop/walkthrough/render.py::_tab::function",
+       "line": 216,
+       "name": "_tab"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/render.py",
+       "id": "cli/the_loop/walkthrough/render.py::_scrub_body::function",
+       "line": 107,
+       "name": "_scrub_body"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/render.py",
+       "id": "cli/the_loop/walkthrough/render.py::_named_secret::function",
+       "line": 128,
+       "name": "_named_secret"
       }
      ],
      "visibility": "internal"
@@ -24257,7 +24472,7 @@
       "+    return item"
      ],
      "change": "added",
-     "endLine": 168,
+     "endLine": 200,
      "hash": "e1dbf145d8f71a48",
      "id": "cli/the_loop/walkthrough/render.py::_item::function",
      "kind": "function",
@@ -24265,7 +24480,7 @@
      "name": "_item",
      "qualname": "_item",
      "signature": "def _item( entry: Mapping[str, Any], path: str, checked: Mapping[str, Any] ) -> Dict[str, Any]",
-     "startLine": 142,
+     "startLine": 174,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -24273,7 +24488,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_tab::function",
-       "line": 182,
+       "line": 214,
        "name": "_tab"
       }
      ],
@@ -24290,7 +24505,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_masked_value::function",
-       "line": 122,
+       "line": 146,
        "name": "_masked_value"
       }
      ],
@@ -24311,7 +24526,7 @@
       "+        for entry in list(module[\"declarations\"]) + list(module[\"settings\"]):",
       "+            item = _item(entry, module[\"path\"], checked)",
       "+            if entry[\"kind\"] == \"setting\":",
-      "+                item[\"body\"] = _scrub_body(module.get(\"body\"))",
+      "+                item[\"body\"] = _data_body(module)",
       "+            items[item[\"id\"]] = item",
       "+            ids.append(item[\"id\"])",
       "+        modules.append(",
@@ -24391,15 +24606,15 @@
       "+    }"
      ],
      "change": "added",
-     "endLine": 261,
-     "hash": "ca7d5e2722429118",
+     "endLine": 293,
+     "hash": "2a593cfde9293d10",
      "id": "cli/the_loop/walkthrough/render.py::_tab::function",
      "kind": "function",
      "members": [],
      "name": "_tab",
      "qualname": "_tab",
      "signature": "def _tab(source: Mapping[str, Any]) -> Dict[str, Any]",
-     "startLine": 171,
+     "startLine": 203,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -24407,7 +24622,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::page_data::function",
-       "line": 293,
+       "line": 325,
        "name": "page_data"
       }
      ],
@@ -24416,15 +24631,15 @@
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
-       "id": "cli/the_loop/walkthrough/render.py::_scrub_body::function",
-       "line": 107,
-       "name": "_scrub_body"
+       "id": "cli/the_loop/walkthrough/render.py::_data_body::function",
+       "line": 155,
+       "name": "_data_body"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_item::function",
-       "line": 142,
+       "line": 174,
        "name": "_item"
       }
      ],
@@ -24454,7 +24669,7 @@
       "+    return [{\"from\": a, \"to\": b} for a, b in sorted(found)]"
      ],
      "change": "added",
-     "endLine": 283,
+     "endLine": 315,
      "hash": "96e7013f6316cade",
      "id": "cli/the_loop/walkthrough/render.py::_cross::function",
      "kind": "function",
@@ -24462,7 +24677,7 @@
      "name": "_cross",
      "qualname": "_cross",
      "signature": "def _cross(tabs: Sequence[Mapping[str, Any]]) -> List[Dict[str, str]]",
-     "startLine": 264,
+     "startLine": 296,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -24470,7 +24685,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::page_data::function",
-       "line": 299,
+       "line": 331,
        "name": "page_data"
       }
      ],
@@ -24485,7 +24700,7 @@
       "+    return bool(model[\"modules\"] or model[\"tests\"] or model[\"otherFiles\"])"
      ],
      "change": "added",
-     "endLine": 288,
+     "endLine": 320,
      "hash": "191ec3efa36e8a25",
      "id": "cli/the_loop/walkthrough/render.py::_has_code::function",
      "kind": "function",
@@ -24493,7 +24708,7 @@
      "name": "_has_code",
      "qualname": "_has_code",
      "signature": "def _has_code(source: Mapping[str, Any]) -> bool",
-     "startLine": 286,
+     "startLine": 318,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -24501,7 +24716,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::page_data::function",
-       "line": 293,
+       "line": 325,
        "name": "page_data"
       }
      ],
@@ -24523,7 +24738,7 @@
       "+    }"
      ],
      "change": "added",
-     "endLine": 300,
+     "endLine": 332,
      "hash": "1b993e0a9ac39967",
      "id": "cli/the_loop/walkthrough/render.py::page_data::function",
      "kind": "function",
@@ -24531,7 +24746,7 @@
      "name": "page_data",
      "qualname": "page_data",
      "signature": "def page_data(work_item: str, sources: Sequence[Mapping[str, Any]]) -> Dict[str, Any]",
-     "startLine": 291,
+     "startLine": 323,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -24539,7 +24754,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 333,
+       "line": 365,
        "name": "render_page"
       }
      ],
@@ -24549,21 +24764,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_tab::function",
-       "line": 171,
+       "line": 203,
        "name": "_tab"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_cross::function",
-       "line": 264,
+       "line": 296,
        "name": "_cross"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_has_code::function",
-       "line": 286,
+       "line": 318,
        "name": "_has_code"
       }
      ],
@@ -24587,7 +24802,7 @@
       "+        item[\"bodyDropped\"] = True"
      ],
      "change": "added",
-     "endLine": 316,
+     "endLine": 348,
      "hash": "dfc493b8310ed18e",
      "id": "cli/the_loop/walkthrough/render.py::_drop_bodies::function",
      "kind": "function",
@@ -24595,7 +24810,7 @@
      "name": "_drop_bodies",
      "qualname": "_drop_bodies",
      "signature": "def _drop_bodies(data: Dict[str, Any], limit: int, size) -> None",
-     "startLine": 303,
+     "startLine": 335,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -24603,7 +24818,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 340,
+       "line": 372,
        "name": "render_page"
       }
      ],
@@ -24638,7 +24853,7 @@
       "+    return shell.replace(_SLOT, embed(data))"
      ],
      "change": "added",
-     "endLine": 341,
+     "endLine": 373,
      "hash": "ae8afe280de84282",
      "id": "cli/the_loop/walkthrough/render.py::render_page::function",
      "kind": "function",
@@ -24646,7 +24861,7 @@
      "name": "render_page",
      "qualname": "render_page",
      "signature": "def render_page( work_item: str, sources: Sequence[Mapping[str, Any]], *, template: Optional[str] = None, max_bytes: int = MAX_PAGE_BYTES, ) -> str",
-     "startLine": 319,
+     "startLine": 351,
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_render.py",
@@ -24715,14 +24930,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::page_data::function",
-       "line": 291,
+       "line": 323,
        "name": "page_data"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_drop_bodies::function",
-       "line": 303,
+       "line": 335,
        "name": "_drop_bodies"
       }
      ],
@@ -30264,7 +30479,9 @@
    "cli/the_loop/redact.py::scrub_credentials::function",
    "cli/the_loop/walkthrough/render.py::page_data::function",
    "cli/the_loop/walkthrough/render.py::_tab::function",
+   "cli/the_loop/walkthrough/render.py::_data_body::function",
    "cli/the_loop/walkthrough/render.py::_scrub_body::function",
+   "cli/the_loop/walkthrough/render.py::_named_secret::function",
    "cli/the_loop/walkthrough/render.py::_item::function",
    "cli/the_loop/walkthrough/render.py::_masked_value::function",
    "cli/the_loop/walkthrough/render.py::_cross::function",
@@ -30377,7 +30594,9 @@
    "cli/the_loop/walkthrough/render.py::_ALLOWED::constant",
    "cli/the_loop/walkthrough/render.py::_LOADERS_RE::constant",
    "cli/the_loop/walkthrough/render.py::TemplateRefused::class",
-   "cli/the_loop/walkthrough/render.py::_LEAF_KEY_RE::constant",
+   "cli/the_loop/walkthrough/render.py::_KEY_WORD_RE::constant",
+   "cli/the_loop/walkthrough/render.py::_MASK::constant",
+   "cli/the_loop/walkthrough/render.py::_BARE_SECRET_RE::constant",
    "cli/the_loop/redact.py::_PRIVATE_KEY_RE::constant",
    "cli/the_loop/redact.py::_KNOWN_TOKEN_RE::constant",
    "cli/the_loop/redact.py::_NAMED_SECRET_RE::constant",
@@ -31852,9 +32071,13 @@
     {
      "change": "added",
      "name": "test_an_entry_for_code_outside_a_declaration_joins_the_file_s_module"
+    },
+    {
+     "change": "added",
+     "name": "test_a_secret_named_by_its_key_is_not_on_the_page_at_all"
     }
    ],
-   "hash": "3dae1a2f1cf3c226",
+   "hash": "5773ce290e37ac15",
    "id": "cli/tests/test_walkthrough_render.py::tests::test",
    "language": "python",
    "path": "cli/tests/test_walkthrough_render.py"
@@ -32102,9 +32325,13 @@
     {
      "change": "added",
      "name": "test_code_outside_a_declaration_can_be_given_an_entry"
+    },
+    {
+     "change": "added",
+     "name": "test_an_entry_cannot_stand_in_for_a_declaration_the_cli_extracted"
     }
    ],
-   "hash": "dc2395de163dfbbd",
+   "hash": "0cb5929f33c32e27",
    "id": "cli/tests/test_walkthrough_validator.py::tests::test",
    "language": "python",
    "path": "cli/tests/test_walkthrough_validator.py"

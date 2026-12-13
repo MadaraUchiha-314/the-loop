@@ -114,8 +114,8 @@
    "text": "Proves the block's exact text, the limits on what can reach a description, where the block goes, and that core refuses an unowned pull request and text that is not one block. New: a marker split around another marker cannot be rebuilt."
   },
   "cli/tests/test_walkthrough_render.py::tests::test": {
-   "hash": "3dae1a2f1cf3c226",
-   "text": "Prove the page: its data, identical bytes on every build and platform, no stale text shown, bodies dropped over the size limit, and a network-loading template refused. New: the page does not depend on the machine's environment, and a committed page that is not text is a reason. From the critic round: a password in a setting value is masked in its table, and an entry for code outside a declaration joins its file's module."
+   "hash": "5773ce290e37ac15",
+   "text": "Prove the page: its data, identical bytes on every build and platform, no stale text shown, bodies dropped over the size limit, and a network-loading template refused. New: the page does not depend on the machine's environment, and a committed page that is not text is a reason. From the critic round: a password in a setting value is masked in its table, and an entry for code outside a declaration joins its file's module. From the security review: a secret named by its key is nowhere on the page, unquoted or one level under the key."
   },
   "cli/tests/test_walkthrough_settings.py::tests::test": {
    "hash": "5946f42b43f1ba1a",
@@ -126,8 +126,8 @@
    "text": "Proves the turn-end check: what it must not cost, that new code rebuilds the page and refuses the turn, that a failure refuses and never raises, and the verb around it."
   },
   "cli/tests/test_walkthrough_validator.py::tests::test": {
-   "hash": "dc2395de163dfbbd",
-   "text": "Proves the notes check. New: a briefing without a card or a valid score is missing. New: code outside a declaration can be given an entry, and lines inside an extracted declaration cannot."
+   "hash": "0cb5929f33c32e27",
+   "text": "Proves the notes check. New: a briefing without a card or a valid score is missing. New: code outside a declaration can be given an entry, and lines inside an extracted declaration cannot. From the security review: an entry with a card's id, or over a declaration's lines, is refused."
   },
   "cli/tests/walkthrough_smoke.py::tests::test": {
    "hash": "3d1bff923cb3f6a3",
@@ -746,8 +746,8 @@
    "text": "Every id and hash that needs an explanation, in page order. The prompt and the gate both use this list."
   },
   "cli/the_loop/walkthrough/notes.py::resolve_entries::function": {
-   "hash": "1f58094e6fcb2212",
-   "text": "Checks each entry the agent wrote for a file the CLI lists. New: a file that has cards may take an entry when it is listed for code outside any declaration. Check that the entry's lines must still overlap the listed ranges, so it cannot name code a card already covers."
+   "hash": "22fc1f738c9f8dab",
+   "text": "Checks each entry the agent wrote for a file the CLI lists. A file that has cards may take an entry when it is listed for code outside any declaration. Security: an entry is refused when its id is a card's id or its lines overlap a declaration that has its own card. Without that, an entry could replace a real card and its diff on the page."
   },
   "cli/the_loop/walkthrough/order.py::_edges::function": {
    "hash": "a5c83d32454f1065",
@@ -837,6 +837,10 @@
    "hash": "96e7013f6316cade",
    "text": "Lists the uses that go from one pull request's code into another's, matched by file and name, for the overview."
   },
+  "cli/the_loop/walkthrough/render.py::_data_body::function": {
+   "hash": "63cc14b5b2ba6298",
+   "text": "Masks the diff of a data file: the usual credential forms, then every value the file's setting table masks, then any unquoted value after a key that names a secret. Without it the table hid a password and the diff beside it showed it."
+  },
   "cli/the_loop/walkthrough/render.py::_drop_bodies::function": {
    "hash": "dfc493b8310ed18e",
    "text": "Removes code bodies, largest first, until the page fits its size limit. Check that each dropped body is flagged so the page can say so."
@@ -854,8 +858,12 @@
    "text": "Masks values that have the form of a credential. It passes an empty environment on purpose: the shared masking also hides the values of the machine's own variables, which made the page differ from machine to machine and so fail the gate. Security: check that masking by form is enough for a committed page."
   },
   "cli/the_loop/walkthrough/render.py::_masked_value::function": {
-   "hash": "8fa78862762f847c",
-   "text": "Masks one row of a setting when its key names a secret, such as password or api_key. Such a value has no form of its own, and the row keeps key and value apart, so they are put together for the check. Security: check the key taken from the path, and that both old and new are covered."
+   "hash": "b18e574f9115d413",
+   "text": "Masks the old and new value of one setting row when a key on its path names a secret."
+  },
+  "cli/the_loop/walkthrough/render.py::_named_secret::function": {
+   "hash": "97df22ff5a4bd643",
+   "text": "Says whether a key on a setting row's path names its value as a secret, such as password or api_key, and returns the bare value. Every key of the path counts. Security: the rule needs 16 or more characters with a letter and a digit, so a short password is not masked."
   },
   "cli/the_loop/walkthrough/render.py::_scrub::function": {
    "hash": "4e93c038c93b3211",
@@ -866,8 +874,8 @@
    "text": "Masks credentials in a code body as one text, so a key that spans several lines is caught. New: it uses the form-only masking. Check that each line keeps its diff mark."
   },
   "cli/the_loop/walkthrough/render.py::_tab::function": {
-   "hash": "ca7d5e2722429118",
-   "text": "Builds one pull request's tab: items, modules, tests, other files, the order and the briefing. New: an agent-written entry for a file that already has cards joins that file's module, and the file is named once in the order."
+   "hash": "2a593cfde9293d10",
+   "text": "Builds one pull request's tab: items, modules, tests, other files, the order and the briefing. An agent-written entry for a file that already has cards joins that file's module. New: a setting's card shows the data file's diff with named secrets masked."
   },
   "cli/the_loop/walkthrough/render.py::check_template::function": {
    "hash": "26d9e51942d26a5e",
