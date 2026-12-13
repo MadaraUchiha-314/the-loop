@@ -201,3 +201,18 @@ def test_a_call_to_super_is_not_a_call_into_the_change(tmp_path):
 def test_a_name_imported_from_another_package_is_not_ours(tmp_path):
     found = decls(model_of(tmp_path, NOISE_BASE, NOISE_HEAD))
     assert found["Node"]["usedBy"] == []
+
+
+def test_a_go_call_to_an_unchanged_function_of_the_same_package_is_a_callee(tmp_path):
+    """A Go package is a directory: its files see each other without an import."""
+    base = {
+        "pkg/a.go": "package pkg\n\nfunc Entry() int {\n\treturn 1\n}\n",
+        "pkg/b.go": "package pkg\n\nfunc helper() int {\n\treturn 1\n}\n",
+        "other/c.go": "package other\n\nfunc helper() int {\n\treturn 2\n}\n",
+    }
+    head = {"pkg/a.go": "package pkg\n\nfunc Entry() int {\n\treturn helper()\n}\n"}
+    model = model_of(tmp_path, base, head)
+    uses = decls(model)["Entry"]["uses"]
+    assert [(u["name"], u["file"], u["certainty"]) for u in uses] == [
+        ("helper", "pkg/b.go", "resolved")
+    ]

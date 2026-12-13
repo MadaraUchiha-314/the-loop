@@ -361,6 +361,10 @@ def _is_call(node: Node, parent: Node) -> bool:
     return False
 
 
+#: A directory with more files is not read as one package.
+_MAX_PACKAGE_FILES = 200
+
+
 class RepoIndex:
     """The files of one commit, parsed on demand and kept."""
 
@@ -368,6 +372,36 @@ class RepoIndex:
         self.git = git
         self.commit = commit
         self._files: Dict[str, Optional[_File]] = {}
+        self._by_dir: Optional[Dict[str, List[str]]] = None
+        self._packages: Dict[Tuple[str, str], Dict[str, List[Declaration]]] = {}
+
+    def package(self, file: _File) -> Dict[str, List[Declaration]]:
+        """Top-level declarations of the other files of ``file``'s directory.
+
+        In Go and Java a directory is a package: its files use each other's
+        names with no import. A directory of more than ``_MAX_PACKAGE_FILES``
+        files is not read.
+        """
+        folder = os.path.dirname(file.path)
+        key = (folder, file.family)
+        if key not in self._packages:
+            if self._by_dir is None:
+                self._by_dir = {}
+                for path in self.git.tree_paths(self.commit):
+                    self._by_dir.setdefault(os.path.dirname(path), []).append(path)
+            extensions = parser.supported_extensions(file.family)
+            paths = [p for p in self._by_dir.get(folder, []) if p.endswith(extensions)]
+            names: Dict[str, List[Declaration]] = {}
+            if len(paths) <= _MAX_PACKAGE_FILES:
+                for other in self.load(sorted(paths)):
+                    for decl in other.declarations:
+                        if "." not in decl.qualname:
+                            names.setdefault(decl.name, []).append(decl)
+            self._packages[key] = names
+        return {
+            name: [d for d in found if d.path != file.path]
+            for name, found in self._packages[key].items()
+        }
 
     def preload(self, sources: Dict[str, bytes]) -> None:
         for path, source in sources.items():
@@ -556,7 +590,8 @@ class RepoIndex:
             return []
         names: Dict[str, Reference] = {}
         local = {d.name for d in file.declarations}
-        wanted = local | set(file.imports) | set(known)
+        package = self.package(file) if file.family in ("go", "java") else {}
+        wanted = local | set(file.imports) | set(known) | set(package)
         for ref in file.inside(decl, wanted):
             if ref.owner is None:
                 continue
@@ -644,13 +679,7 @@ class RepoIndex:
                     ):
                         options = [(defs[0], "approximate")]
                 elif file.family in ("go", "java"):
-                    options = [
-                        (d, "resolved")
-                        for d in known.get(name, [])[:3]
-                        if d.id != decl.id
-                        and "." not in d.qualname
-                        and os.path.dirname(d.path) == os.path.dirname(file.path)
-                    ]
+                    options = [(d, "resolved") for d in package.get(name, [])[:3]]
             for target, certainty in options:
                 if target.id not in seen and not _contains(decl, target):
                     seen.add(target.id)
