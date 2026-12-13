@@ -1,8 +1,8 @@
 {
  "agentEntries": [],
  "base": "b362022c5027b079aa32280495ddfeb5df85585f",
- "codeDigest": "sha256:0c9f58de2c9c34f8cfc61e1a4cdfeb5bf33ac7f688ee1deb0cfebac9df23659f",
- "head": "4295590e3d1c5b028f12b3ae1fa4377880594764",
+ "codeDigest": "sha256:667515f4ff2cd46bbfa7ccde6e9a8efc60b1a8912d12210e9dd4b651a9c4d4a2",
+ "head": "64862721d1d6a6dc0afdb4b367334dc40f273422",
  "modules": [
   {
    "change": "modified",
@@ -57961,18 +57961,18 @@
    "declarations": [
     {
      "body": [
-      "+TEMPLATE_VERSION = 3"
+      "+TEMPLATE_VERSION = 4"
      ],
      "change": "added",
      "endLine": 36,
-     "hash": "ae88b2d57c840bd2",
+     "hash": "4f9d1875a71f5ecc",
      "headLine": 0,
      "id": "cli/the_loop/walkthrough/render.py::TEMPLATE_VERSION::constant",
      "kind": "constant",
      "members": [],
      "name": "TEMPLATE_VERSION",
      "qualname": "TEMPLATE_VERSION",
-     "signature": "TEMPLATE_VERSION = 3",
+     "signature": "TEMPLATE_VERSION = 4",
      "startLine": 36,
      "tests": [],
      "testsMore": 0,
@@ -59601,7 +59601,7 @@
       "+",
       "+#: Bump when the template's structure changes: a page built from an older",
       "+#: template is then stale.",
-      "+TEMPLATE_VERSION = 3",
+      "+TEMPLATE_VERSION = 4",
       "+#: Above this the page leaves out diffs, test files first, and says so.",
       "+MAX_PAGE_BYTES = 4 * 1024 * 1024",
       "+#: A longer diff line (minified code, an embedded blob) is cut on the page.",
@@ -76605,7 +76605,7 @@
    "ranges": [
     [
      1,
-     366
+     444
     ]
    ],
    "reason": "test fixture"
@@ -76782,7 +76782,7 @@
    "ranges": [
     [
      1,
-     366
+     444
     ]
    ],
    "reason": "no extractor for this file type"
@@ -76814,7 +76814,7 @@
   "repository": "MadaraUchiha-314/the-loop"
  },
  "schema": 2,
- "templateVersion": 3,
+ "templateVersion": 4,
  "tests": [
   {
    "change": "modified",
