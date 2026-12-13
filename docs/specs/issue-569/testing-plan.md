@@ -80,17 +80,28 @@ cases in `design.md` § Security design.
 
 ## Verification activities
 
-- [ ] T1 — `cd cli && uv run python -m pytest -q tests/test_workspace.py`
-- [ ] T8 — `cd cli && uv run python -m pytest -q tests/test_workspace.py -k "lock or staging or repair or outside"`
-- [ ] T10 — the repair test in T1's run, named in `unit.md`
-- [ ] T12 — `make check && make test`
+- [x] T1 — `cd cli && uv run python -m pytest -q tests/test_workspace.py`
+- [x] T8 — `cd cli && uv run python -m pytest -q tests/test_workspace.py -k "lock or staging or repair or outside"`
+- [x] T10 — the repair test in T1's run, named in `unit.md`
+- [x] T12 — `make check && make test`
 
 ## Verification results
 
-_Not yet executed._
-
 | Activity | Command / procedure | Outcome | Evidence |
 |----------|--------------------|---------|----------|
-| | | | |
+| T1 | `cd cli && uv run python -m pytest -q tests/test_workspace.py` | pass: 54 passed. The concurrency test was red before the fix (3 of 4 callers failed to clone) | [`evidence/unit.md`](evidence/unit.md) |
+| T8 | `cd cli && uv run python -m pytest tests/test_workspace.py -k "lock or staging or repair or outside" -v` | pass: 10 passed, every abuse case has its negative test | [`evidence/security-tests.md`](evidence/security-tests.md) |
+| T10 | `test_broken_clone_is_repaired_and_its_worktree_kept` in T1's run | pass: the reported state is repaired, the worktree's branch, commit and uncommitted file are unchanged | [`evidence/unit.md`](evidence/unit.md) |
+| T12 | `make check && make test` | no regression: lint, format, types and config pass; 9249 tests pass; 3 fail, and the same 3 fail on a clean `origin/main` on this machine | [`evidence/regression.md`](evidence/regression.md) |
+
+**Deviations from the plan:**
+
+- T12 did not exit 0 on this machine. Three tests outside the workspace fail
+  here on `main` too, so the activity is recorded as "no regression" and the
+  pull request's CI run confirms it on a clean machine.
+- The suite was run with the session's `THE_LOOP_*` variables unset; with them
+  set, 49 unrelated tests fail.
+- The two task 3 tests (`workitem_clone`) were written with their code and were
+  not observed red first.
 
 ## Review comments
