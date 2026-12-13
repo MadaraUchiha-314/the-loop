@@ -206,7 +206,7 @@ class WalkthroughCommand(Command):
                     strings.t(
                         "cli.walkthrough.status.stale",
                         label=label,
-                        reasons="; ".join(report.reasons),
+                        reasons="; ".join(report.all_reasons),
                     )
                 )
                 print(

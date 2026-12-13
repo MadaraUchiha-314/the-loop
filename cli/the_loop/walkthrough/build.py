@@ -230,6 +230,9 @@ class Stale:
 
     key: str
     reasons: List[str] = field(default_factory=list)
+    #: Reasons that only count ``missing`` and ``stale``. Kept apart so that a
+    #: reader which lists the ids does not say the count twice.
+    counts: List[str] = field(default_factory=list)
     missing: List[str] = field(default_factory=list)
     stale: List[str] = field(default_factory=list)
     no_code: bool = False
@@ -237,7 +240,11 @@ class Stale:
 
     @property
     def current(self) -> bool:
-        return not self.reasons
+        return not self.reasons and not self.counts
+
+    @property
+    def all_reasons(self) -> List[str]:
+        return self.reasons + self.counts
 
     def as_dict(self) -> Dict[str, Any]:
         return {
@@ -245,7 +252,7 @@ class Stale:
             "current": self.current,
             "built": self.built,
             "noCode": self.no_code,
-            "reasons": self.reasons,
+            "reasons": self.all_reasons,
             "missing": self.missing,
             "stale": self.stale,
         }
@@ -320,10 +327,10 @@ def status(
         checked["noCode"],
     )
     if checked["missing"]:
-        report.reasons.append(f"{len(checked['missing'])} explanation(s) missing")
+        report.counts.append(f"{len(checked['missing'])} explanation(s) missing")
     if checked["stale"]:
-        report.reasons.append(f"{len(checked['stale'])} explanation(s) stale")
-    if report.reasons:
+        report.counts.append(f"{len(checked['stale'])} explanation(s) stale")
+    if not report.current:
         return report
     page_file = out_dir / PAGE_NAME
     try:

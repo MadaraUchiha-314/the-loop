@@ -57,3 +57,8 @@ The page describes the pull request's code. A push that changes code makes it st
 Run `the-loop walkthrough status <id>`: it changes nothing and exits `1` when a rebuild
 is needed. Then run steps 1 to 5 again. Only the explanations of changed code are asked
 for again.
+
+You do not have to remember this. When your turn ends, `the-loop sessions stop-check`
+makes the same comparison in your checkout, rebuilds a stale page, and refuses the turn
+until the explanations are written and the `walkthrough/` folder is committed and
+pushed.

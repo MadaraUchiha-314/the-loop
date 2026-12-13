@@ -36,7 +36,6 @@ __all__ = ["walkthrough_current"]
 
 NAME = "walkthrough-current"
 NODE = "code-walkthrough"
-_LISTED = 8
 
 
 def _number(ctx: HookContext) -> Optional[int]:
@@ -53,15 +52,6 @@ def _number(ctx: HookContext) -> Optional[int]:
     if not number:
         raise ValueError(ref)
     return number
-
-
-def _listed(ids: List[str], state: str) -> str:
-    shown = ", ".join(ids[:_LISTED])
-    if len(ids) > _LISTED:
-        shown = strings.t(
-            "graph.walkthrough.items.more", ids=shown, more=len(ids) - _LISTED
-        )
-    return strings.t("graph.walkthrough.items", count=len(ids), state=state, ids=shown)
 
 
 @hook(NAME)
@@ -105,16 +95,11 @@ def walkthrough_current(ctx: HookContext) -> HookResult:
     for report in reports:
         if report.current:
             continue
-        reasons = list(report.reasons)
-        if report.missing:
-            reasons.append(_listed(report.missing, "missing"))
-        if report.stale:
-            reasons.append(_listed(report.stale, "stale"))
         problems.append(
             strings.t(
                 "graph.walkthrough.stale",
                 key=report.key,
-                reasons="; ".join(reasons),
+                reasons=verbs.why(report),
                 work_item=item,
                 number=report.key.rsplit("-", 1)[-1],
             )

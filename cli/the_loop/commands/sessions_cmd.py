@@ -724,6 +724,16 @@ class SessionsCommand(Command):
             print(foreign, file=sys.stderr)
             return 2
         background = _background_work(sys.stdin)
+        if not args.gave_up:
+            # The code walkthrough (issue-568) is checked here, in the session's
+            # checkout and before the service is asked: only the checkout has
+            # the code. A give-up report is a stop already allowed.
+            from ..walkthrough import turnend
+
+            held = turnend.check(Path.cwd(), args.work_item)
+            if held is not None:
+                print(json.dumps(held))
+                return 0
         try:
             result = harness_routed(
                 lambda connection: connection.post(

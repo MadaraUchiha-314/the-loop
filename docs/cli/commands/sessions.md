@@ -468,6 +468,13 @@ Stop hook and turn-start hook run them; a person has no reason to.
   and the `text` the hook hands back to the session.
 - The order of the decision is in
   [process-graph](/capabilities/process-graph#the-stop-gate-issue-429-issue-551).
+- **The code walkthrough is checked first (issue-568).** When the work item has a
+  `walkthrough/` folder, the verb compares the page with the code in the checkout it
+  runs in, before the service is asked. A page that no longer matches is rebuilt there.
+  The answer is then a `refuse` with `reason: "walkthrough-stale"` and an empty `node`.
+  Its `command` is the `the-loop walkthrough build … --prompt` call that lists the
+  explanations to write. A work item with no walkthrough is not checked, and `--gave-up`
+  skips the check. See [walkthrough](/cli/commands/walkthrough).
 
 `turn-start` records `session.turn_started`. It prints nothing and always exits 0, so
 it can never block or delay a prompt. Where `stop-check` would exit 2 for the caller's

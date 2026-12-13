@@ -214,6 +214,29 @@ def status_all(
     return reports
 
 
+#: How many explanation ids one message names before it counts the rest.
+_LISTED = 8
+
+
+def _listed(ids: List[str], state: str) -> str:
+    shown = ", ".join(ids[:_LISTED])
+    if len(ids) > _LISTED:
+        shown = strings.t(
+            "graph.walkthrough.items.more", ids=shown, more=len(ids) - _LISTED
+        )
+    return strings.t("graph.walkthrough.items", count=len(ids), state=state, ids=shown)
+
+
+def why(report: build_mod.Stale) -> str:
+    """Why one page is not current, naming the explanations it waits for."""
+    reasons = list(report.reasons)
+    if report.missing:
+        reasons.append(_listed(report.missing, "missing"))
+    if report.stale:
+        reasons.append(_listed(report.stale, "stale"))
+    return "; ".join(reasons or report.counts)
+
+
 def uncommitted(ctx: Context) -> List[str]:
     """Paths of the walkthrough folder that differ from what is committed.
 

@@ -221,7 +221,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* 15
   - *Requirements:* R8.1, R8.2
   - *Test:* T6 and T10 — the golden checklist tests, and `pytest -k "walkthrough and (legacy or pre_change)"` (red→green)
-- [ ] 17. Rebuild a stale page when a turn ends
+- [x] 17. Rebuild a stale page when a turn ends
   - `the-loop sessions stop-check` runs the check in the session's checkout, before the
     service is asked. A work item without a walkthrough pays nothing. A current page
     costs one digest. A stale page is rebuilt.
