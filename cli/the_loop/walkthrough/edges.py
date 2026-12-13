@@ -11,6 +11,7 @@ contain a name, and only those files are parsed.
 
 from __future__ import annotations
 
+import bisect
 import os
 import re
 from dataclasses import dataclass
@@ -207,6 +208,8 @@ class _File:
         self.root = parser.parse(source, self.language).root_node
         self.declarations = extract(path, source, self.language)
         self._imports: Optional[Dict[str, str]] = None
+        self._references: Dict[frozenset, List[Reference]] = {}
+        self._by_start: Dict[frozenset, tuple] = {}
 
     @property
     def imports(self) -> Dict[str, str]:
@@ -241,8 +244,33 @@ class _File:
         return [d for d in self.declarations if d.name == name]
 
     def references(self, names: Set[str]) -> List[Reference]:
+        """Every use of one of ``names`` in the file. Kept per set of names."""
         if not names:
             return []
+        key = frozenset(names)
+        if key not in self._references:
+            self._references[key] = self._find(key)
+        return self._references[key]
+
+    def inside(self, decl: Declaration, names: Set[str]) -> List[Reference]:
+        """The uses of ``names`` inside ``decl``, found without a scan per call.
+
+        Every changed declaration of a file asks this with the same names. One
+        scan per declaration made a file of many small functions cost the cube
+        of their number.
+        """
+        key = frozenset(names)
+        if key not in self._by_start:
+            refs = self.references(names)
+            self._by_start[key] = ([r.byte for r in refs], refs)
+        starts, refs = self._by_start[key]
+        return refs[
+            bisect.bisect_left(starts, decl.start_byte) : bisect.bisect_left(
+                starts, decl.end_byte
+            )
+        ]
+
+    def _find(self, names: Iterable[str]) -> List[Reference]:
         pattern = re.compile(
             rb"(?<![\w$])(?:"
             + b"|".join(re.escape(n.encode()) for n in sorted(names))
@@ -529,9 +557,7 @@ class RepoIndex:
         names: Dict[str, Reference] = {}
         local = {d.name for d in file.declarations}
         wanted = local | set(file.imports) | set(known)
-        for ref in file.references(wanted):
-            if not (decl.start_byte <= ref.byte < decl.end_byte):
-                continue
+        for ref in file.inside(decl, wanted):
             if ref.owner is None:
                 continue
             if not ref.is_call and decl.kind in CALLABLE_KINDS:

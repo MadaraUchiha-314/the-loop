@@ -99,3 +99,33 @@ def test_walkthrough_performance_of_a_large_change(tmp_path, capsys):
         )
     assert build_seconds < BUILD_SECONDS
     assert check_seconds < CHECK_SECONDS
+
+
+def test_walkthrough_performance_of_one_file_of_many_functions(tmp_path, capsys):
+    """A generated file: 2,000 small functions, each calling the next."""
+    count = 2000
+    source = "".join(
+        f"def f{i}(x):\n    return f{i + 1}(x) + 1\n\n\n" for i in range(count)
+    )
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    (repo / "README.md").write_text("x\n", "utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "base")
+    git(repo, "checkout", "-q", "-b", "change")
+    (repo / "gen.py").write_text(source, "utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "change")
+
+    started = time.perf_counter()
+    result = build_mod.build(str(repo), "main", "change", tmp_path / "out", key="pr-1")
+    seconds = time.perf_counter() - started
+    model = json.loads(result.model_path.read_text("utf-8"))
+    assert len(model["modules"][0]["declarations"]) == count
+    with capsys.disabled():
+        print(
+            f"\nwalkthrough performance: one file of {count} functions;"
+            f" build {seconds:.1f}s (limit {BUILD_SECONDS}s)"
+        )
+    assert seconds < BUILD_SECONDS
