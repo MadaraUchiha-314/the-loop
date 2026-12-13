@@ -302,3 +302,23 @@ def test_an_entry_for_code_outside_a_declaration_joins_the_file_s_module(tmp_pat
     ]
     assert tab["order"]["byModule"] == ["a.py"]
     assert tab["order"]["byFlow"].count("a.py::main::section") == 1
+
+
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        ("password: placeholder\n", "password: Sup3rSecretValue12345\n"),
+        (
+            "db:\n  password:\n    value: x\n",
+            "db:\n  password:\n    value: Sup3rSecretValue12345\n",
+        ),
+    ],
+)
+def test_a_secret_named_by_its_key_is_not_on_the_page_at_all(tmp_path, old, new):
+    """Unquoted in YAML, or one level under the key: the table and the diff both mask it."""
+    repo, base, _ = make_repo(tmp_path, {"conf.yaml": old}, {"conf.yaml": new})
+    out = tmp_path / "out"
+    build(str(repo), base, "HEAD", out, key="pr-1")
+    page = (out / "walkthrough.html").read_text(encoding="utf-8")
+    assert "Sup3rSecretValue12345" not in page
+    assert "<redacted:token>" in json.dumps(_data(page))

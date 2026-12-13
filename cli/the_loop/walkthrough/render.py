@@ -116,27 +116,59 @@ def _scrub_body(lines: Optional[List[str]]) -> Optional[List[str]]:
     return [mark + line for mark, line in zip(marks, out)]
 
 
-_LEAF_KEY_RE = re.compile(r"""([^.\[\]"]+)(?:"?\])?(?:\[\d+\])*$""")
+_KEY_WORD_RE = re.compile(r"[A-Za-z_][\w-]*")
+_MASK = "<redacted:token>"
+# A value its key names as a secret, written without quotes as YAML allows.
+_BARE_SECRET_RE = re.compile(
+    r"(?i)((?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)"
+    r"[\w-]*[\"']?\s*[:=]\s*)(?=[^\s\"',]*[0-9])(?=[^\s\"',]*[A-Za-z])([^\s\"',<]{16,})"
+)
+
+
+def _named_secret(path: str, text: Any) -> str:
+    """The bare value when a key on its path names it as a secret, else ``""``.
+
+    Some credentials have no form of their own: only the key beside them
+    (``password``, ``api_key``) says what they are. A setting row holds the
+    keys in its path and the value apart, so they are put together for the
+    check. Every key of the path counts, so ``password.value`` is covered.
+    """
+    if not isinstance(text, str):
+        return ""
+    bare = text.strip("\"'")
+    for key in _KEY_WORD_RE.findall(path):
+        probe = f'{key}: "{bare}"'
+        if _mask(probe) != probe:
+            return bare
+    return ""
 
 
 def _masked_value(value: Mapping[str, Any]) -> Dict[str, Any]:
-    """One row of a setting, with a value its key names as a secret masked.
-
-    Some credentials have no form of their own: only the key beside them
-    (``password``, ``api_key``) says what they are. A row holds the key in its
-    path and the value apart, so the two are put together for the check.
-    """
+    """One row of a setting, with a value its key names as a secret masked."""
     row = dict(value)
-    found = _LEAF_KEY_RE.search(str(row.get("path", "")))
-    key = found.group(1) if found else ""
     for side in ("old", "new"):
-        text = row.get(side)
-        if isinstance(text, str) and key:
-            bare = text.strip("\"'")
-            probe = f'{key}: "{bare}"'
-            if _mask(probe) != probe:
-                row[side] = "<redacted:token>"
+        if _named_secret(str(row.get("path", "")), row.get(side)):
+            row[side] = _MASK
     return row
+
+
+def _data_body(module: Mapping[str, Any]) -> Optional[List[str]]:
+    """The diff of a data file, with the secrets its keys name masked too."""
+    body = _scrub_body(module.get("body"))
+    if body is None:
+        return None
+    secrets = {
+        _named_secret(str(row.get("path", "")), row.get(side))
+        for setting in module.get("settings", [])
+        for row in setting.get("values", [])
+        for side in ("old", "new")
+    } - {""}
+    masked = []
+    for line in body:
+        for secret in sorted(secrets, key=len, reverse=True):
+            line = line.replace(secret, _MASK)
+        masked.append(_BARE_SECRET_RE.sub(r"\1" + _MASK, line))
+    return masked
 
 
 def _item(
@@ -181,7 +213,7 @@ def _tab(source: Mapping[str, Any]) -> Dict[str, Any]:
         for entry in list(module["declarations"]) + list(module["settings"]):
             item = _item(entry, module["path"], checked)
             if entry["kind"] == "setting":
-                item["body"] = _scrub_body(module.get("body"))
+                item["body"] = _data_body(module)
             items[item["id"]] = item
             ids.append(item["id"])
         modules.append(
