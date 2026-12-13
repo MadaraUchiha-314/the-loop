@@ -39,6 +39,14 @@ flowchart LR
   Python, TypeScript, JavaScript, Java and Go: functions, methods, classes, enums,
   interfaces, structs, type aliases and constants, each with its signature, its
   visibility (public or internal) and its body as a diff.
+- The CLI SHALL keep the diff of each module and each changed test file as a whole:
+  hunks with three lines of context and their line numbers, so code outside any
+  declaration is shown too. The diff does not follow the reader's git settings. More
+  than 4,000 diff lines of one file are counted, not kept.
+- The CLI SHALL mark, for each diff line, which parts are a comment, a string, a
+  keyword, a number, a call or a type. Code is marked from its syntax tree; YAML, JSON
+  and TOML are marked line by line. The page tokenizes nothing
+  ([decision-164](../decisions/decision-164.md)).
 - The CLI SHALL list every changed setting of a YAML, JSON or TOML file as a card with
   old and new values. A reordering or a comment is not a change. A value that changes
   only its type (`1` to `'1'`) is a change. A new or removed file
@@ -86,9 +94,18 @@ flowchart LR
   from the network. A template that could is refused at build time.
 - One tab per pull request that changes code, and an overview with the calls between
   them. A pull request that changes no code gets no tab.
-- Guided mode steps through the change **by module** (default) or **by code flow** from
-  each entry point. Explore mode shows everything, with internal declarations hidden on
-  request.
+- Guided mode has **one stop per source file**
+  ([decision-164](../decisions/decision-164.md)). A stop shows the whole diff of the
+  file, open, with line numbers and syntax colours. The explanation of a changed
+  declaration sits above the line the declaration starts on; its callers, callees and
+  tests fold under it.
+- All settings and data files share one stop, and all changed test files share one
+  stop. A test file's diff is drawn when the reader opens it.
+- The files come **by module** (default) or **by code flow**, which starts at the file
+  of each entry point. Explore mode lists the same parts on one page, each opened where
+  it stands. The notes of internal declarations are hidden on request; the diff stays.
+- A page over its size limit SHALL leave out diffs, test files first, and say so. The
+  explanations stay.
 - Source text, names and notes reach the page as escaped data, never as markup.
   Credential-shaped values are masked by their form, and a setting value is masked
   when its key names a secret (`password`, `api_key`). The values of the machine's
@@ -117,8 +134,8 @@ flowchart LR
 ### The briefing and the description
 
 - A work item with a walkthrough SHALL post no separate reviewer briefing. The page's
-  first stop is the briefing, and its stops and diagram replace the guided tour and the
-  change map.
+  first stop is the briefing, with a map of the changed source files. The stops replace
+  the guided tour, and the map replaces the change map.
 - `the-loop walkthrough link <id> [--url <address>]` SHALL record the artifact link in
   the evidence record and keep one block at the top of the pull request description,
   between `<!-- the-loop:code-walkthrough -->` markers: the link, the committed page's
@@ -152,4 +169,4 @@ flowchart LR
 
 | Work item | What changed | Links |
 |---|---|---|
-| issue-568 | The code walkthrough (2026-12-12): the extractor for five languages and three data formats, the notes check, the page, `the-loop walkthrough build`, `status` and `link`, the `code-walkthrough` node in both loops, the `walkthrough-current` gate, the turn-end rebuild, and the briefing folded into the page. | [spec](../specs/issue-568/), [decision-161](../decisions/decision-161.md), [decision-162](../decisions/decision-162.md), [decision-163](../decisions/decision-163.md), [`walkthrough`](../cli/commands/walkthrough.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/568) |
+| issue-568 | The code walkthrough (2026-12-12): the extractor for five languages and three data formats, the notes check, the page, `the-loop walkthrough build`, `status` and `link`, the `code-walkthrough` node in both loops, the `walkthrough-current` gate, the turn-end rebuild, and the briefing folded into the page. | [spec](../specs/issue-568/), [decision-161](../decisions/decision-161.md), [decision-162](../decisions/decision-162.md), [decision-163](../decisions/decision-163.md), [decision-164](../decisions/decision-164.md), [`walkthrough`](../cli/commands/walkthrough.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/568) |

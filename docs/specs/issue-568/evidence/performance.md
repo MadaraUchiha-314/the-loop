@@ -62,3 +62,16 @@ walkthrough performance: one file of 2000 functions; build 0.7s (limit 60s)
   that collide.
 - This pull request itself (271 changed declarations in a repository of 656
   Python files) builds in 8 to 12 s on the same machine.
+
+## Third measurement, after the page was changed to one stop per file
+
+The model now also holds the diff of each changed file and the colour marks of each
+diff line. Run on 2026-12-13, same machine, same command.
+
+```text
+walkthrough performance: 202000 lines in the repository; 65 files changed, 6370 insertions(+), 6370 deletions(-); 650 changed declarations; build 3.0s (limit 60s); gate check 0.04s (limit 2s)
+walkthrough performance: one file of 2000 functions; build 0.6s (limit 60s)
+```
+
+This pull request's own build takes about 12 s, as before. A profile shows 8 s of it
+in `git`: one `git diff` per changed file, which the build runs twice.

@@ -19,7 +19,9 @@ the same bytes, which is what lets a gate tell a current page from a stale one.
 
 - **Declarations** of Python, TypeScript, JavaScript, Java and Go files: functions,
   methods, classes, enums, interfaces, structs, type aliases and constants. Each one
-  that the pull request added, changed or removed gets a card.
+  that the pull request added, changed or removed gets a note. The page shows one
+  stop per source file: the file's whole diff, with each note above the line its
+  declaration starts on.
 - **Settings** of YAML, JSON and TOML files: each changed top-level key, or named item
   of a list, with its old and new values.
 - **Edges:** who uses each declaration across the whole repository, and what it calls,
@@ -67,8 +69,8 @@ not contain, or an entry points outside the diff. Fix the notes.
 ## A good explanation
 
 - **Say what the item is for, and what a reviewer should check.** One to three
-  sentences. The card already shows the signature, the callers, the callees and the
-  body: do not restate them.
+  sentences. The page already shows the diff, the callers, the callees and the
+  tests: do not restate them.
 - **Plain text.** No markdown and no HTML: the page shows the text as it is.
 - **An internal constant needs none.** Its card shows its value. Write one only when
   the value needs a reason.

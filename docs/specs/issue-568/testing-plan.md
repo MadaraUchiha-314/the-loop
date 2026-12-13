@@ -223,6 +223,24 @@ the activities ran again on 2026-12-13 on commit `7f59c1e2`.
 | T12 | ruff, format, validate and markdownlint clean; pyright: the same 1 local error |
 | T13, T14 | CI job `install` passed on all 8 pairs on `7f59c1e2` |
 
+### Run again after the page was changed to one stop per file
+
+The author asked on the pull request for fewer stops, open diffs and syntax
+highlighting ([decision-164](../../decisions/decision-164.md)). The extractor, the
+renderer and the template changed, so these activities ran again on 2026-12-13.
+
+| Activity | Outcome |
+|----------|---------|
+| T1 | 268 passed, 2 skipped (T7's two measurements); 16 of them are new: the per-file diff, the colour marks, and the page data of a stop |
+| T2 | 12 passed |
+| T4 | 18 passed |
+| T5, T9 | `check.mjs` rewritten for the new page: 122 checks, all ok; the screenshots are replaced |
+| T7 | build 3.0 s, gate check 0.04 s; one file of 2,000 functions: 0.6 s. This pull request's own build: about 12 s |
+| T8 | 31 passed; the hostile text is now read from the diff, where the page shows it |
+| T11 | this pull request's page rebuilt: 33 stops, was 380; `walkthrough status`: `pr-571: current` |
+| T12 | ruff, format and markdownlint clean; pyright on the walkthrough package: 0 errors |
+| T6, T13, T14 | CI on the pushed commit; read after the push |
+
 ## Review comments
 
 > Appended by the-loop's `record-feedback` hook when a human gate approves with

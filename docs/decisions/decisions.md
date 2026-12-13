@@ -5,6 +5,7 @@ record (`decision-<nnn>.md`). Newest first.
 
 | # | Title | Status | Date |
 |---|-------|--------|------|
+| [164](decision-164.md) | The walkthrough has one stop per source file, with its whole diff (issue-568): the diff is open and syntax highlighted, each explanation sits at the line its declaration starts on, and settings and tests share one stop each. Replaces one stop per declaration. | accepted | 2026-12-13 |
 | [163](decision-163.md) | A stale walkthrough is rebuilt when a turn ends, inside the CLI (issue-568): `the-loop sessions stop-check` rebuilds a stale page in the session's checkout and refuses the turn until its explanations are written and committed. One place covers Claude Code, Codex and Cursor; no harness hook is added. | accepted | 2026-12-12 |
 | [162](decision-162.md) | A digest of the changed code decides whether a walkthrough is current (issue-568): the first gate that compares an artifact with the code itself. The digest leaves out the spec folder, so committing the page does not make it stale; every unreadable input blocks. | accepted | 2026-12-12 |
 | [161](decision-161.md) | The code walkthrough's parser is a required dependency (issue-568): tree-sitter and five grammars are installed with the CLI, never as an extra; a CI job proves a wheels-only install on four platforms. | accepted | 2026-12-12 |

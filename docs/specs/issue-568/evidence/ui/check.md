@@ -1,10 +1,13 @@
 # Browser check of the walkthrough page (T5, T9, T8 cases 1 and 5)
 
-Run during implementation (task 12), on macOS with Chrome through Playwright,
-against the page `fixture.py` builds. Run again in the verification phase on
-2026-12-13, commit `bde767f2`: the same 84 checks, all ok, and screenshots with the
-same bytes as the committed ones. `guided-flow.gif` is assembled from the three frames
-`flow-frame-1.png` to `flow-frame-3.png` that the check writes.
+Run on 2026-12-13 on macOS with Chrome through Playwright, against the page
+`fixture.py` builds, after the page was changed to one stop per source file
+([decision-164](../../../../decisions/decision-164.md)). 122 checks, all ok.
+`guided-flow.gif` is assembled from the three frames `flow-frame-1.png` to
+`flow-frame-3.png` that the check writes.
+
+The earlier runs (84 checks, on `bde767f2` and `7f59c1e2`) drove the page of one stop
+per declaration. Their output is in this file's history.
 
 ```text
 ok   light: overview and one tab per pull request
@@ -14,35 +17,54 @@ ok   light overview: no serious or critical axe violation
 ok   light: the first stop is the briefing with its effort score
 ok   light: hostile briefing text is visible as text
 ok   light: the briefing counts the stale explanation
-ok   light: a module stop opens each module
-ok   light module stop: no serious or critical axe violation
-ok   light: guided by module finishes a module before the next (4 modules)
-ok   light: hostile signature is visible as text
+ok   light: the briefing stop maps the three source files
+ok   light: the map draws the call between files
+ok   light: seven stops — briefing, three source files, settings, tests, other files (Stop 1 of 7)
+ok   light briefing: no serious or critical axe violation
+ok   light: each source file is one stop (shop/a<img src=x onerror=window.__pwned=1>.py | shop/cart.py | shop/tax.py | Settings | Changed test files | Listed, not explained)
+ok   light: settings share one stop and tests share one stop
+ok   light: the stop shows the whole diff of the file, code outside declarations included
+ok   light: added and removed lines are marked
+ok   light: the diff carries line numbers
+ok   light: hostile comment in the diff is visible as text
+ok   light: hostile signature in the diff is visible as text
 ok   light: hostile explanation is visible as text
-ok   light: a function card lists callers, callees and tests
-ok   light: the diagram marks the current declaration
-ok   light: the diagram highlights the call path
-ok   light: the body opens as a diff, hostile comment as text
-ok   light: the body switches to the new code only
-ok   light function card, body open: no serious or critical axe violation
-ok   light: an enum gets a card with its signature
+ok   light: keywords, strings, comments and numbers have their own colours
+ok   light: the coloured keywords are the language's own (from import def return class)
+ok   light: each explanation sits above the line its declaration starts on
+ok   light: the stop carries a note for each changed declaration (5)
+ok   light: callers, callees and tests fold under the note
+ok   light: an opened note lists callers, callees and tests
 ok   light: a stale explanation shows a notice, not its text
+ok   light: an enum has its own note
+ok   light source file stop: no serious or critical axe violation
+ok   light: a callee link opens the stop of its file
 ok   light: hostile file name is visible as text
-ok   light: a setting card shows old and new values
-ok   light: a test card lists what it exercises
+ok   light: a setting shows old and new values
+ok   light: the settings stop shows the file's diff with its keys coloured
+ok   light settings stop: no serious or critical axe violation
+ok   light: the tests stop lists each changed test file
+ok   light: a test file lists what it exercises
+ok   light: a test diff is not drawn until it is opened
+ok   light: a test file's diff opens in place
+ok   light tests stop: no serious or critical axe violation
 ok   light: other changed files are listed
-ok   light: by code flow traces total down its calls, with no module stop (total › _round › rate_for › odd_name)
-ok   light: arrow keys move the stop (Stop 1 of 15 → Stop 2 of 15)
+ok   light: by code flow starts at the file of the entry point (shop/cart.py › shop/tax.py › shop/a<img src=x onerror=window.__pwned=1>.py)
+ok   light: by code flow keeps one stop per file
+ok   light: arrow keys move the stop (Stop 1 of 7 → Stop 2 of 7)
 ok   light: the keyboard reaches tab
 ok   light: the keyboard reaches m-guided
 ok   light: the keyboard reaches m-explore
 ok   light: the keyboard reaches o-flow
 ok   light: the keyboard reaches internal
 ok   light: the keyboard reaches next
-ok   light: the keyboard reaches bodybtn
 ok   light: the keyboard reaches node
-ok   light: the internal switch hides internal declarations and says how many
-ok   light: explore mode shows every module at once, internal hidden
+ok   light: the keyboard reaches link
+ok   light: the keyboard reaches code
+ok   light: the keyboard reaches SUMMARY
+ok   light: the internal switch hides internal notes, says how many, and keeps the diff
+ok   light: explore mode lists every file, with no diff drawn until one is opened
+ok   light: an opened file shows its diff and notes, internal hidden
 ok   light explore: no serious or critical axe violation
 ok   light: no hostile string ran (abuse case 1)
 ok   light: the page made no network request (abuse case 5)
@@ -54,35 +76,54 @@ ok   dark overview: no serious or critical axe violation
 ok   dark: the first stop is the briefing with its effort score
 ok   dark: hostile briefing text is visible as text
 ok   dark: the briefing counts the stale explanation
-ok   dark: a module stop opens each module
-ok   dark module stop: no serious or critical axe violation
-ok   dark: guided by module finishes a module before the next (4 modules)
-ok   dark: hostile signature is visible as text
+ok   dark: the briefing stop maps the three source files
+ok   dark: the map draws the call between files
+ok   dark: seven stops — briefing, three source files, settings, tests, other files (Stop 1 of 7)
+ok   dark briefing: no serious or critical axe violation
+ok   dark: each source file is one stop (shop/a<img src=x onerror=window.__pwned=1>.py | shop/cart.py | shop/tax.py | Settings | Changed test files | Listed, not explained)
+ok   dark: settings share one stop and tests share one stop
+ok   dark: the stop shows the whole diff of the file, code outside declarations included
+ok   dark: added and removed lines are marked
+ok   dark: the diff carries line numbers
+ok   dark: hostile comment in the diff is visible as text
+ok   dark: hostile signature in the diff is visible as text
 ok   dark: hostile explanation is visible as text
-ok   dark: a function card lists callers, callees and tests
-ok   dark: the diagram marks the current declaration
-ok   dark: the diagram highlights the call path
-ok   dark: the body opens as a diff, hostile comment as text
-ok   dark: the body switches to the new code only
-ok   dark function card, body open: no serious or critical axe violation
-ok   dark: an enum gets a card with its signature
+ok   dark: keywords, strings, comments and numbers have their own colours
+ok   dark: the coloured keywords are the language's own (from import def return class)
+ok   dark: each explanation sits above the line its declaration starts on
+ok   dark: the stop carries a note for each changed declaration (5)
+ok   dark: callers, callees and tests fold under the note
+ok   dark: an opened note lists callers, callees and tests
 ok   dark: a stale explanation shows a notice, not its text
+ok   dark: an enum has its own note
+ok   dark source file stop: no serious or critical axe violation
+ok   dark: a callee link opens the stop of its file
 ok   dark: hostile file name is visible as text
-ok   dark: a setting card shows old and new values
-ok   dark: a test card lists what it exercises
+ok   dark: a setting shows old and new values
+ok   dark: the settings stop shows the file's diff with its keys coloured
+ok   dark settings stop: no serious or critical axe violation
+ok   dark: the tests stop lists each changed test file
+ok   dark: a test file lists what it exercises
+ok   dark: a test diff is not drawn until it is opened
+ok   dark: a test file's diff opens in place
+ok   dark tests stop: no serious or critical axe violation
 ok   dark: other changed files are listed
-ok   dark: by code flow traces total down its calls, with no module stop (total › _round › rate_for › odd_name)
-ok   dark: arrow keys move the stop (Stop 1 of 15 → Stop 2 of 15)
+ok   dark: by code flow starts at the file of the entry point (shop/cart.py › shop/tax.py › shop/a<img src=x onerror=window.__pwned=1>.py)
+ok   dark: by code flow keeps one stop per file
+ok   dark: arrow keys move the stop (Stop 1 of 7 → Stop 2 of 7)
 ok   dark: the keyboard reaches tab
 ok   dark: the keyboard reaches m-guided
 ok   dark: the keyboard reaches m-explore
 ok   dark: the keyboard reaches o-flow
 ok   dark: the keyboard reaches internal
 ok   dark: the keyboard reaches next
-ok   dark: the keyboard reaches bodybtn
 ok   dark: the keyboard reaches node
-ok   dark: the internal switch hides internal declarations and says how many
-ok   dark: explore mode shows every module at once, internal hidden
+ok   dark: the keyboard reaches link
+ok   dark: the keyboard reaches code
+ok   dark: the keyboard reaches SUMMARY
+ok   dark: the internal switch hides internal notes, says how many, and keeps the diff
+ok   dark: explore mode lists every file, with no diff drawn until one is opened
+ok   dark: an opened file shows its diff and notes, internal hidden
 ok   dark explore: no serious or critical axe violation
 ok   dark: no hostile string ran (abuse case 1)
 ok   dark: the page made no network request (abuse case 5)
@@ -94,3 +135,18 @@ ok   default motion: the entering card animates (slide)
 
 all checks passed
 ```
+
+## Pictures
+
+| State | Light | Dark |
+|-------|-------|------|
+| Overview of two pull requests | `overview-light.png` | `overview-dark.png` |
+| Briefing stop with the map of source files | `briefing-light.png` | `briefing-dark.png` |
+| A source file stop: diff, line numbers, colours, notes | `module-stop-light.png` | `module-stop-dark.png` |
+| A note with callers, callees and tests open | `note-open-light.png` | `note-open-dark.png` |
+| The settings stop | `settings-stop-light.png` | `settings-stop-dark.png` |
+| The tests stop with one diff open | `tests-light.png` | `tests-dark.png` |
+| By code flow | `by-flow-light.png` | `by-flow-dark.png` |
+| Explore mode, internal hidden | `explore-internal-hidden-light.png` | `explore-internal-hidden-dark.png` |
+| Guided mode at 390 px | `guided-mobile.png` | |
+| This pull request's own page | `pr-571-page-briefing.png`, `pr-571-page-stop.png` | |
