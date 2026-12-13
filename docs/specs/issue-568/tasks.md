@@ -282,7 +282,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* 20
   - *Requirements:* CLAUDE.md rule 4
   - *Test:* T6 and T12 — the docs parity tests, and `npx --yes markdownlint-cli2@0.18.1` (red→green)
-- [ ] 24. Run the regression and the final walkthrough
+- [x] 24. Run the regression and the final walkthrough
   - `make check` and the whole test suite.
   - Rebuild and republish the walkthrough of the implementation pull request, run
     `the-loop walkthrough link`, and take the pull request out of draft.
