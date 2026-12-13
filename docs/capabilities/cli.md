@@ -179,6 +179,13 @@ self-learning/ML capabilities.
   absent from) the roster SHALL be reported as unchanged and SHALL NOT be announced.
   Like `ask`, they SHALL execute **in-process** rather than through the service: a
   roster must stay fixable when nothing else of the-loop is running.
+- `the-loop walkthrough build|status|link` SHALL build, check and link a work item's
+  code walkthrough (issue-568, [`walkthrough`](../cli/commands/walkthrough.md),
+  [code walkthrough](code-walkthrough.md)). `build` SHALL exit 0 only when every
+  explanation is current, and `--prompt` SHALL print what is still owed. `status` SHALL
+  parse nothing and exit 1 when a page is not current. `build --range <base>..<head>
+  --out <dir>` SHALL work on any repository, with no work item. `link` SHALL be the
+  only action that reaches the service.
 - `the-loop checkpoint save|resume|show` SHALL move a work item between instances
   (issue-566, [`checkpoint`](../cli/commands/checkpoint.md)). `save` and `resume` SHALL
   take one work-item ref (GitHub or Jira) or `--all`; a ref together with `--all`, or
@@ -659,6 +666,7 @@ self-learning/ML capabilities.
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
+| issue-568 | The `walkthrough` command group (2026-12-12): `build`, `status` and `link`. tree-sitter and five grammars join the required dependencies ([decision-161](../decisions/decision-161.md)). | [spec](../specs/issue-568/), [code walkthrough](code-walkthrough.md), [`walkthrough`](../cli/commands/walkthrough.md) |
 | issue-566 | The `checkpoint` command group (2026-12-07): `save`, `resume` and `show`, with `--all`, `--wait` and `--take-over`; the checkpoint commit and the ownership comment they act on; the verbs run through a running service and in-process without one; `sessions start`, `resume`, `restart` and `reply` refuse a saved or stood-down item and confirm ownership on the ticket for every other one, and `sessions list` shows its ownership | [spec](../specs/issue-566/), [decision-160](../decisions/decision-160.md), [`checkpoint`](../cli/commands/checkpoint.md) |
 | issue-551 | A session's state on the CLI (2026-11-20): `the-loop wait` declares a wait; `ask --after` gives a default a deadline; `sessions stop-check` and `sessions turn-start` serve the harness hooks; `check` prints a `session:` line and `sessions list` a State column | [spec](../specs/issue-551/), [decision-155](../decisions/decision-155.md), [interactive-sessions](interactive-sessions.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/551) |
 | issue-517 | Conversation handoff (2026-10-21): the `handoff` command (`post`, `show`, `import [--from-dir]`, `note`); `ticket create --issue-type --parent` for a Jira ticket, mirrored in `POST /work-items/tickets` and the MCP tool as `issueType` and `parent`; the read-only `ticket projects` | [spec](../specs/issue-517/), [`handoff`](../cli/commands/handoff.md), [ticket](../cli/commands/ticket.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/517) |

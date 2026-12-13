@@ -267,13 +267,13 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* 14
   - *Requirements:* NFR speed
   - *Test:* T7 — `pytest -m slow -k walkthrough_performance` (red→green)
-- [ ] 22. Prove the bytes are the same on two operating systems
+- [x] 22. Prove the bytes are the same on two operating systems
   - The CI matrix builds the golden page on Linux and macOS and compares it with the
     committed file.
   - *Depends on:* 10
   - *Requirements:* R1.8, NFR determinism
   - *Test:* T14 — `pytest -k "walkthrough and identical"` on both CI runners (red→green)
-- [ ] 23. Write the documents
+- [x] 23. Write the documents
   - A new capability doc, `docs/capabilities/code-walkthrough.md`, and updates to
     `process-graph.md`, the reviewer-briefing doc and the capability index.
   - `skills/the-loop/SKILL.md`, `reference/workflow.md` and the README's command list.

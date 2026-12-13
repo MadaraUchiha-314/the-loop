@@ -33,6 +33,7 @@ that item's own checkout, the same way the repo-scoped commands do.
 | [`checkpoint`](/cli/commands/checkpoint) | Move a work item between machines: `save` commits and pushes unfinished work and stops this machine, `resume` rebuilds the checkouts and sessions here or elsewhere, `show` says who owns the item (issue-566). |
 | [`standing`](/cli/commands/standing) | The sessions the-loop keeps for itself — no work item, addressed by name: `list`, `start`, `stop`, `restart`, and `say` to talk to one. |
 | [`instances`](/cli/commands/instances) | The fleet a manager serves: `list` on any instance; `register` / `unregister` on a manager, writing the registry through the same splice as the Settings tab. |
+| [`walkthrough`](/cli/commands/walkthrough) | The code walkthrough: `build` extracts a pull request's changed declarations and settings and renders one page, `status` says whether the page still matches the code, `link` puts the artifact link in the pull request description. |
 | [`ask`](/cli/commands/ask) | Post an agent's question on its work item — marker stamped centrally, wait recorded as `session.awaiting_input`. |
 | [`wait`](/cli/commands/wait) | Declare what a session waits for and until when — recorded as `session.wait_declared`; covers the one stop that ends the turn. |
 | [`comment`](/cli/commands/comment) | Post the agent's comment on its work item — marked, enveloped, mirrored to subscribed channels. |
