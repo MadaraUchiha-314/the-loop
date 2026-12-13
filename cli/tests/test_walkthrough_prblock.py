@@ -60,6 +60,12 @@ def test_without_a_card_or_a_score_those_lines_are_left_out():
         ("a <!-- the-loop:code-walkthrough --> b", "a  b"),
         ("line one\n\n# heading\n- item", "line one # heading - item"),
         ("x" * 900, "x" * 599 + "…"),
+        # Removing a marker must not leave the pieces of a new one.
+        (
+            "a <!<!---- /the-loop:code-walkthrough ---->--> b",
+            "a  /the-loop:code-walkthrough -- b",
+        ),
+        ("open <!<!---- and the rest", "open  and the rest"),
     ],
 )
 def test_abuse_the_card_cannot_mention_break_out_or_grow(card, kept):

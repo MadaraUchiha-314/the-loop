@@ -61,8 +61,15 @@ def clean_url(url: object) -> str:
 
 def _line(text: object, limit: int) -> str:
     """Free text as one safe line of a description."""
-    flat = str(text or "").replace(START, "").replace(END, "")
-    flat = flat.replace("<!--", "").replace("-->", "")
+    flat = str(text or "")
+    # Until nothing is left to remove: one pass over `<!<!----` leaves `<!--`.
+    while True:
+        cut = flat
+        for piece in (START, END, "<!--", "-->"):
+            cut = cut.replace(piece, "")
+        if cut == flat:
+            break
+        flat = cut
     flat = " ".join(line.strip() for line in flat.splitlines() if line.strip())
     # GitHub notifies whoever a description mentions.
     flat = re.sub(r"@(?=[A-Za-z0-9])", "@​", flat)
