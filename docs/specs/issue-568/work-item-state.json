@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-568",
-  "currentNode": "security-review",
+  "currentNode": "evidence",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -149,8 +149,24 @@
     },
     "security-review": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-13T08:41:43+00:00",
+      "exitedAt": "2026-12-13T08:58:40+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "code-quiz-write": {
+      "attempts": 0,
+      "outcome": "skipped",
+      "enteredAt": "2026-12-13T08:58:40+00:00",
+      "exitedAt": "2026-12-13T08:58:40+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "evidence": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-13T08:58:40+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -421,6 +437,10 @@
     },
     "critic-review": {
       "at": "2026-12-13T08:41:43+00:00",
+      "by": "cli"
+    },
+    "security-review": {
+      "at": "2026-12-13T08:58:40+00:00",
       "by": "cli"
     }
   },

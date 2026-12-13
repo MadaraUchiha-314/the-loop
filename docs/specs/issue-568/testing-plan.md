@@ -204,6 +204,25 @@ request in any case.
 - **T14 on Windows.** The suite does not run on Windows, so the golden page is proved
   identical on Linux and macOS only, as the plan says.
 
+### Run again after the review rounds
+
+The self-review, critic and security rounds changed the code after the run above, so
+the activities ran again on 2026-12-13 on commit `7f59c1e2`.
+
+| Activity | Outcome |
+|----------|---------|
+| T1 | 252 passed, 2 skipped (T7's two measurements) |
+| T2 | 12 passed |
+| T4 | 18 passed |
+| T5, T9 | 84 checks, all ok; the 28 screenshots have the same bytes as the committed ones |
+| T6 | CI job `checks` passed on `7f59c1e2`. Locally 9,183 passed and the same 3 failed as before; that local run mixed code states, because commits landed while it ran |
+| T7 | build 2.4 s, gate check 0.04 s; one file of 2,000 functions: 0.6 s |
+| T8 | 31 passed |
+| T10 | 2 passed |
+| T11 | this pull request's page rebuilt after every push; `walkthrough status`: `pr-571: current`. The two steps not executed stay not executed |
+| T12 | ruff, format, validate and markdownlint clean; pyright: the same 1 local error |
+| T13, T14 | CI job `install` passed on all 8 pairs on `7f59c1e2` |
+
 ## Review comments
 
 > Appended by the-loop's `record-feedback` hook when a human gate approves with
