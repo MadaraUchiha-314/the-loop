@@ -1,24 +1,34 @@
 {
  "briefing": {
-  "card": "This pull request adds the code walkthrough. The CLI extracts what a pull request changed and who uses it, an agent writes only the explanations, and the CLI checks them and renders one page. A new node, a gate and a turn-end check keep the page in step with the code, and `walkthrough link` puts it in the pull request description. Start at cli/the_loop/walkthrough/build.py, then extract.py.",
+  "card": "This pull request adds the code walkthrough. The CLI extracts what a pull request changed and who uses it, an agent writes only the explanations, and the CLI checks them and renders one page. A new node, a gate and a turn-end check keep the page in step with the code, and `walkthrough link` puts it in the pull request description. Start at cli/the_loop/walkthrough/build.py, then extract.py. Read notes.py and render.py first for security.",
   "decisions": [
    "tree-sitter and its five grammars are required dependencies, not an optional extra, so the extractor is never absent; a CI job proves the wheels install on four platforms.",
    "Each explanation carries the hash of the code it explains. A changed body makes it stale, and an explanation for an unknown id refuses the whole notes file.",
-   "An internal constant needs no explanation, because its value already says everything.",
    "The page is one fixed template with the data embedded as escaped JSON. The agent writes no HTML, and a template that could load from the network is refused.",
    "Callers are searched in the whole repository with `git grep` and then confirmed on the syntax tree; callees go one level deep. An edge that rests on a name alone is marked approximate.",
-   "Credential-shaped values are masked in every string of the page, and code bodies are masked as one text so a key across lines is caught.",
-   "The model has sorted keys and no timestamp, and the code digest leaves out the spec folder, so committing the page does not make the page stale."
+   "No changed file is left off the page: what has no card is listed, with the lines of code that are outside every declaration.",
+   "The page masks credentials by their form, and a setting value when its key names a secret. It does not look at the build machine's environment, so the same input gives the same page on every machine.",
+   "Known limit: the gate trusts the committed model and does not extract again, so that it stays under two seconds. The turn-end check and `build` extract again when the code changes.",
+   "Known limit: the gate compares against the default branch. A pull request stacked on another branch must be built against the default branch too.",
+   "Known limit: a setting key that changes only its type gives no card, and a named secret under 16 characters is not masked.",
+   "Known limit: the pull request description block needs the upgraded service. On this pull request it is posted as a comment.",
+   "Outside the walkthrough: `critic run` now waits as long as a round may take. It gave up after 120 seconds and this pull request's critic round could not run."
   ],
   "effort": {
-   "reason": "It is a large new package with five language walks and name-based caller resolution, where a wrong rule shows a false edge to the reviewer.",
+   "reason": "It is a large new package with five language walks and name-based caller resolution, where a wrong rule shows a false edge to the reviewer. Three review rounds found 30 defects, all fixed but one accepted limit.",
    "score": 4
   },
   "evidence": [
-   "docs/specs/issue-568/evidence/ui/check.md"
+   "docs/specs/issue-568/evidence/final-validation.md",
+   "docs/specs/issue-568/evidence/self-review.md",
+   "docs/specs/issue-568/evidence/critic-review.md",
+   "docs/specs/issue-568/evidence/security-review.md",
+   "docs/specs/issue-568/evidence/ui/check.md",
+   "docs/specs/issue-568/evidence/performance.md"
   ],
   "questions": [
-   "Is a 16-character body hash enough to tie an explanation to its code?",
+   "Security sign-off: do you accept the three risks left as designed in evidence/security-review.md?",
+   "Should the fix to `critic run` stay in this pull request or move to its own work item?",
    "Method calls matched by name alone give approximate edges. Is that acceptable, or should such edges be hidden by default?"
   ]
  },

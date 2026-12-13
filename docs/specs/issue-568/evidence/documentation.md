@@ -19,7 +19,7 @@ against the code; the docs and parity tests ran (102 passed) and markdownlint is
 | `docs/capabilities/spec-workflow.md` | The reviewer briefing lives in the walkthrough when the phase is selected; the description keeps the card, the score and a link | issue-568 row added |
 | `docs/capabilities/cli.md` | The `walkthrough` command group; the turn-end check of `sessions stop-check` | issue-568 row added |
 | `docs/capabilities/interactive-sessions.md` | A stale page refuses the end of a turn | issue-568 row added |
-| `docs/capabilities/control-plane.md` | The route and MCP tool that write the description block | row updated |
+| `docs/capabilities/control-plane.md` | The route and MCP tool that write the description block | issue-568 row added |
 | `docs/capabilities/prompts-and-strings.md` | The `walkthrough/` prompt area and the new strings | issue-568 row added |
 | `docs/capabilities/capabilities.md` | The new capability in the index | — |
 

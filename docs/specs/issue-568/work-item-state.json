@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-568",
-  "currentNode": "capability-docs",
+  "currentNode": "reviewer-briefing",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -173,10 +173,18 @@
     },
     "capability-docs": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-13T09:01:00+00:00",
-      "exitedAt": "",
+      "exitedAt": "2026-12-13T09:01:56+00:00",
       "lastBlock": "`validate-artifacts` did not pass:\n- required artifact is missing (docs/specs/issue-568/evidence/documentation.md)",
+      "forced": false
+    },
+    "reviewer-briefing": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-13T09:01:56+00:00",
+      "exitedAt": "",
+      "lastBlock": "",
       "forced": false
     }
   },
@@ -456,7 +464,7 @@
       "by": "cli"
     },
     "capability-docs": {
-      "at": "2026-12-13T09:01:27+00:00",
+      "at": "2026-12-13T09:01:56+00:00",
       "by": "cli"
     }
   },
