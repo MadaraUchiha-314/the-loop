@@ -34,7 +34,7 @@
    "text": "tree-sitter and five grammars become required dependencies, so the parser is always there. Check the version floors and that each package ships wheels."
   },
   "cli/pyproject.toml::tool::setting": {
-   "hash": "dcc0945079883733",
+   "hash": "90ad4a728e6ab189",
    "text": "Adds the `slow` test marker for the walkthrough's performance measurement. The measurement runs only when selected with `-m slow`."
   },
   "cli/tests/test_graph_skips.py::tests::test": {
@@ -66,8 +66,8 @@
    "text": "Proves hostile text in code, names and notes stays text on the page, and credentials are masked. The change gives its briefing a score."
   },
   "cli/tests/test_walkthrough_change.py::tests::test": {
-   "hash": "78733c915176d5fc",
-   "text": "Proves what counts as changed and what the digest covers. New: a class's hash ignores its members and its blank lines, and still follows its own text."
+   "hash": "adbd76eef3061843",
+   "text": "Proves what counts as changed and what the digest covers. New cases: a class change on a line shared with a member, a removed getter beside its setter, code changed or removed outside any declaration, what does not count as such code, and file names that are not text."
   },
   "cli/tests/test_walkthrough_declarations.py::tests::test": {
    "hash": "a7167c85fd78443f",
@@ -102,20 +102,20 @@
    "text": "Prove that every grammar loads and parses its sample, that malformed code still parses, and that the parser is a required dependency."
   },
   "cli/tests/test_walkthrough_performance.py::tests::test": {
-   "hash": "3a4fb536dcc44f06",
-   "text": "Measures a build and a gate check on a synthetic repository of 202,000 lines with a change of over 5,000 lines. Limits: 60 seconds and 2 seconds. Marked slow, so it runs only when selected."
+   "hash": "619be3a2c33d479d",
+   "text": "Two measurements, marked slow so they run only when selected. One: a repository of 202,000 lines with over 5,000 changed lines; limits 60 seconds for the build and 2 seconds for the gate check. New: one file of 2,000 small functions, same build limit."
   },
   "cli/tests/test_walkthrough_prblock.py::tests::test": {
-   "hash": "15a60ba6f0fa8a58",
-   "text": "Proves the block's exact text, the limits on what can reach a description, where the block goes, and that core refuses an unowned pull request and text that is not one block."
+   "hash": "b950eeda7acb778b",
+   "text": "Proves the block's exact text, the limits on what can reach a description, where the block goes, and that core refuses an unowned pull request and text that is not one block. New: a marker split around another marker cannot be rebuilt."
   },
   "cli/tests/test_walkthrough_render.py::tests::test": {
-   "hash": "d2b4e2cab10e5d61",
-   "text": "Prove the page: its data, identical bytes on every build and platform, no stale text shown, bodies dropped over the size limit, and a network-loading template refused."
+   "hash": "698942ed25988174",
+   "text": "Prove the page: its data, identical bytes on every build and platform, no stale text shown, bodies dropped over the size limit, and a network-loading template refused. New: the page does not depend on the machine's environment, and a committed page that is not text is a reason."
   },
   "cli/tests/test_walkthrough_settings.py::tests::test": {
-   "hash": "092fd2e32082c94e",
-   "text": "Proves the setting rules in YAML, JSON and TOML: old and new values, no setting for a reorder, named list items, the cut at 50 values, non-text keys, whole-file cards and test data."
+   "hash": "67c82d793ec7572d",
+   "text": "Proves the setting rules in YAML, JSON and TOML. New: a value that changes only its type is a change and is shown quoted, a file changed only in a comment is listed, and a YAML file whose aliases multiply is refused."
   },
   "cli/tests/test_walkthrough_turnend.py::tests::test": {
    "hash": "bc8e86887e1bad02",
@@ -146,7 +146,7 @@
    "text": "Registers the MCP tools. The change adds set_walkthrough_block, so a tool call and the route reach the same core operation."
   },
   "cli/the_loop/api/routes.py::WalkthroughBlockBody::class": {
-   "hash": "72af996548290716",
+   "hash": "b26b424b9a1e2dd3",
    "text": "The request body of the new route: the pull request, the block text and the work item. Core validates the block, not this model."
   },
   "cli/the_loop/api/routes.py::build_router::function": {
@@ -154,7 +154,7 @@
    "text": "Builds every route. The change adds POST /pull-requests/walkthrough-block; the OpenAPI file carries the same entry and a parity test compares them."
   },
   "cli/the_loop/commands/sessions_cmd.py::SessionsCommand._stop_check::method": {
-   "hash": "1b505dbcb338070f",
+   "hash": "d87e904b865685bd",
    "text": "The turn-end check every harness calls. It now checks the walkthrough in the current folder before it asks the service. Check that --gave-up skips it and that a refusal still exits 0."
   },
   "cli/the_loop/commands/sessions_cmd.py::SessionsCommand::class": {
@@ -202,7 +202,7 @@
    "text": "Splits BASE..HEAD into its two refs. Check that a three-dot range and an empty side are rejected."
   },
   "cli/the_loop/core/github_ops.py::set_walkthrough_block::function": {
-   "hash": "25e074cf69d68464",
+   "hash": "381a1b1f45496fe9",
    "text": "The one new write to GitHub. It refuses text that is not exactly one block, acts only for a registered work item's pull request, and changes nothing outside the marker pair. Review this first for security."
   },
   "cli/the_loop/graph/hooks/walkthrough.py::_number::function": {
@@ -350,8 +350,8 @@
    "text": "The path of the work item's single HTML page."
   },
   "cli/the_loop/walkthrough/build.py::status::function": {
-   "hash": "0b5e4103254a9999",
-   "text": "Says why one pull request's page is not current, without parsing the repository. It compares the code digest, the template version, the notes and the committed page. Every input it cannot read is a reason, and a reason blocks. The reason texts come from the string catalog."
+   "hash": "335cb0555d55e027",
+   "text": "Says why one pull request's page is not current, without parsing the repository. It compares the code digest, the template version, the notes and the committed page. Every input it cannot read is a reason, and a reason blocks. New: a committed page that is not text is a reason, not a crash."
   },
   "cli/the_loop/walkthrough/build.py::walkthrough_dir::function": {
    "hash": "2bb0e468527d5b38",
@@ -441,6 +441,10 @@
    "hash": "8f6a6e35cce69739",
    "text": "Returns every declaration of a source file in source order, and nothing for a file type without a grammar. Check that malformed code cannot make it raise."
   },
+  "cli/the_loop/walkthrough/declarations.py::loose_statements::function": {
+   "hash": "5e54b8bb770de678",
+   "text": "Lists the top-level statements of a file that belong to no declaration: a call at module level, a guarded block, a function under a condition. Imports, comments, docstrings and Python's export list are left out. Check the rules for what is left out."
+  },
   "cli/the_loop/walkthrough/edges.py::MAX_USERS::constant": {
    "hash": "a02decb51bf0286f",
    "text": "The most callers kept for one declaration; the rest are shown as a count. Check that 40 is enough for a reviewer."
@@ -462,8 +466,8 @@
    "text": "Says whether a file imports a name in a statement that also names the target's module. This is the evidence for a resolved edge."
   },
   "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method": {
-   "hash": "52ee390ac1e35879",
-   "text": "Finds what a changed declaration calls, one level deep. Check that calls to a parent through super() and names imported from other packages are left out."
+   "hash": "dcc6000cb89c75d3",
+   "text": "Finds what a changed declaration calls, one level deep. New: it asks the file for the uses inside the declaration instead of filtering every use in the file. Check that calls to a parent through super() and names imported from other packages are left out."
   },
   "cli/the_loop/walkthrough/edges.py::RepoIndex.can_see::method": {
    "hash": "3d98ce40d6b2756c",
@@ -494,8 +498,12 @@
    "text": "The index of files that callers and callees are searched in. It parses only files that mention a changed name. Check the caching, since it bounds the build time on a large repository."
   },
   "cli/the_loop/walkthrough/edges.py::_File.__init__::method": {
-   "hash": "e42145120534af90",
-   "text": "Parses the file and extracts its declarations once."
+   "hash": "fc353259dcae7e95",
+   "text": "Parses the file and extracts its declarations once. New: it keeps two caches of the uses found in the file."
+  },
+  "cli/the_loop/walkthrough/edges.py::_File._find::method": {
+   "hash": "6e496e74d31dcbdf",
+   "text": "The scan itself, moved out of references unchanged. Check that a match inside a string, a comment, a definition or an import is not a use."
   },
   "cli/the_loop/walkthrough/edges.py::_File.defined::method": {
    "hash": "93e4cde54dcafd3b",
@@ -505,9 +513,13 @@
    "hash": "6ff91ebfe85c3af0",
    "text": "Every word that an import statement of the file names, mapped to that statement. Check that a Python import inside a function is found too."
   },
+  "cli/the_loop/walkthrough/edges.py::_File.inside::method": {
+   "hash": "e24684ed25e8acb3",
+   "text": "Returns the uses that lie inside one declaration, by position in a sorted list. Before, every changed declaration scanned the whole file, which made a file of many small functions very slow. Check the two bisect bounds."
+  },
   "cli/the_loop/walkthrough/edges.py::_File.references::method": {
-   "hash": "ef3ad1e4b1c03d27",
-   "text": "Finds the real uses of a set of names in the file. Check that a match inside a string, a comment, a definition or an import is not a use."
+   "hash": "a737c7d470265820",
+   "text": "Returns the real uses of a set of names in the file. New: the result is kept per set of names, so the file is scanned once however many declarations ask."
   },
   "cli/the_loop/walkthrough/edges.py::_File::class": {
    "hash": "3659be3031b9a66b",
@@ -574,8 +586,16 @@
    "text": "Makes the whole-body diff of a declaration, one marked line each. Check that the helper lines of the diff library are dropped."
   },
   "cli/the_loop/walkthrough/extract.py::_explained_hash::function": {
-   "hash": "afecd661338e0773",
-   "text": "The hash an explanation is tied to. For a class it covers only the class's own lines, not its members, so a change to one method does not ask for the class's words again. Check that a changed docstring or attribute still changes it."
+   "hash": "d80c0781d8af858b",
+   "text": "The hash an explanation is tied to. For a class it covers only the class's own code, not its members. New: members are cut out by byte position, not by whole lines, so a class's own change on a line it shares with a member still changes the hash."
+  },
+  "cli/the_loop/walkthrough/extract.py::_outside::function": {
+   "hash": "68a0f34a778b4791",
+   "text": "Finds the changed lines that are in a top-level statement no declaration holds. Removed code is reported at the line it left. The file is then listed under the other files with these lines."
+  },
+  "cli/the_loop/walkthrough/extract.py::_pair::function": {
+   "hash": "df29c5ae52a8c2ba",
+   "text": "Decides which old declaration each new one continues. Declarations that share a name, such as a getter and its setter, are paired by unchanged text first and by order second. Check that an ended declaration never gets an id a new one holds."
   },
   "cli/the_loop/walkthrough/extract.py::_unparsed::function": {
    "hash": "1375efb7bc487a0f",
@@ -590,8 +610,8 @@
    "text": "One hash over the path and content of every changed code file. It is how the status check sees that code changed after the page was built."
   },
   "cli/the_loop/walkthrough/extract.py::extract_model::function": {
-   "hash": "a2430e2006fc83aa",
-   "text": "Builds the whole model of one pull request: modules, declarations, settings, tests, other files and the two orders. Start here to follow a build. Check that every changed file lands in exactly one place."
+   "hash": "6faf5b8666d2954a",
+   "text": "Builds the whole model of one pull request: modules, declarations, settings, tests, other files and the two orders. Start here to follow a build. New: a file whose name is not text is listed and not read, a data file with no changed setting is listed, and changed code outside any declaration is listed beside the file's cards."
   },
   "cli/the_loop/walkthrough/extract.py::is_code_path::function": {
    "hash": "2c13eefd3b6fc313",
@@ -610,8 +630,8 @@
    "text": "Reads one file content; a short form of the batch read."
   },
   "cli/the_loop/walkthrough/gitio.py::Git.blobs::method": {
-   "hash": "5498ccc06ca60fce",
-   "text": "Reads many file contents in one git process. Check the parsing of the batch output and that a missing object gives nothing, not an error."
+   "hash": "9a953a7fdd1164bf",
+   "text": "Reads many file contents in one git process. New: a name with a line break is not asked for and gives nothing, because git reads one request per line. Check the parsing of the batch output."
   },
   "cli/the_loop/walkthrough/gitio.py::Git.changed::method": {
    "hash": "d9df0965bb26736e",
@@ -622,8 +642,12 @@
    "text": "The line ranges of a file that the change touches. An agent-written entry must lie inside them."
   },
   "cli/the_loop/walkthrough/gitio.py::Git.grep_files::method": {
-   "hash": "402f0782468e17b0",
-   "text": "Lists the files of a commit that contain any of the words as a whole word. Check that the words are passed as fixed strings, in batches of 200."
+   "hash": "3309acf6e56cf50e",
+   "text": "Lists the files of a commit that contain any of the words as a whole word. New: names that are not plain text are left out. Check that the words are passed as fixed strings, in batches of 200."
+  },
+  "cli/the_loop/walkthrough/gitio.py::Git.hunks::method": {
+   "hash": "878b44d7c9395a22",
+   "text": "Returns each hunk of one file's diff as old start, old count, new start and new count. The check for code outside a declaration needs the old side too."
   },
   "cli/the_loop/walkthrough/gitio.py::Git.merge_base::method": {
    "hash": "b7207056de812335",
@@ -642,8 +666,8 @@
    "text": "The root folder of the checkout."
   },
   "cli/the_loop/walkthrough/gitio.py::Git.tree_paths::method": {
-   "hash": "a134a7ec534d13de",
-   "text": "Lists every file path of a commit."
+   "hash": "55a3fb6d216322a5",
+   "text": "Lists every file path of a commit. New: names that are not plain text are left out."
   },
   "cli/the_loop/walkthrough/gitio.py::Git::class": {
    "hash": "1539e35d5631d000",
@@ -652,6 +676,14 @@
   "cli/the_loop/walkthrough/gitio.py::GitError::class": {
    "hash": "3da6d1b1d4d60c4f",
    "text": "Raised when git fails or the repository cannot answer. The command turns it into a refusal."
+  },
+  "cli/the_loop/walkthrough/gitio.py::plain::function": {
+   "hash": "cd320b694f8d10fb",
+   "text": "Says whether a file name can be carried: valid UTF-8 and no line break. git allows any bytes in a name, and such a name crashed the build or mixed up file contents."
+  },
+  "cli/the_loop/walkthrough/gitio.py::shown::function": {
+   "hash": "051d1a0db1873598",
+   "text": "Makes a file name showable: bytes that are not text are replaced, and line breaks become spaces."
   },
   "cli/the_loop/walkthrough/notes.py::BRIEFING_ID::constant": {
    "hash": "951652d78b29bc1a",
@@ -674,7 +706,7 @@
    "text": "Reads the text and hash of one explanation and treats a wrong type as absent. Check that an over-long text is cut."
   },
   "cli/the_loop/walkthrough/notes.py::check::function": {
-   "hash": "12c4e93a44e509ee",
+   "hash": "170fe164d93ce5ec",
    "text": "Checks the agent's notes against the model. New: the briefing is missing until it has a card and an effort score from 1 to 5, because the pull request description shows both."
   },
   "cli/the_loop/walkthrough/notes.py::empty_notes::function": {
@@ -738,8 +770,8 @@
    "text": "The opening marker of the block in a pull request description."
   },
   "cli/the_loop/walkthrough/prblock.py::_line::function": {
-   "hash": "deb443e3b4077f79",
-   "text": "Makes agent-written text safe for a description: one line, cut to a limit, no comment markers and no working mention of a person."
+   "hash": "cd27be641d49111b",
+   "text": "Makes agent-written text safe for a description: one line, cut to a limit, no comment markers and no working mention of a person. New: markers are removed until none is left, because removing one piece could join two others into a new marker."
   },
   "cli/the_loop/walkthrough/prblock.py::_split::function": {
    "hash": "626e92fbe9264c5e",
@@ -793,13 +825,17 @@
    "hash": "736f1d441ef345d0",
    "text": "Builds the page record of one declaration or setting. Check that an explanation is shown only when its state is current."
   },
+  "cli/the_loop/walkthrough/render.py::_mask::function": {
+   "hash": "0f1ce6d536ca89b1",
+   "text": "Masks values that have the form of a credential. It passes an empty environment on purpose: the shared masking also hides the values of the machine's own variables, which made the page differ from machine to machine and so fail the gate. Security: check that masking by form is enough for a committed page."
+  },
   "cli/the_loop/walkthrough/render.py::_scrub::function": {
-   "hash": "87fc6cfbf7cdab8f",
-   "text": "Masks credential-shaped values in every string of the page data, at any depth."
+   "hash": "4e93c038c93b3211",
+   "text": "Masks credential-shaped values in every string of the page data, at any depth. New: it uses the form-only masking."
   },
   "cli/the_loop/walkthrough/render.py::_scrub_body::function": {
-   "hash": "89f31b8ead232159",
-   "text": "Masks credentials in a code body as one text, so a key that spans several lines is caught. Check that each line keeps its diff mark."
+   "hash": "229d5b4b48580905",
+   "text": "Masks credentials in a code body as one text, so a key that spans several lines is caught. New: it uses the form-only masking. Check that each line keeps its diff mark."
   },
   "cli/the_loop/walkthrough/render.py::_tab::function": {
    "hash": "3b3ef9a49b722daf",
@@ -842,24 +878,28 @@
    "text": "Finds a key such as `name` or `id` that names every item of a list, so each item can be its own setting."
   },
   "cli/the_loop/walkthrough/settings.py::_leaves::function": {
-   "hash": "e79538b3c15afc78",
-   "text": "Flattens a nested value into dotted paths with a text value each."
+   "hash": "f0b66461a38ee5ab",
+   "text": "Flattens a nested value into dotted paths. New: it keeps each value with its type; before, it turned them to text, so 1 and '1' looked equal."
   },
   "cli/the_loop/walkthrough/settings.py::_load::function": {
-   "hash": "b22b762e10192271",
-   "text": "Parses one version of a YAML, JSON or TOML file. Every parser error becomes one ParseFailure, so the file is listed and the build goes on."
+   "hash": "a0f2010411f54465",
+   "text": "Parses one version of a YAML, JSON or TOML file. Every parser error becomes one ParseFailure, so the file is listed and the build goes on. New: all documents of one YAML file share one budget of values."
   },
   "cli/the_loop/walkthrough/settings.py::_plain_keys::function": {
-   "hash": "2467f7b68c4dc2ab",
-   "text": "Turns every mapping key into text. YAML reads on as a boolean, and mixed key types could not be sorted, which crashed the build on this repository's own graph files."
+   "hash": "3aaac4fb97d5be10",
+   "text": "Turns every mapping key into text. New: it counts values and refuses a file of more than 500,000. A YAML alias names one value many times, so a few hundred bytes could stand for millions of values and stop the build."
   },
   "cli/the_loop/walkthrough/settings.py::_sections::function": {
    "hash": "90593b5c5a3e5967",
    "text": "Splits a parsed file into named sections, one setting each. Check the special case: a flat file of many plain values, such as a string catalogue, is one section."
   },
+  "cli/the_loop/walkthrough/settings.py::_shown::function": {
+   "hash": "30afc184d46627f6",
+   "text": "Turns one value into the text the page shows. Text is shown bare, and quoted only when the quotes are the whole difference."
+  },
   "cli/the_loop/walkthrough/settings.py::_values::function": {
-   "hash": "eb4164c21fbced9e",
-   "text": "Flattens the difference between two versions of a section into rows of path, old value and new value."
+   "hash": "84255a7f229a3bd1",
+   "text": "Flattens the difference between two versions of a section into rows of path, old value and new value. New: values are compared with their type, so a change from 1 to '1' is a row."
   },
   "cli/the_loop/walkthrough/settings.py::diff_settings::function": {
    "hash": "3506bea0c4f3cda7",
@@ -1002,7 +1042,7 @@
    "text": "Writes the evidence record, one row per pull request and no timestamp. Check that an unchanged state leaves the file untouched."
   },
   "cli/the_loop/webhook/router.py::Router.route::method": {
-   "hash": "c32b6cf2f4a6eb28",
+   "hash": "d2bb9be5bb64186e",
    "text": "Routes one event. New: a description edit that changed only the walkthrough block is dropped as the-loop's own, like the quiz banner's. Check an edit that also changes other text is still routed."
   },
   "cli/the_loop/webhook/router.py::Router::class": {
