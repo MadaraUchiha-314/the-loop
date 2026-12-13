@@ -285,7 +285,16 @@ def status(
             report.reasons.append(f"the pull request's head cannot be read: {exc}")
             return report
         if not any(is_code_path(f.path, exclude) for f in changed):
-            report.no_code = True  # nothing to walk through: no tab, the gate passes
+            # Nothing to walk through: no tab, the gate passes. Unless a model
+            # says there was code: then this checkout is not the pull request's,
+            # and passing here would pass a page nobody compared with anything.
+            described = load_json(out_dir / f"{key}.model.json") or {}
+            if any(described.get(k) for k in ("modules", "tests", "otherFiles")):
+                report.reasons.append(
+                    "the page describes code this checkout does not hold"
+                )
+                return report
+            report.no_code = True
             return report
     model = load_json(out_dir / f"{key}.model.json")
     if model is None:

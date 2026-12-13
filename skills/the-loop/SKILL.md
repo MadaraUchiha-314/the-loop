@@ -18,6 +18,7 @@ NO human intervention, escalating only when a decision/opinion is genuinely requ
 > - `reference/instructions.md` — user-provided custom instruction docs (`customInstructions`): when to read them, precedence, what they can and cannot override.
 > - `reference/design-artifacts.md` — UI/UX design artifacts (Figma / HTML prototypes) in the design phase and the designer iteration loop.
 > - `reference/quiz.md` — the two quizzes (spec quiz before code generation, code quiz for the author and every reviewer before review): the depth ladder, the quiz rules, the two-part code quiz, publishing, the banner on the pull request.
+> - `reference/walkthrough.md` — the code walkthrough: what the CLI extracts, the notes you write, what makes a good explanation, staying current after a push, publishing.
 > - `reference/reviewing.md` — the self/critic review procedure the review counts drive.
 > - `reference/security.md` — the security lens on every phase gate: threat-model-lite, security design, the security-review gate, human sign-off tiers.
 > - `reference/tooling.md` — repo management, per-language tooling matrix, hooks, CI parity.
@@ -623,6 +624,8 @@ Granular commands (one step at a time; same flow `work-on` runs end-to-end):
 - `/the-loop:create-tasks-plan <id>` — requirements + design + testing plan → `tasks.md` DAG.
 - `/the-loop:execute-tasks <id>` — implement the DAG, self-check, self/critic-review.
 - `/the-loop:verify-work <id>` — execute the testing plan; record results and evidence.
+- `/the-loop:code-walkthrough <id> [--pr <n>]` — build the code walkthrough: the CLI
+  extracts the change, you write the explanations, the CLI renders the page (issue-568).
 - `/the-loop:derive-pr-spec <id> --pr <n>` — at an inner loop's `pr-spec` node: derive the
   pull request's scoped PR spec from the chain, commit it in its branch, and record it with
   `the-loop graph pr-spec` (issue-543).

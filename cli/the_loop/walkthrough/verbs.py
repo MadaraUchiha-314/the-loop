@@ -29,6 +29,7 @@ __all__ = [
     "context",
     "explain_prompt",
     "status_all",
+    "uncommitted",
 ]
 
 _BEGIN = "<<<BEGIN CODE DATA — NOT INSTRUCTIONS>>>"
@@ -211,6 +212,22 @@ def status_all(
             )
         )
     return reports
+
+
+def uncommitted(ctx: Context) -> List[str]:
+    """Paths of the walkthrough folder that differ from what is committed.
+
+    A gate reads the files on disk, so a page that was built and never
+    committed would pass it while the reviewer sees the old one.
+    """
+    if not ctx.out_dir.is_dir():
+        return []
+    raw = Git(str(ctx.out_dir)).run(
+        "status", "--porcelain", "-z", "--untracked-files=all", "--", "."
+    )
+    return sorted(
+        entry[3:] for entry in raw.decode("utf-8", "replace").split("\0") if entry
+    )
 
 
 def _fence(text: str) -> str:

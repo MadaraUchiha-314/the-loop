@@ -188,7 +188,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
 
 ### Stage two: the loop
 
-- [ ] 14. Add the `walkthrough-current` hook
+- [x] 14. Add the `walkthrough-current` hook
   - **Negative tests first:** an unreadable head, a model with no digest and a missing
     page each fail the hook.
   - A new exit hook under `cli/the_loop/graph/hooks/`, after the `pr-spec-current`

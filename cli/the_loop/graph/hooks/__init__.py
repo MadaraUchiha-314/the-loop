@@ -18,6 +18,7 @@ from . import review  # noqa: F401
 from . import selection  # noqa: F401
 from . import mcp  # noqa: F401
 from . import pr_spec  # noqa: F401
+from . import walkthrough  # noqa: F401
 from . import quiz  # noqa: F401
 
 __all__ = [
@@ -31,6 +32,7 @@ __all__ = [
     "loops",
     "mcp",
     "pr_spec",
+    "walkthrough",
     "quiz",
     "review",
     "selection",

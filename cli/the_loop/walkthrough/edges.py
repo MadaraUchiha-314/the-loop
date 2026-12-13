@@ -128,11 +128,39 @@ def _receiver_hints(receiver: str, container: str) -> bool:
     return len(r) >= 3 and len(c) >= 3 and (r in c or c in r)
 
 
-def _by_name_only(ref_receiver: str, container: str, name: str) -> Optional[str]:
-    """The certainty of ``something.name`` when only the name ties it to a method."""
+def _initial_hints(receiver: str, container: str) -> bool:
+    """A one- or two-letter receiver that abbreviates the class (``c`` ~ ``_Collector``)."""
+    words = _WORD_RE.findall(receiver)
+    leaf = container.rsplit(".", 1)[-1].replace("_", "").lower()
+    return bool(words) and 0 < len(words[-1]) <= 2 and leaf.startswith(words[-1])
+
+
+def _by_name_only(
+    ref_receiver: str, container: str, name: str, same_file: bool
+) -> Optional[str]:
+    """The certainty of ``something.name`` when only the name ties it to a method.
+
+    The receiver's type is unknown, so the name alone is weak evidence: another
+    file's ``path.resolve()`` is not ``Git.resolve``. It counts only when the
+    receiver's name suggests the class, or inside the class's own file.
+    """
     if _receiver_hints(ref_receiver, container):
         return "approximate"
+    if not same_file:
+        return None
+    if _initial_hints(ref_receiver, container):
+        return "approximate"
     return None if name in _COMMON_METHODS else "approximate"
+
+
+def _names_the_place(statement: str, name: str, path: str) -> bool:
+    """Whether an import statement mentions a folder or file of ``path``.
+
+    ``from tree_sitter import Node`` says nothing about ``graph/model.py``, so a
+    ``Node`` declared there is not what was imported.
+    """
+    parts = {os.path.splitext(p)[0] for p in path.split("/")}
+    return any(w in parts for w in _WORD_RE.findall(statement) if w != name)
 
 
 def _module_stem(path: str) -> str:
@@ -423,7 +451,7 @@ class RepoIndex:
                 return None
             if ref.receiver.rsplit(".", 1)[-1] == leaf:
                 return "resolved"  # ``Class.method``
-            return _by_name_only(ref.receiver, container, target.name)
+            return _by_name_only(ref.receiver, container, target.name, same_file)
         if ref.is_member:
             # ``module.name``: ours only when the receiver is the target's module.
             receiver = ref.receiver.rsplit(".", 1)[-1]
@@ -455,7 +483,9 @@ class RepoIndex:
                 return "resolved"
             if any(self._imported_from(file, target.name, r.path) for r in others):
                 return None  # imported from another module that declares the name
-            return "approximate"  # imported, but not visibly from the target's module
+            if _names_the_place(file.imports[target.name], target.name, target.path):
+                return "approximate"  # imported from a package the target is in
+            return None
         return None
 
     # ----------------------------------------------------------------- callees
@@ -480,6 +510,8 @@ class RepoIndex:
                 continue
             if not ref.is_call and decl.kind in CALLABLE_KINDS:
                 continue
+            if ref.receiver.startswith("super"):
+                continue  # a parent's method, which the change does not declare
             names.setdefault(ref.name, ref)
         result: List[Tuple[Declaration, str]] = []
         seen: Set[str] = set()
@@ -520,7 +552,10 @@ class RepoIndex:
                     ]
                     for d in methods[:3]:
                         certainty = _by_name_only(
-                            ref.receiver, d.qualname.rsplit(".", 1)[0], name
+                            ref.receiver,
+                            d.qualname.rsplit(".", 1)[0],
+                            name,
+                            d.path == file.path,
                         )
                         if certainty:
                             options.append((d, certainty))
@@ -552,7 +587,9 @@ class RepoIndex:
                         options = [(close[0], "resolved")]
                     elif close:
                         options = [(d, "approximate") for d in close[:3]]
-                    elif len(defs) == 1:
+                    elif len(defs) == 1 and _names_the_place(
+                        statement, name, defs[0].path
+                    ):
                         options = [(defs[0], "approximate")]
                 elif file.family in ("go", "java"):
                     options = [

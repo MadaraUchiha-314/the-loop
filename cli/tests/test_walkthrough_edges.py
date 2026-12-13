@@ -157,3 +157,47 @@ def test_java_method_called_in_its_own_class(tmp_path):
     head = base.replace("return 1", "return 2")
     model = model_of(tmp_path, {"src/A.java": base}, {"src/A.java": head})
     assert _users(decls(model)["A.helper"]) == {("A.run", "src/A.java"): "resolved"}
+
+
+NOISE_BASE = {
+    "pkg/__init__.py": "",
+    "pkg/store.py": "class Store:\n    def resolve(self, ref):\n        return ref\n\n    def key(self):\n        return 1\n",
+    "pkg/model.py": "class Node:\n    pass\n",
+    "pkg/use.py": (
+        "from pathlib import Path\n\nfrom pkg.store import Store\nfrom tree_sitter import Node\n\n\n"
+        "def far(path: Path, report):\n    return path.resolve(), report.key()\n\n\n"
+        "def near(store: Store):\n    return store.resolve('x')\n\n\n"
+        "def walk(node: Node):\n    return Node\n"
+    ),
+}
+NOISE_HEAD = {
+    "pkg/store.py": (
+        "class Base:\n    def __init__(self):\n        self.n = 0\n\n\n"
+        "class Store(Base):\n    def __init__(self):\n        super().__init__()\n\n"
+        "    def resolve(self, ref):\n        return [ref]\n\n    def key(self):\n        return 2\n\n\n"
+        "def fill(s):\n    c = Store()\n    return c.key()\n"
+    ),
+    "pkg/model.py": "class Node:\n    size = 1\n",
+    "pkg/use.py": NOISE_BASE["pkg/use.py"] + "\n\nEXTRA = 1\n",
+}
+
+
+def test_another_files_method_of_the_same_name_is_not_a_caller(tmp_path):
+    found = decls(model_of(tmp_path, NOISE_BASE, NOISE_HEAD))
+    assert _users(found["Store.resolve"]) == {("near", "pkg/use.py"): "approximate"}
+    assert ("far", "pkg/use.py") not in _users(found["Store.key"])
+
+
+def test_a_short_receiver_in_the_class_own_file_is_an_approximate_caller(tmp_path):
+    found = decls(model_of(tmp_path, NOISE_BASE, NOISE_HEAD))
+    assert _users(found["Store.key"]) == {("fill", "pkg/store.py"): "approximate"}
+
+
+def test_a_call_to_super_is_not_a_call_into_the_change(tmp_path):
+    found = decls(model_of(tmp_path, NOISE_BASE, NOISE_HEAD))
+    assert found["Store.__init__"]["uses"] == []
+
+
+def test_a_name_imported_from_another_package_is_not_ours(tmp_path):
+    found = decls(model_of(tmp_path, NOISE_BASE, NOISE_HEAD))
+    assert found["Node"]["usedBy"] == []
