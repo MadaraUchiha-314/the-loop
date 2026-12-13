@@ -62,8 +62,8 @@
    "text": "Proves hostile text in code, names and notes stays text on the page, and credentials are masked. The change gives its briefing a score."
   },
   "cli/tests/test_walkthrough_change.py::tests::test": {
-   "hash": "938f79491fa4facb",
-   "text": "Prove which declarations a change lists: added, modified and removed, but not merely moved. They also prove the digest ignores prose, and that a hostile ref cannot reach git as an option."
+   "hash": "78733c915176d5fc",
+   "text": "Proves what counts as changed and what the digest covers. New: a class's hash ignores its members and its blank lines, and still follows its own text."
   },
   "cli/tests/test_walkthrough_declarations.py::tests::test": {
    "hash": "a7167c85fd78443f",
@@ -86,8 +86,8 @@
    "text": "Run the real command on small repositories and prove the whole flow: cards, stale detection, status, several pull requests, the standalone build, refusals and the prompt."
   },
   "cli/tests/test_walkthrough_link.py::tests::test": {
-   "hash": "70749449ad3be592",
-   "text": "Proves the link verb: the address is recorded and kept, the block carries the card and the score, a bad link writes nothing, and a refused write is exit 1."
+   "hash": "808e4f4c5e03b445",
+   "text": "Proves the link verb: the address is recorded and kept, the block carries the card and the score, a bad link writes nothing, and a service that cannot write hands the block back."
   },
   "cli/tests/test_walkthrough_model.py::tests::test": {
    "hash": "60fa6828dc86c138",
@@ -162,8 +162,8 @@
    "text": "Finds the work item's spec folder and refuses when it does not exist. Check that the message names the folder it looked for."
   },
   "cli/the_loop/commands/walkthrough_cmd.py::WalkthroughCommand._link::method": {
-   "hash": "7aa04c694f0cc1b2",
-   "text": "Records the artifact link, renders the block from the notes' briefing and sends it through the service. Check the order: the link is validated before anything is written."
+   "hash": "c1e5589d6395630b",
+   "text": "Records the artifact link, renders the block from the notes' briefing and sends it through the service. The link is validated before anything is written. When the service cannot write the description, the block is printed so it can be posted as a comment."
   },
   "cli/the_loop/commands/walkthrough_cmd.py::WalkthroughCommand._report::method": {
    "hash": "a00e7f33b2a47112",
@@ -278,7 +278,7 @@
    "text": "The published shape of the notes file the agent writes. Extra keys are refused, so a typing mistake in a key is caught."
   },
   "cli/the_loop/strings/en.json::(top-level values)::setting": {
-   "hash": "bdf980b588f3e7b8",
+   "hash": "3839295f4f4f5237",
    "text": "The human-facing text of the walkthrough verbs, the description block, the evidence record and the gate. Check the wording a reviewer reads in the pull request description."
   },
   "cli/the_loop/walkthrough/build.py::BuildResult.as_dict::method": {
@@ -565,6 +565,10 @@
    "hash": "8d5594a7cb596d15",
    "text": "Makes the whole-body diff of a declaration, one marked line each. Check that the helper lines of the diff library are dropped."
   },
+  "cli/the_loop/walkthrough/extract.py::_explained_hash::function": {
+   "hash": "afecd661338e0773",
+   "text": "The hash an explanation is tied to. For a class it covers only the class's own lines, not its members, so a change to one method does not ask for the class's words again. Check that a changed docstring or attribute still changes it."
+  },
   "cli/the_loop/walkthrough/extract.py::_unparsed::function": {
    "hash": "1375efb7bc487a0f",
    "text": "Gives the reason a file is not parsed: it is binary or too large. Such a file is listed, not read."
@@ -578,7 +582,7 @@
    "text": "One hash over the path and content of every changed code file. It is how the status check sees that code changed after the page was built."
   },
   "cli/the_loop/walkthrough/extract.py::extract_model::function": {
-   "hash": "c8310ece6f4defa9",
+   "hash": "a2430e2006fc83aa",
    "text": "Builds the whole model of one pull request: modules, declarations, settings, tests, other files and the two orders. Start here to follow a build. Check that every changed file lands in exactly one place."
   },
   "cli/the_loop/walkthrough/extract.py::is_code_path::function": {
