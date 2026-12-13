@@ -52,7 +52,7 @@ that departs from the ticket: repair in place instead of rebuild.
 
 ## Architecture
 
-The guarded path sits inside `Workspace`. Both strategies use it: the shared
+The guarded path sits inside the workspace module. Both strategies use it: the shared
 clone of the `worktree` strategy and the per-work-item clone of the `clone`
 strategy. Worktree creation stays outside the lock.
 
@@ -142,8 +142,8 @@ N/A. No user-facing surface.
   authorized the event.
 - **Input validation & injection surfaces:** no new input. Lock and staging
   paths are the destination's path relative to the workspace root, and the
-  destination is built from a validated `RepoTarget` and a slug that passed
-  `_safe_component`. git is run with an argument list, never a shell.
+  destination is built from repository coordinates and a slug that already
+  passed the workspace's path-component validation. git is run with an argument list, never a shell.
 - **Secrets handling:** none. Lock files are empty.
 - **Least privilege:** lock files are created owner-only. Nothing outside the
   workspace root is written.
