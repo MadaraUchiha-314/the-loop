@@ -1052,7 +1052,7 @@ def test_clone_destination_outside_root_is_refused(tmp_path):
 
 def test_clone_lock_excludes_another_holder_of_the_lock_file(tmp_path):
     """Requirement: issue-569 R1.2 — the file lock itself excludes, not only the thread lock."""
-    import fcntl
+    fcntl = pytest.importorskip("fcntl")  # no flock on this platform: thread lock only
     import os
 
     bare = make_origin(tmp_path)
