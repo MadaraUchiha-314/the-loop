@@ -220,6 +220,8 @@ function diffInto(box,rec,notes){
       for(let i=0;i<k.lines.length;i++){const m=k.lines[i][0],has=side==='old'?m!=='+':m!=='-',at=side==='old'?o:n;
         if(has){last=at;if(first<0&&at>=d.start)first=i}
         if(m!=='+')o++;if(m!=='-')n++}
+      // A changed first line shows as removed lines and then added ones: the note goes above both.
+      if(side==='new')while(first>0&&k.lines[first-1][0]==='-')first--;
       if(first>=0&&(side==='old'?k.oldStart:k.newStart)<=d.end&&last>=d.start){const key=h+':'+first;if(!placed.has(key))placed.set(key,[]);placed.get(key).push(d);done=true}}
     if(!done)rest.push(d)});
   rest.forEach(d=>box.append(note(d,true)));

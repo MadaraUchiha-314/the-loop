@@ -14,6 +14,7 @@ import hashlib
 import os
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
+from .. import redact
 from . import highlight, parser, settings
 from .declarations import (
     CALLABLE_KINDS,
@@ -37,10 +38,9 @@ __all__ = ["MODEL_SCHEMA", "code_digest", "extract_model", "is_code_path"]
 
 MODEL_SCHEMA = 2
 _MAX_PARSE_BYTES = 1_000_000
+_KEY_MASK = "<redacted:private-key>"
 #: The most diff lines of one file the model keeps; the rest is counted.
 _MAX_DIFF_LINES = 4000
-#: A longer line (minified code, an embedded blob) is cut for the page.
-_MAX_LINE_CHARS = 2000
 
 #: Changed files of these types are prose or pictures, never code.
 _NOT_CODE = {
@@ -138,6 +138,14 @@ def _file_diff(
             "old": highlight.code_marks(old, language, wanted_old),
             "new": highlight.code_marks(new, language, wanted_new),
         }
+    # A hunk may show the middle of a private key without the line that opens
+    # it, and then nothing in the hunk says it is a key. The whole file does.
+    keys = {
+        side: redact.private_key_lines(source.decode("utf-8", "replace"))
+        if source
+        else []
+        for side, source in (("old", old), ("new", new))
+    }
     for hunk, rows in zip(hunks, numbered):
         if data_format is None:
             found = [list(marks[side].get(number, [])) for side, number in rows]
@@ -145,15 +153,10 @@ def _file_diff(
             found = highlight.data_marks(
                 [line[1:] for line in hunk["lines"]], data_format
             )
-        for at, line in enumerate(hunk["lines"]):
-            if len(line) > _MAX_LINE_CHARS + 1:
-                hunk["lines"][at] = line[: _MAX_LINE_CHARS + 1] + "…"
-                row = found[at]
-                kept: List[int] = []
-                for i in range(0, len(row), 3):
-                    if row[i] + row[i + 1] <= _MAX_LINE_CHARS:
-                        kept += row[i : i + 3]
-                found[at] = kept
+        for at, (side, number) in enumerate(rows):
+            if any(first <= number <= last for first, last in keys[side]):
+                hunk["lines"][at] = hunk["lines"][at][:1] + _KEY_MASK
+                found[at] = []
         hunk["marks"] = found
     return hunks, more
 

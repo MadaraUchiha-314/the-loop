@@ -20,6 +20,7 @@ from .. import redact
 from . import notes as notes_mod
 
 __all__ = [
+    "MAX_LINE_CHARS",
     "MAX_PAGE_BYTES",
     "TEMPLATE_VERSION",
     "TemplateRefused",
@@ -35,6 +36,8 @@ __all__ = [
 TEMPLATE_VERSION = 2
 #: Above this the page leaves out diffs, test files first, and says so.
 MAX_PAGE_BYTES = 4 * 1024 * 1024
+#: A longer diff line (minified code, an embedded blob) is cut on the page.
+MAX_LINE_CHARS = 2000
 _SLOT = "__WALKTHROUGH_DATA__"
 _VERSION_SLOT = "__TEMPLATE_VERSION__"
 # An external address in the template: anything a browser would fetch. The
@@ -109,9 +112,8 @@ def _scrub(value: Any) -> Any:
 def _scrub_body(lines: Optional[List[str]]) -> Optional[List[str]]:
     """Mask a body as one text, so a credential that spans lines is caught.
 
-    The result has a line for every line that came in. A credential that took
-    several lines leaves one masked line, and the lines it swallowed are
-    filled with the mask, so every later line keeps its line number.
+    The result has a line for every line that came in, so every line keeps
+    its mark and its line number.
     """
     if not lines:
         return lines
@@ -124,13 +126,10 @@ def _scrub_body(lines: Optional[List[str]]) -> Optional[List[str]]:
         tail = 0
         while tail < len(masked) - head and masked[-1 - tail] == plain[-1 - tail]:
             tail += 1
-        middle = masked[head : len(masked) - tail]
+        # Between the first and the last masked line nothing can be matched
+        # to its own line any more, so all of it is masked.
         room = len(plain) - head - tail
-        middle = (middle + [_MASK] * room)[:room]
-        if len(masked) - head - tail > room:
-            # More lines than came in: only the mask is safe to show here.
-            middle = [_MASK] * room
-        masked = masked[:head] + middle + (masked[len(masked) - tail :] if tail else [])
+        masked = plain[:head] + [_MASK] * room + plain[len(plain) - tail :]
     return [line[:1] + text for line, text in zip(lines, masked)]
 
 
@@ -156,9 +155,19 @@ def _scrub_hunks(
                 line = line.replace(secret, _MASK)
             if named:
                 line = line[:1] + _BARE_SECRET_RE.sub(r"\1" + _MASK, line[1:])
-            masked[at] = line
             row = hunk["marks"][at] if at < len(hunk["marks"]) else []
-            marks.append(list(row) if line == lines[at] else [])
+            row = list(row) if line == lines[at] else []
+            # Cut only after masking: a credential cut in two has no form left.
+            if len(line) > MAX_LINE_CHARS + 1:
+                line = line[: MAX_LINE_CHARS + 1] + "…"
+                row = [
+                    n
+                    for i in range(0, len(row), 3)
+                    if row[i] + row[i + 1] <= MAX_LINE_CHARS
+                    for n in row[i : i + 3]
+                ]
+            masked[at] = line
+            marks.append(row)
         out.append(
             {
                 "oldStart": hunk["oldStart"],

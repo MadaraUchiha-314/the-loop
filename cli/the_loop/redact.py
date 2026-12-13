@@ -31,9 +31,14 @@ import getpass
 import os
 import re
 import socket
-from typing import List, Iterable, Mapping, Optional
+from typing import List, Iterable, Mapping, Optional, Tuple
 
-__all__ = ["defang_control_keywords", "scrub", "scrub_credentials"]
+__all__ = [
+    "defang_control_keywords",
+    "private_key_lines",
+    "scrub",
+    "scrub_credentials",
+]
 
 #: Environment-variable NAMES that mark a value as a credential.
 _SENSITIVE_ENV_RE = re.compile(
@@ -149,6 +154,20 @@ def scrub_credentials(text: str, *, env: Optional[Mapping[str, str]] = None) -> 
     text = _PRIVATE_KEY_RE.sub("<redacted:private-key>", text)
     text = _KNOWN_TOKEN_RE.sub("<redacted:token>", text)
     return _NAMED_SECRET_RE.sub(r"\1<redacted:token>\3", text)
+
+
+def private_key_lines(text: str) -> List[Tuple[int, int]]:
+    """The first and last line (counted from 1) of each private key in ``text``.
+
+    A reader that shows only part of a file cannot find a key by its form: the
+    part may hold the middle of the key and not its first line. With the whole
+    file, the lines to mask are known.
+    """
+    found = []
+    for match in _PRIVATE_KEY_RE.finditer(text):
+        first = text.count("\n", 0, match.start()) + 1
+        found.append((first, first + text.count("\n", match.start(), match.end())))
+    return found
 
 
 def _local_user() -> str:

@@ -193,6 +193,24 @@ def test_a_removed_declaration_is_placed_by_its_lines_in_the_old_file(tmp_path):
     )
 
 
+def test_a_very_long_line_is_cut_on_the_page_with_the_marks_that_still_fit(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(render, "MAX_LINE_CHARS", 10)
+    repo, base, _ = make_repo(
+        tmp_path,
+        {"a.py": "def f():\n    return 1\n"},
+        {"a.py": 'def f():\n    return "' + "y" * 40 + '"\n'},
+    )
+    out = tmp_path / "out"
+    build(str(repo), base, "HEAD", out, key="pr-1")
+    page = (out / "walkthrough.html").read_text(encoding="utf-8")
+    (hunk,) = _data(page)["tabs"][0]["modules"][0]["diff"]
+    assert hunk["lines"][-1] == "+    return…"
+    marks = hunk["marks"][-1]
+    assert marks == [4, 6, 3]
+
+
 def test_a_masked_line_keeps_its_place_and_loses_its_colours(tmp_path):
     token = "ghp_" + "a1B2c3D4e5" * 4
     repo, base, _ = make_repo(

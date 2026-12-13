@@ -418,24 +418,14 @@ def test_a_very_long_diff_is_cut_and_says_how_much_is_left_out(tmp_path, monkeyp
     from the_loop.walkthrough import extract
 
     monkeypatch.setattr(extract, "_MAX_DIFF_LINES", 5)
-    monkeypatch.setattr(extract, "_MAX_LINE_CHARS", 10)
     body = "".join(f"    x{i} = {i}\n" for i in range(20))
     model = model_of(
         tmp_path,
         {"a.py": "def f():\n    return 1\n"},
-        {"a.py": "def f():\n" + body + '    return "' + "y" * 40 + '"\n'},
+        {"a.py": "def f():\n" + body + "    return 2\n"},
     )
     (module,) = model["modules"]
     assert len(_shown(module)) == 5 and module["diffMore"] == 18
-    cut = model_of(
-        _made(tmp_path / "second"),
-        {"a.py": "def f():\n    return 1\n"},
-        {"a.py": 'def f():\n    return "' + "y" * 40 + '"\n'},
-    )
-    line = _shown(cut["modules"][0])[-1]
-    assert line == "+    return…"
-    marks = cut["modules"][0]["diff"][0]["marks"][-1]
-    assert all(marks[i] + marks[i + 1] <= 10 for i in range(0, len(marks), 3))
 
 
 def test_the_diff_does_not_follow_the_reader_s_git_settings(tmp_path):

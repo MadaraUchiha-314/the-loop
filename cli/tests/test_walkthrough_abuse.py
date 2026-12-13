@@ -131,3 +131,58 @@ def test_abuse_3_a_repository_name_is_validated_not_cleaned():
     ):
         with pytest.raises(ValueError):
             foreign_key(bad)
+
+
+def _key(lines=12):
+    body = "\n".join(
+        f"MIIEvQIBADANBgkqhkiG9w0BAQEFAASC{i:02d}SECRETBODY" for i in range(lines)
+    )
+    return f"-----BEGIN PRIVATE KEY-----\n{body}\n-----END PRIVATE KEY-----"
+
+
+def test_abuse_6_a_key_that_starts_above_the_hunk_is_masked_in_the_diff(tmp_path):
+    """The hunk shows only the end of the key: its first line is not in it."""
+    for name in ("app.py", "tests/test_app.py"):
+        source = f'def load():\n    key = """{_key()}"""\n    return 1\n'
+        folder = tmp_path / name.replace("/", "_")
+        folder.mkdir()
+        repo, base_sha, sha = make_repo(
+            folder, {name: source}, {name: source.replace("return 1", "return 2")}
+        )
+        out = folder / "out"
+        build(str(repo), base_sha, sha, out, key="pr-1", pull_request={"number": 1})
+        page = (out / "walkthrough.html").read_text(encoding="utf-8")
+        assert "SECRETBODY" not in page, name
+        assert "return 2" in page and "redacted:private-key" in page
+
+
+def test_abuse_6_a_credential_on_a_long_line_is_masked_before_the_line_is_cut(tmp_path):
+    secrets = (
+        'var password="s3cr3tVALUE0123456789";',
+        'var t="ghp_' + "A1b2C3d4E5" * 4 + '";',
+    )
+    for number, secret in enumerate(secrets):
+        for pad in (1950, 1975, 1990):
+            line = 'var x="' + "x" * pad + '"; ' + secret
+            folder = tmp_path / f"{number}-{pad}"
+            folder.mkdir()
+            repo, base_sha, sha = make_repo(
+                folder, {"a.js": "var a=1;\n"}, {"a.js": line + "\n"}
+            )
+            out = folder / "out"
+            build(str(repo), base_sha, sha, out, key="pr-1", pull_request={"number": 1})
+            page = (out / "walkthrough.html").read_text(encoding="utf-8")
+            assert "s3cr3tVALUE" not in page and "ghp_A1b2" not in page, pad
+            assert "…" in page
+
+
+def test_abuse_6_two_keys_in_one_block_never_move_a_line():
+    first = ("+k1 = '" + _key(2) + "'").replace("\n", "\n+")
+    second = ("+k2 = '" + _key(2) + "'").replace("\n", "\n+")
+    block = "\n".join([" a = 1", first, "-gone = 5", second, " z = 2"]).split("\n")
+    masked = render._scrub_body(block)
+    assert masked is not None and len(masked) == len(block)
+    assert [m[:1] for m in masked] == [b[:1] for b in block]
+    assert masked[0] == " a = 1" and masked[-1] == " z = 2"
+    assert "SECRETBODY" not in "\n".join(masked)
+    assert all(m == b or "redacted" in m for m, b in zip(masked, block))
