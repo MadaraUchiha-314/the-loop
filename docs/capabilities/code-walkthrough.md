@@ -42,11 +42,14 @@ flowchart LR
 - The CLI SHALL list every changed setting of a YAML, JSON or TOML file as a card with
   old and new values. A reordering or a comment is not a change. A value that changes
   only its type (`1` to `'1'`) is a change. A new or removed file
-  is one card. A setting with more than 50 changed values shows 50 and a count. A data
+  is one card. A key that holds a dot is written in brackets (`x["a.b"]`), so it cannot
+  share a path with a nested key. A setting with more than 50 changed values shows 50
+  and a count. A data
   file of more than 500,000 values, aliases expanded, is listed and not compared.
 - For each changed declaration the CLI SHALL list its users across the whole repository
   and what it calls, one level deep, and the test files that exercise it. An edge that
-  rests on a name alone is marked approximate.
+  rests on a name alone is marked approximate. In Go and Java a call to a name of the
+  same package is resolved in the directory's other files, with no import.
 - Lock files, generated files, test fixtures and data files kept with the tests SHALL be
   listed and need no explanation. A changed file in a language without an extractor is
   listed with its changed line ranges.
@@ -84,7 +87,8 @@ flowchart LR
   each entry point. Explore mode shows everything, with internal declarations hidden on
   request.
 - Source text, names and notes reach the page as escaped data, never as markup.
-  Credential-shaped values are masked by their form. The values of the machine's
+  Credential-shaped values are masked by their form, and a setting value is masked
+  when its key names a secret (`password`, `api_key`). The values of the machine's
   environment variables are not looked at, so the same input gives the same page on
   every machine.
 
