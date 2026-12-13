@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-570",
-  "currentNode": "evidence",
+  "currentNode": "reviewer-briefing",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -157,10 +157,26 @@
     },
     "evidence": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-13T21:34:37+00:00",
-      "exitedAt": "",
+      "exitedAt": "2026-12-13T21:34:54+00:00",
       "lastBlock": "`validate-artifacts` did not pass:\n- required artifact is missing (docs/specs/issue-570/evidence/final-validation.md)",
+      "forced": false
+    },
+    "capability-docs": {
+      "attempts": 1,
+      "outcome": "pass",
+      "enteredAt": "2026-12-13T21:34:54+00:00",
+      "exitedAt": "2026-12-13T21:34:57+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "reviewer-briefing": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-13T21:34:57+00:00",
+      "exitedAt": "",
+      "lastBlock": "",
       "forced": false
     }
   },
@@ -432,7 +448,11 @@
       "by": "cli"
     },
     "evidence": {
-      "at": "2026-12-13T21:34:38+00:00",
+      "at": "2026-12-13T21:34:54+00:00",
+      "by": "cli"
+    },
+    "capability-docs": {
+      "at": "2026-12-13T21:34:57+00:00",
       "by": "cli"
     }
   },
