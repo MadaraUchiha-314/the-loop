@@ -286,8 +286,8 @@
    "text": "The published shape of the notes file the agent writes. Extra keys are refused, so a typing mistake in a key is caught."
   },
   "cli/the_loop/strings/en.json::(top-level values)::setting": {
-   "hash": "3839295f4f4f5237",
-   "text": "The human-facing text of the walkthrough verbs, the description block, the evidence record and the gate. Check the wording a reviewer reads in the pull request description."
+   "hash": "f5cfc97b5c0cfaf5",
+   "text": "The human-facing text of the walkthrough verbs, the description block, the evidence record and the gate, including each reason a page is not current. Check the wording a reviewer reads in the pull request description."
   },
   "cli/the_loop/walkthrough/build.py::BuildResult.as_dict::method": {
    "hash": "c3ab1553a1e7bc15",
@@ -350,8 +350,8 @@
    "text": "The path of the work item's single HTML page."
   },
   "cli/the_loop/walkthrough/build.py::status::function": {
-   "hash": "8b1399d5d65df3b9",
-   "text": "Says whether a committed page is current without parsing the repository: one digest, the notes check and one render in memory. Every unreadable input is a reason, so it fails closed."
+   "hash": "0b5e4103254a9999",
+   "text": "Says why one pull request's page is not current, without parsing the repository. It compares the code digest, the template version, the notes and the committed page. Every input it cannot read is a reason, and a reason blocks. The reason texts come from the string catalog."
   },
   "cli/the_loop/walkthrough/build.py::walkthrough_dir::function": {
    "hash": "2bb0e468527d5b38",

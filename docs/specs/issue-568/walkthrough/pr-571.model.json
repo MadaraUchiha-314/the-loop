@@ -1,8 +1,8 @@
 {
  "agentEntries": [],
  "base": "b362022c5027b079aa32280495ddfeb5df85585f",
- "codeDigest": "sha256:9f3f6401dc251cfa296a6b4bac7a5b7e17d55a47892bfbb91212cbf0fe3eddff",
- "head": "632fcdfdb626e735cf1793fdda94af160343d55e",
+ "codeDigest": "sha256:00b9d049a9e35d6ddba83fcdc5755f92227dd3673c26ceeaa0df7a529b67cb09",
+ "head": "0842e459f8be470d76e192d5cee11b598a5e3e72",
  "modules": [
   {
    "body": [
@@ -11487,11 +11487,23 @@
     "+  \"eventlog.event-type.work_item.walkthrough_block\": \"`the-loop walkthrough link` wrote the code-walkthrough block at the top of a registered work item's pull request description (pull_request; issue-568).\",",
     "   \"eventlog.event-type.work_item.pr_ready\": \"`the-loop pr ready` took a registered work item's draft pull request out of draft, ready for review (pull_request; issue-465).\",",
     "   \"eventlog.event-type.work_item.pull_request_ended\": \"A pull request delivering a tracked work item merged or closed (work_item: the owner, pull_request, state: merged | closed) — issue-368. The pull request's upstream state is recorded in the work item's own state file and its poll ledger is dropped from the owner's portable record. No `ended` stamp and no record of its own: a pull request that delivers a work item is not a work item.\",",
-    "@@ -2665,4 +2672,56 @@",
+    "@@ -2665,4 +2672,68 @@",
     "   \"checkpoint.resume.state.not-object\": \"it is not a JSON object\",",
     "   \"checkpoint.resume.state.invalid\": \"it does not hold a work-item state\",",
     "-  \"checkpoint.resume.session.occupied\": \"the tmux session {target} already exists and this instance has no record of it; end it with `tmux kill-session -t {target}`, then run resume again\"",
     "+  \"checkpoint.resume.session.occupied\": \"the tmux session {target} already exists and this instance has no record of it; end it with `tmux kill-session -t {target}`, then run resume again\",",
+    "+  \"walkthrough.reason.head-unreadable\": \"the pull request's head cannot be read: {error}\",",
+    "+  \"walkthrough.reason.other-checkout\": \"the page describes code this checkout does not hold\",",
+    "+  \"walkthrough.reason.not-built\": \"no walkthrough has been built\",",
+    "+  \"walkthrough.reason.no-digest\": \"the model has no code digest\",",
+    "+  \"walkthrough.reason.code-changed\": \"the code changed after the page was built\",",
+    "+  \"walkthrough.reason.old-template\": \"the page was built from an older template\",",
+    "+  \"walkthrough.reason.notes-refused\": \"the notes are refused: {error}\",",
+    "+  \"walkthrough.reason.missing\": \"{count} explanation(s) missing\",",
+    "+  \"walkthrough.reason.stale\": \"{count} explanation(s) stale\",",
+    "+  \"walkthrough.reason.unrenderable\": \"the page cannot be rendered: {error}\",",
+    "+  \"walkthrough.reason.page-missing\": \"the page is missing\",",
+    "+  \"walkthrough.reason.page-differs\": \"the page does not match its model and notes\",",
     "+  \"walkthrough.evidence.title\": \"# Code walkthrough\",",
     "+  \"walkthrough.evidence.intro\": \"One row per pull request of the work item. Written by `the-loop walkthrough build`; the page is current when its code digest equals the digest of the pull request's changed code.\",",
     "+  \"walkthrough.evidence.header\": \"| Pull request | Page | Artifact | Code digest | State |\",",
@@ -11553,10 +11565,10 @@
    "settings": [
     {
      "change": "modified",
-     "hash": "3839295f4f4f5237",
+     "hash": "f5cfc97b5c0cfaf5",
      "id": "cli/the_loop/strings/en.json::(top-level values)::setting",
      "kind": "setting",
-     "moreValues": 9,
+     "moreValues": 21,
      "name": "(top-level values)",
      "values": [
       {
@@ -11822,7 +11834,7 @@
       "+PAGE_NAME = \"walkthrough.html\""
      ],
      "change": "added",
-     "endLine": 32,
+     "endLine": 33,
      "hash": "6e06e20932239fe5",
      "id": "cli/the_loop/walkthrough/build.py::PAGE_NAME::constant",
      "kind": "constant",
@@ -11830,7 +11842,7 @@
      "name": "PAGE_NAME",
      "qualname": "PAGE_NAME",
      "signature": "PAGE_NAME = \"walkthrough.html\"",
-     "startLine": 32,
+     "startLine": 33,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -11845,21 +11857,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::build::function",
-       "line": 216,
+       "line": 217,
        "name": "build"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::page_path::function",
-       "line": 53,
+       "line": 54,
        "name": "page_path"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::status::function",
-       "line": 335,
+       "line": 340,
        "name": "status"
       }
      ],
@@ -11874,7 +11886,7 @@
       "+    return json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True) + \"\\n\""
      ],
      "change": "added",
-     "endLine": 37,
+     "endLine": 38,
      "hash": "ba25e54516e54794",
      "id": "cli/the_loop/walkthrough/build.py::dump::function",
      "kind": "function",
@@ -11882,7 +11894,7 @@
      "name": "dump",
      "qualname": "dump",
      "signature": "def dump(data: Any) -> str",
-     "startLine": 35,
+     "startLine": 36,
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_change.py",
@@ -11901,7 +11913,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::build::function",
-       "line": 222,
+       "line": 223,
        "name": "build"
       }
      ],
@@ -11919,7 +11931,7 @@
       "+    return loaded if isinstance(loaded, dict) else None"
      ],
      "change": "added",
-     "endLine": 45,
+     "endLine": 46,
      "hash": "f01768ff5526f383",
      "id": "cli/the_loop/walkthrough/build.py::load_json::function",
      "kind": "function",
@@ -11927,7 +11939,7 @@
      "name": "load_json",
      "qualname": "load_json",
      "signature": "def load_json(path: Path) -> Optional[Dict[str, Any]]",
-     "startLine": 40,
+     "startLine": 41,
      "tests": [
       {
        "file": "cli/tests/test_pdlc_e2e/runner.py",
@@ -11960,21 +11972,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::build::function",
-       "line": 179,
+       "line": 180,
        "name": "build"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::load_sources::function",
-       "line": 111,
+       "line": 112,
        "name": "load_sources"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::status::function",
-       "line": 298,
+       "line": 301,
        "name": "status"
       },
       {
@@ -12015,7 +12027,7 @@
       "+    return spec_dir / \"walkthrough\""
      ],
      "change": "added",
-     "endLine": 49,
+     "endLine": 50,
      "hash": "2bb0e468527d5b38",
      "id": "cli/the_loop/walkthrough/build.py::walkthrough_dir::function",
      "kind": "function",
@@ -12023,7 +12035,7 @@
      "name": "walkthrough_dir",
      "qualname": "walkthrough_dir",
      "signature": "def walkthrough_dir(spec_dir: Path) -> Path",
-     "startLine": 48,
+     "startLine": 49,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -12031,7 +12043,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::page_path::function",
-       "line": 53,
+       "line": 54,
        "name": "page_path"
       },
       {
@@ -12052,7 +12064,7 @@
       "+    return walkthrough_dir(spec_dir) / PAGE_NAME"
      ],
      "change": "added",
-     "endLine": 53,
+     "endLine": 54,
      "hash": "bdedf3aa4d9e7429",
      "id": "cli/the_loop/walkthrough/build.py::page_path::function",
      "kind": "function",
@@ -12060,7 +12072,7 @@
      "name": "page_path",
      "qualname": "page_path",
      "signature": "def page_path(spec_dir: Path) -> Path",
-     "startLine": 52,
+     "startLine": 53,
      "tests": [],
      "testsMore": 0,
      "usedBy": [],
@@ -12070,7 +12082,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::walkthrough_dir::function",
-       "line": 48,
+       "line": 49,
        "name": "walkthrough_dir"
       }
      ],
@@ -12086,7 +12098,7 @@
       "+    return safe or \"change\""
      ],
      "change": "added",
-     "endLine": 61,
+     "endLine": 62,
      "hash": "101a53372faf2e71",
      "id": "cli/the_loop/walkthrough/build.py::key_for::function",
      "kind": "function",
@@ -12094,7 +12106,7 @@
      "name": "key_for",
      "qualname": "key_for",
      "signature": "def key_for(number: Optional[int], label: str = \"\") -> str",
-     "startLine": 56,
+     "startLine": 57,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -12150,7 +12162,7 @@
       "+        }"
      ],
      "change": "added",
-     "endLine": 92,
+     "endLine": 93,
      "hash": "de551efc2f58a2e0",
      "id": "cli/the_loop/walkthrough/build.py::BuildResult::class",
      "kind": "class",
@@ -12161,7 +12173,7 @@
      "name": "BuildResult",
      "qualname": "BuildResult",
      "signature": "@dataclass class BuildResult",
-     "startLine": 64,
+     "startLine": 65,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -12176,7 +12188,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::build::function",
-       "line": 158,
+       "line": 159,
        "name": "build"
       },
       {
@@ -12205,7 +12217,7 @@
       "+        return not self.missing and not self.stale"
      ],
      "change": "added",
-     "endLine": 78,
+     "endLine": 79,
      "hash": "7d754892e14f89d7",
      "id": "cli/the_loop/walkthrough/build.py::BuildResult.complete::method",
      "kind": "method",
@@ -12213,7 +12225,7 @@
      "name": "complete",
      "qualname": "BuildResult.complete",
      "signature": "@property def complete(self) -> bool",
-     "startLine": 76,
+     "startLine": 77,
      "tests": [
       {
        "file": "cli/tests/test_pdlc_e2e/runner.py",
@@ -12256,7 +12268,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::BuildResult.as_dict::method",
-       "line": 90,
+       "line": 91,
        "name": "BuildResult.as_dict"
       }
      ],
@@ -12281,7 +12293,7 @@
       "+        }"
      ],
      "change": "added",
-     "endLine": 92,
+     "endLine": 93,
      "hash": "c3ab1553a1e7bc15",
      "id": "cli/the_loop/walkthrough/build.py::BuildResult.as_dict::method",
      "kind": "method",
@@ -12289,7 +12301,7 @@
      "name": "as_dict",
      "qualname": "BuildResult.as_dict",
      "signature": "def as_dict(self) -> Dict[str, Any]",
-     "startLine": 80,
+     "startLine": 81,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -12317,7 +12329,7 @@
       "+    return str(pr.get(\"label\") or key)"
      ],
      "change": "added",
-     "endLine": 102,
+     "endLine": 103,
      "hash": "c27e210570ec9172",
      "id": "cli/the_loop/walkthrough/build.py::_label::function",
      "kind": "function",
@@ -12325,7 +12337,7 @@
      "name": "_label",
      "qualname": "_label",
      "signature": "def _label(model: Mapping[str, Any], key: str) -> str",
-     "startLine": 95,
+     "startLine": 96,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -12333,14 +12345,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::build::function",
-       "line": 201,
+       "line": 202,
        "name": "build"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::load_sources::function",
-       "line": 124,
+       "line": 125,
        "name": "load_sources"
       }
      ],
@@ -12381,7 +12393,7 @@
       "+    return sources"
      ],
      "change": "added",
-     "endLine": 133,
+     "endLine": 134,
      "hash": "3bc025bf8890ad6d",
      "id": "cli/the_loop/walkthrough/build.py::load_sources::function",
      "kind": "function",
@@ -12389,7 +12401,7 @@
      "name": "load_sources",
      "qualname": "load_sources",
      "signature": "def load_sources( directory: Path, states: Optional[Mapping[str, str]] = None ) -> List[Dict[str, Any]]",
-     "startLine": 105,
+     "startLine": 106,
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_render.py",
@@ -12408,14 +12420,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::build::function",
-       "line": 198,
+       "line": 199,
        "name": "build"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::status::function",
-       "line": 337,
+       "line": 342,
        "name": "status"
       },
       {
@@ -12432,14 +12444,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::load_json::function",
-       "line": 40,
+       "line": 41,
        "name": "load_json"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::_label::function",
-       "line": 95,
+       "line": 96,
        "name": "_label"
       }
      ],
@@ -12458,7 +12470,7 @@
       "+    wrote.append(str(path))"
      ],
      "change": "added",
-     "endLine": 144,
+     "endLine": 145,
      "hash": "b4392893eed1c76e",
      "id": "cli/the_loop/walkthrough/build.py::_write::function",
      "kind": "function",
@@ -12466,7 +12478,7 @@
      "name": "_write",
      "qualname": "_write",
      "signature": "def _write(path: Path, text: str, wrote: List[str]) -> None",
-     "startLine": 136,
+     "startLine": 137,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -12474,7 +12486,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::build::function",
-       "line": 222,
+       "line": 223,
        "name": "build"
       }
      ],
@@ -12564,7 +12576,7 @@
       "+    return result"
      ],
      "change": "added",
-     "endLine": 224,
+     "endLine": 225,
      "hash": "1d0dbc53d2ce65ab",
      "id": "cli/the_loop/walkthrough/build.py::build::function",
      "kind": "function",
@@ -12572,7 +12584,7 @@
      "name": "build",
      "qualname": "build",
      "signature": "def build( repo: str, base: str, head: str, out_dir: Path, *, key: str, work_item: str = \"\", pull_request: Optional[Dict[str, Any]] = None, exclude: Sequence[str] = (), states: Optional[Mapping[str, str]] = None, ) -> BuildResult",
-     "startLine": 147,
+     "startLine": 148,
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_abuse.py",
@@ -12649,42 +12661,42 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::dump::function",
-       "line": 35,
+       "line": 36,
        "name": "dump"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::load_json::function",
-       "line": 40,
+       "line": 41,
        "name": "load_json"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::BuildResult::class",
-       "line": 64,
+       "line": 65,
        "name": "BuildResult"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::_label::function",
-       "line": 95,
+       "line": 96,
        "name": "_label"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::load_sources::function",
-       "line": 105,
+       "line": 106,
        "name": "load_sources"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::_write::function",
-       "line": 136,
+       "line": 137,
        "name": "_write"
       },
       {
@@ -12768,7 +12780,7 @@
       "+        }"
      ],
      "change": "added",
-     "endLine": 258,
+     "endLine": 259,
      "hash": "03ec6ad0b102aa7d",
      "id": "cli/the_loop/walkthrough/build.py::Stale::class",
      "kind": "class",
@@ -12780,7 +12792,7 @@
      "name": "Stale",
      "qualname": "Stale",
      "signature": "@dataclass class Stale",
-     "startLine": 227,
+     "startLine": 228,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -12788,7 +12800,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::status::function",
-       "line": 271,
+       "line": 272,
        "name": "status"
       },
       {
@@ -12817,7 +12829,7 @@
       "+        return not self.reasons and not self.counts"
      ],
      "change": "added",
-     "endLine": 243,
+     "endLine": 244,
      "hash": "9c70b8f58693847d",
      "id": "cli/the_loop/walkthrough/build.py::Stale.current::method",
      "kind": "method",
@@ -12825,7 +12837,7 @@
      "name": "current",
      "qualname": "Stale.current",
      "signature": "@property def current(self) -> bool",
-     "startLine": 241,
+     "startLine": 242,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -12833,14 +12845,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::Stale.as_dict::method",
-       "line": 252,
+       "line": 253,
        "name": "Stale.as_dict"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::status::function",
-       "line": 333,
+       "line": 338,
        "name": "status"
       }
      ],
@@ -12855,7 +12867,7 @@
       "+        return self.reasons + self.counts"
      ],
      "change": "added",
-     "endLine": 247,
+     "endLine": 248,
      "hash": "39a4be5fb5550317",
      "id": "cli/the_loop/walkthrough/build.py::Stale.all_reasons::method",
      "kind": "method",
@@ -12863,7 +12875,7 @@
      "name": "all_reasons",
      "qualname": "Stale.all_reasons",
      "signature": "@property def all_reasons(self) -> List[str]",
-     "startLine": 245,
+     "startLine": 246,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -12871,7 +12883,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::Stale.as_dict::method",
-       "line": 255,
+       "line": 256,
        "name": "Stale.as_dict"
       }
      ],
@@ -12893,7 +12905,7 @@
       "+        }"
      ],
      "change": "added",
-     "endLine": 258,
+     "endLine": 259,
      "hash": "3b68189ab750268c",
      "id": "cli/the_loop/walkthrough/build.py::Stale.as_dict::method",
      "kind": "method",
@@ -12901,7 +12913,7 @@
      "name": "as_dict",
      "qualname": "Stale.as_dict",
      "signature": "def as_dict(self) -> Dict[str, Any]",
-     "startLine": 249,
+     "startLine": 250,
      "tests": [],
      "testsMore": 0,
      "usedBy": [],
@@ -12942,7 +12954,9 @@
       "+            changed = git.changed(base_sha, head_sha)",
       "+            digest = code_digest(changed, exclude)",
       "+        except GitError as exc:",
-      "+            report.reasons.append(f\"the pull request's head cannot be read: {exc}\")",
+      "+            report.reasons.append(",
+      "+                strings.t(\"walkthrough.reason.head-unreadable\", error=exc)",
+      "+            )",
       "+            return report",
       "+        if not any(is_code_path(f.path, exclude) for f in changed):",
       "+            # Nothing to walk through: no tab, the gate passes. Unless a model",
@@ -12950,29 +12964,27 @@
       "+            # and passing here would pass a page nobody compared with anything.",
       "+            described = load_json(out_dir / f\"{key}.model.json\") or {}",
       "+            if any(described.get(k) for k in (\"modules\", \"tests\", \"otherFiles\")):",
-      "+                report.reasons.append(",
-      "+                    \"the page describes code this checkout does not hold\"",
-      "+                )",
+      "+                report.reasons.append(strings.t(\"walkthrough.reason.other-checkout\"))",
       "+                return report",
       "+            report.no_code = True",
       "+            return report",
       "+    model = load_json(out_dir / f\"{key}.model.json\")",
       "+    if model is None:",
       "+        report.built = False",
-      "+        report.reasons.append(\"no walkthrough has been built\")",
+      "+        report.reasons.append(strings.t(\"walkthrough.reason.not-built\"))",
       "+        return report",
       "+    if not model.get(\"codeDigest\"):",
-      "+        report.reasons.append(\"the model has no code digest\")",
+      "+        report.reasons.append(strings.t(\"walkthrough.reason.no-digest\"))",
       "+        return report",
       "+    if digest is not None and model[\"codeDigest\"] != digest:",
-      "+        report.reasons.append(\"the code changed after the page was built\")",
+      "+        report.reasons.append(strings.t(\"walkthrough.reason.code-changed\"))",
       "+    if model.get(\"templateVersion\") != render.TEMPLATE_VERSION:",
-      "+        report.reasons.append(\"the page was built from an older template\")",
+      "+        report.reasons.append(strings.t(\"walkthrough.reason.old-template\"))",
       "+    notes = load_json(out_dir / f\"{key}.notes.json\") or notes_mod.empty_notes()",
       "+    try:",
       "+        checked = notes_mod.check(model, notes)",
       "+    except notes_mod.Refused as exc:",
-      "+        report.reasons.append(f\"the notes are refused: {exc}\")",
+      "+        report.reasons.append(strings.t(\"walkthrough.reason.notes-refused\", error=exc))",
       "+        return report",
       "+    report.missing, report.stale, report.no_code = (",
       "+        checked[\"missing\"],",
@@ -12980,36 +12992,40 @@
       "+        checked[\"noCode\"],",
       "+    )",
       "+    if checked[\"missing\"]:",
-      "+        report.counts.append(f\"{len(checked['missing'])} explanation(s) missing\")",
+      "+        report.counts.append(",
+      "+            strings.t(\"walkthrough.reason.missing\", count=len(checked[\"missing\"]))",
+      "+        )",
       "+    if checked[\"stale\"]:",
-      "+        report.counts.append(f\"{len(checked['stale'])} explanation(s) stale\")",
+      "+        report.counts.append(",
+      "+            strings.t(\"walkthrough.reason.stale\", count=len(checked[\"stale\"]))",
+      "+        )",
       "+    if not report.current:",
       "+        return report",
       "+    page_file = out_dir / PAGE_NAME",
       "+    try:",
       "+        expected = render.render_page(work_item, load_sources(out_dir, states))",
       "+    except (notes_mod.Refused, render.TemplateRefused) as exc:",
-      "+        report.reasons.append(f\"the page cannot be rendered: {exc}\")",
+      "+        report.reasons.append(strings.t(\"walkthrough.reason.unrenderable\", error=exc))",
       "+        return report",
       "+    try:",
       "+        committed = page_file.read_text(encoding=\"utf-8\")",
       "+    except OSError:",
-      "+        report.reasons.append(\"the page is missing\")",
+      "+        report.reasons.append(strings.t(\"walkthrough.reason.page-missing\"))",
       "+        return report",
       "+    if committed != expected:",
-      "+        report.reasons.append(\"the page does not match its model and notes\")",
+      "+        report.reasons.append(strings.t(\"walkthrough.reason.page-differs\"))",
       "+    return report"
      ],
      "change": "added",
-     "endLine": 348,
-     "hash": "8b1399d5d65df3b9",
+     "endLine": 353,
+     "hash": "0b5e4103254a9999",
      "id": "cli/the_loop/walkthrough/build.py::status::function",
      "kind": "function",
      "members": [],
      "name": "status",
      "qualname": "status",
      "signature": "def status( repo: str, base: str, head: Optional[str], out_dir: Path, *, key: str, work_item: str = \"\", exclude: Sequence[str] = (), states: Optional[Mapping[str, str]] = None, ) -> Stale",
-     "startLine": 261,
+     "startLine": 262,
      "tests": [
       {
        "file": "cli/tests/test_channels_sessionnotes.py",
@@ -13048,21 +13064,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::load_json::function",
-       "line": 40,
+       "line": 41,
        "name": "load_json"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::load_sources::function",
-       "line": 105,
+       "line": 106,
        "name": "load_sources"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::Stale::class",
-       "line": 227,
+       "line": 228,
        "name": "Stale"
       },
       {
@@ -17961,7 +17977,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::status::function",
-       "line": 294,
+       "line": 297,
        "name": "status"
       },
       {
@@ -18024,7 +18040,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::status::function",
-       "line": 290,
+       "line": 291,
        "name": "status"
       },
       {
@@ -18527,7 +18543,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::build::function",
-       "line": 169,
+       "line": 170,
        "name": "build"
       }
      ],
@@ -18810,7 +18826,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::status::function",
-       "line": 291,
+       "line": 292,
        "name": "status"
       },
       {
@@ -19092,14 +19108,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::build::function",
-       "line": 166,
+       "line": 167,
        "name": "build"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::status::function",
-       "line": 286,
+       "line": 287,
        "name": "status"
       },
       {
@@ -19365,14 +19381,14 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::build::function",
-       "line": 167,
+       "line": 168,
        "name": "build"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::status::function",
-       "line": 287,
+       "line": 288,
        "name": "status"
       },
       {
@@ -19424,14 +19440,14 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::build::function",
-       "line": 168,
+       "line": 169,
        "name": "build"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::status::function",
-       "line": 288,
+       "line": 289,
        "name": "status"
       }
      ],
@@ -19533,7 +19549,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::status::function",
-       "line": 289,
+       "line": 290,
        "name": "status"
       },
       {
@@ -19601,7 +19617,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::build::function",
-       "line": 188,
+       "line": 189,
        "name": "build"
       },
       {
@@ -19980,7 +19996,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::status::function",
-       "line": 321,
+       "line": 322,
        "name": "status"
       },
       {
@@ -20089,21 +20105,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::build::function",
-       "line": 179,
+       "line": 180,
        "name": "build"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::load_sources::function",
-       "line": 119,
+       "line": 120,
        "name": "load_sources"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::status::function",
-       "line": 318,
+       "line": 319,
        "name": "status"
       },
       {
@@ -20269,7 +20285,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::build::function",
-       "line": 195,
+       "line": 196,
        "name": "build"
       }
      ],
@@ -20601,14 +20617,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::build::function",
-       "line": 196,
+       "line": 197,
        "name": "build"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::status::function",
-       "line": 320,
+       "line": 321,
        "name": "status"
       },
       {
@@ -22032,14 +22048,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::build::function",
-       "line": 175,
+       "line": 176,
        "name": "build"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::status::function",
-       "line": 316,
+       "line": 317,
        "name": "status"
       },
       {
@@ -22272,7 +22288,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::status::function",
-       "line": 338,
+       "line": 343,
        "name": "status"
       },
       {
@@ -22971,14 +22987,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::build::function",
-       "line": 210,
+       "line": 211,
        "name": "build"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::status::function",
-       "line": 337,
+       "line": 342,
        "name": "status"
       }
      ],
@@ -25827,7 +25843,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::key_for::function",
-       "line": 56,
+       "line": 57,
        "name": "key_for"
       },
       {
@@ -25866,7 +25882,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::key_for::function",
-       "line": 56,
+       "line": 57,
        "name": "key_for"
       },
       {
@@ -26025,7 +26041,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/build.py",
        "id": "cli/the_loop/walkthrough/build.py::load_json::function",
-       "line": 40,
+       "line": 41,
        "name": "load_json"
       },
       {
