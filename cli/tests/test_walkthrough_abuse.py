@@ -186,3 +186,9 @@ def test_abuse_6_two_keys_in_one_block_never_move_a_line():
     assert masked[0] == " a = 1" and masked[-1] == " z = 2"
     assert "SECRETBODY" not in "\n".join(masked)
     assert all(m == b or "redacted" in m for m, b in zip(masked, block))
+
+
+def test_abuse_2_a_replacement_character_reaches_the_page_as_an_escape():
+    """A page with the bare character is refused where the page is published."""
+    text = render.embed({"line": "caf�.py"})
+    assert "�" not in text and json.loads(text) == {"line": "caf�.py"}

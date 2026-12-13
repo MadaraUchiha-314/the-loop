@@ -84,6 +84,7 @@ def embed(data: Any) -> str:
         text.replace("<", "\\u003c")
         .replace(">", "\\u003e")
         .replace("&", "\\u0026")
+        .replace("\ufffd", "\\ufffd")
         .replace(" ", "\\u2028")
         .replace(" ", "\\u2029")
     )
