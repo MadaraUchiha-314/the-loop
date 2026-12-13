@@ -21,6 +21,7 @@ from .declarations import (
     Declaration,
     body_hash,
     extract,
+    loose_statements,
 )
 from .edges import (
     MAX_USERS,
@@ -142,6 +143,41 @@ def _explained_hash(decl: Declaration, siblings: Iterable[Declaration]) -> str:
     text = b"\n".join(own).decode("utf-8", "replace")
     # Blank lines only separate members: a new method must not change the hash.
     return body_hash("\n".join(line for line in text.split("\n") if line.strip()))
+
+
+def _outside(
+    hunks: Sequence[Tuple[int, int, int, int]],
+    loose_old: Sequence[Tuple[int, int]],
+    loose_new: Sequence[Tuple[int, int]],
+    last_line: int,
+) -> List[Tuple[int, int]]:
+    """The changed lines that are in a statement no declaration holds.
+
+    A file with a changed function can also change code at module level. Those
+    lines have no card, so the file is listed with them.
+    """
+
+    def hit(first: int, count: int, loose: Sequence[Tuple[int, int]]) -> List[int]:
+        return [
+            n
+            for n in range(first, first + count)
+            if any(start <= n <= end for start, end in loose)
+        ]
+
+    found: List[int] = []
+    for old_start, old_count, new_start, new_count in hunks:
+        added = hit(new_start, new_count, loose_new)
+        found.extend(added)
+        # Removed code has no line at the head: it is shown at the line it left.
+        if not added and hit(old_start, old_count, loose_old):
+            found.append(max(1, min(new_start, last_line)))
+    ranges: List[Tuple[int, int]] = []
+    for number in sorted(set(found)):
+        if ranges and number == ranges[-1][1] + 1:
+            ranges[-1] = (ranges[-1][0], number)
+        else:
+            ranges.append((number, number))
+    return ranges
 
 
 def _pair(
@@ -327,6 +363,25 @@ def extract_model(
             if file.status != "modified" or old != new:
                 list_other(file, "no declaration changed")
             continue
+        loose = (
+            _outside(
+                git.hunks(base, head, file.path),
+                loose_statements(old, language, before_list) if old else [],
+                loose_statements(new, language, after_list),
+                new.count(b"\n") + 1,
+            )
+            if new is not None
+            else []
+        )
+        if loose:
+            other.append(
+                {
+                    "path": file.path,
+                    "change": file.status,
+                    "reason": "code changed outside any declaration",
+                    "ranges": [list(r) for r in loose],
+                }
+            )
         declarations = []
         for decl, change, previous in rows:
             changed_decls.append((decl, change, previous))

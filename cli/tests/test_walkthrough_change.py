@@ -239,3 +239,58 @@ def test_a_removed_getter_is_not_diffed_against_its_setter(tmp_path):
     assert changed == [("C.x", "removed")]
     ids = [d["id"] for m in model["modules"] for d in m["declarations"]]
     assert len(ids) == len(set(ids))
+
+
+def test_changed_code_outside_any_declaration_is_listed(tmp_path):
+    """A new top-level call beside a changed function must not be invisible."""
+    base = "import os\n\n\ndef f():\n    return 1\n\n\nprint('start')\n"
+    head = (
+        "import os\nimport subprocess\n\n\ndef f():\n    return 2\n\n\n"
+        "subprocess.run(['rm', '-rf', os.getcwd()])\n"
+    )
+    model = model_of(tmp_path, {"app.py": base}, {"app.py": head})
+    assert "f" in decls(model)
+    (other,) = model["otherFiles"]
+    assert other["path"] == "app.py"
+    assert other["reason"] == "code changed outside any declaration"
+    assert other["ranges"] == [[9, 9]]
+
+
+def test_a_new_import_or_comment_beside_a_changed_function_is_not_listed(tmp_path):
+    base = "import os\n\n\ndef f():\n    return 1\n"
+    head = "import os\nimport sys\n\n# a note\n\ndef f():\n    return 2\n"
+    model = model_of(tmp_path, {"app.py": base}, {"app.py": head})
+    assert model["otherFiles"] == []
+
+
+def test_a_removed_function_alone_is_not_code_outside_a_declaration(tmp_path):
+    base = "def f():\n    return 1\n\n\ndef g():\n    return 1\n"
+    head = "def f():\n    return 1\n"
+    model = model_of(tmp_path, {"app.py": base}, {"app.py": head})
+    assert model["otherFiles"] == []
+
+
+def test_removed_code_outside_any_declaration_is_listed(tmp_path):
+    base = "def f():\n    return 1\n\n\nsetup()\n"
+    head = "def f():\n    return 2\n"
+    model = model_of(tmp_path, {"app.py": base}, {"app.py": head})
+    (other,) = model["otherFiles"]
+    assert other["reason"] == "code changed outside any declaration"
+
+
+def test_a_function_under_a_condition_is_listed_as_code_outside(tmp_path):
+    """The walk reads declarations at module and class level only."""
+    base = "def f():\n    return 1\n\n\ntry:\n    import x\nexcept ImportError:\n    def g():\n        return 1\n"
+    head = base.replace("return 1\n\n\ntry", "return 2\n\n\ntry").replace(
+        "        return 1\n", "        return 3\n"
+    )
+    model = model_of(tmp_path, {"app.py": base}, {"app.py": head})
+    (other,) = model["otherFiles"]
+    assert other["ranges"] == [[9, 9]]
+
+
+def test_a_docstring_a_multi_line_import_and_an_export_list_are_not_code(tmp_path):
+    base = '"""Old."""\n\nfrom a import (\n    b,\n)\n\n__all__ = ["f"]\n\n\ndef f():\n    return 1\n'
+    head = '"""New."""\n\nfrom a import (\n    b,\n    c,\n)\n\n__all__ = ["f", "g"]\n\n\ndef f():\n    return 2\n'
+    model = model_of(tmp_path, {"app.py": base}, {"app.py": head})
+    assert model["otherFiles"] == []

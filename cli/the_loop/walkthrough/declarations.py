@@ -15,7 +15,7 @@ from __future__ import annotations
 import hashlib
 import re
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional, Set
+from typing import Callable, Dict, List, Optional, Sequence, Set
 
 from tree_sitter import Node
 
@@ -28,6 +28,7 @@ __all__ = [
     "body_hash",
     "declaration_at",
     "extract",
+    "loose_statements",
 ]
 
 CALLABLE_KINDS = ("function", "method")
@@ -503,6 +504,37 @@ def extract(
     _WALKS[language](collector, parser.parse(source, language).root_node)
     collector.items.sort(key=lambda d: (d.start_byte, -d.end_byte))
     return collector.items
+
+
+def loose_statements(
+    source: bytes, language: str, declarations: Sequence[Declaration]
+) -> List[tuple]:
+    """Line ranges of the top-level statements that belong to no declaration.
+
+    A call at module level, a guarded block, a declaration nested under a
+    condition: code the walks above give no card. Imports, comments, a package
+    line and a docstring are left out, because they are not behaviour.
+    """
+    found = []
+    for node in parser.parse(source, language).root_node.named_children:
+        kind = node.type
+        if "import" in kind or "comment" in kind or "package" in kind:
+            continue
+        if kind == "expression_statement" and all(
+            child.type in ("string", "concatenated_string")
+            for child in node.named_children
+        ):
+            continue
+        if source[node.start_byte : node.start_byte + 8] == b"__all__ ":
+            # Python's export list: each card already says public or internal.
+            continue
+        if any(
+            d.start_byte < node.end_byte and node.start_byte < d.end_byte
+            for d in declarations
+        ):
+            continue
+        found.append((node.start_point[0] + 1, node.end_point[0] + 1))
+    return found
 
 
 def declaration_at(

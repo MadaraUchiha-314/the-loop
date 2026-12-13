@@ -15,6 +15,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 __all__ = ["ChangedFile", "Git", "GitError"]
 
+_BOTH_RE = re.compile(rb"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
 _HUNK_RE = re.compile(rb"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
 _NULL_SHA = "0" * 40
 
@@ -133,6 +134,14 @@ class Git:
                 if item:
                     found.add(item.decode("utf-8", "surrogateescape").split(":", 1)[1])
         return sorted(found)
+
+    def hunks(self, base: str, head: str, path: str) -> List[Tuple[int, int, int, int]]:
+        """Each hunk of ``path`` as old start, old count, new start, new count."""
+        raw = self.run("diff", "-U0", "--no-renames", base, head, "--", path)
+        return [
+            (int(a), int(b) if b else 1, int(c), int(d) if d else 1)
+            for a, b, c, d in _BOTH_RE.findall(raw)
+        ]
 
     def changed_ranges(self, base: str, head: str, path: str) -> List[Tuple[int, int]]:
         """Line ranges of ``path`` at ``head`` that the change touches."""
