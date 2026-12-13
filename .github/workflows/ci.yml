@@ -63,7 +63,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Install the CLI from wheels only
-        run: python -m pip install --only-binary :all: ./cli pytest
+        run: python -m pip install --only-binary ":all:" ./cli pytest jsonschema httpx
       - name: Run the walkthrough tests
         working-directory: cli
         run: python -m pytest -q -k walkthrough

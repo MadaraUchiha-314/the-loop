@@ -1,0 +1,114 @@
+"""Changed settings of YAML, JSON and TOML files (T1; design: settings)."""
+
+import json
+
+import pytest
+
+from the_loop.walkthrough import settings
+from walkthrough_support import model_of
+
+YAML_BASE = "name: demo\nretries: 3\nnodes:\n  - id: a\n    actor: agent\n  - id: b\n    actor: human\n"
+YAML_HEAD = "nodes:\n  - id: a\n    actor: agent\n    exit: [gate]\n  - id: b\n    actor: human\nretries: 5 # more\nname: demo\n"
+
+CASES = {
+    "c.yaml": (b"retries: 3\nname: x\n", b"name: x\nretries: 5\n"),
+    "c.json": (b'{"retries": 3, "name": "x"}', b'{"name": "x", "retries": 5}'),
+    "c.toml": (b'retries = 3\nname = "x"\n', b'name = "x"\nretries = 5\n'),
+}
+
+
+@pytest.mark.parametrize("path", sorted(CASES))
+def test_a_changed_key_gives_a_setting_with_old_and_new_values(path):
+    base, head = CASES[path]
+    found = settings.diff_settings(path, base, head)
+    assert [(s["name"], s["change"]) for s in found] == [("retries", "modified")]
+    assert found[0]["values"] == [{"path": "retries", "old": "3", "new": "5"}]
+    assert found[0]["id"] == f"{path}::retries::setting"
+
+
+@pytest.mark.parametrize("path", sorted(CASES))
+def test_reordered_keys_and_comments_give_no_setting(path):
+    base, _ = CASES[path]
+    reordered = {
+        "c.yaml": b"# a comment\nname: x\nretries: 3\n",
+        "c.json": b'{"name": "x",\n "retries": 3}',
+        "c.toml": b'# a comment\nname = "x"\nretries = 3\n',
+    }[path]
+    assert settings.diff_settings(path, base, reordered) == []
+
+
+def test_a_named_list_item_is_its_own_setting():
+    found = settings.diff_settings("g.yaml", YAML_BASE.encode(), YAML_HEAD.encode())
+    assert [(s["name"], s["change"]) for s in found] == [
+        ("nodes[a]", "modified"),
+        ("retries", "modified"),
+    ]
+    assert found[0]["values"] == [
+        {"path": "nodes[a].exit[0]", "old": None, "new": "gate"}
+    ]
+
+
+def test_added_and_removed_sections():
+    found = settings.diff_settings("c.yaml", b"a: 1\nb: 2\n", b"b: 2\nc: {x: 1}\n")
+    assert [(s["name"], s["change"]) for s in found] == [
+        ("a", "removed"),
+        ("c", "added"),
+    ]
+
+
+def test_moved_list_items_are_one_order_setting():
+    base = b"steps:\n  - id: a\n  - id: b\n"
+    head = b"steps:\n  - id: b\n  - id: a\n"
+    found = settings.diff_settings("c.yaml", base, head)
+    assert [s["name"] for s in found] == ["steps (order)"]
+
+
+def test_a_section_over_the_limit_is_cut_with_a_count():
+    big = {"deps": dict({"x": 1}, **{f"k{i:03d}": i for i in range(80)})}
+    found = settings.diff_settings(
+        "c.json", b'{"deps": {"x": 1}}', json.dumps(big).encode()
+    )
+    assert len(found[0]["values"]) == settings.MAX_VALUES
+    assert found[0]["moreValues"] == 30
+
+
+def test_a_flat_catalogue_is_one_section():
+    base = {f"msg.{i}": "x" for i in range(20)}
+    head = dict(base, **{"msg.new": "y", "msg.3": "z"})
+    found = settings.diff_settings(
+        "en.json", json.dumps(base).encode(), json.dumps(head).encode()
+    )
+    assert [s["name"] for s in found] == ["(top-level values)"]
+    assert [v["path"] for v in found[0]["values"]] == ["msg.3", "msg.new"]
+
+
+def test_invalid_data_is_a_parse_failure():
+    with pytest.raises(settings.ParseFailure):
+        settings.diff_settings("c.yaml", None, b"a: b: c\n")
+
+
+def test_lock_and_generated_files_are_listed_only():
+    assert settings.listed_only("uv.lock") == "lock file"
+    assert settings.listed_only("web/package-lock.json") == "lock file"
+    assert settings.listed_only("dist/app.min.js") == "generated file"
+    assert settings.listed_only("config.yaml") is None
+
+
+def test_the_model_carries_settings_and_lists_a_lock_file(tmp_path):
+    model = model_of(
+        tmp_path,
+        {"graph.yaml": YAML_BASE, "package-lock.json": '{"a": 1}'},
+        {
+            "graph.yaml": YAML_HEAD,
+            "package-lock.json": '{"a": 2}',
+            "bad.yaml": "a: b: c\n",
+        },
+    )
+    (module,) = model["modules"]
+    assert module["path"] == "graph.yaml" and module["declarations"] == []
+    assert [s["name"] for s in module["settings"]] == ["nodes[a]", "retries"]
+    assert {o["path"]: o["reason"] for o in model["otherFiles"]} == {
+        "bad.yaml": "could not be parsed as data",
+        "package-lock.json": "lock file",
+    }
+    assert model["order"]["byFlow"][-2:] == [s["id"] for s in module["settings"]]

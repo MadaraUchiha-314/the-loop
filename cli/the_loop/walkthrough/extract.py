@@ -1,0 +1,362 @@
+"""Turn one pull request's change into the walkthrough model.
+
+The model is plain data with sorted keys and no timestamp, so the same code
+gives the same bytes (requirement 1.8). It keeps the hierarchy the page shows:
+pull request, module (one file), then that module's declarations or settings
+in source order.
+"""
+
+from __future__ import annotations
+
+import difflib
+import hashlib
+import os
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+
+from . import parser, settings
+from .declarations import (
+    CALLABLE_KINDS,
+    CONTAINER_KINDS,
+    Declaration,
+    body_hash,
+    extract,
+)
+from .edges import MAX_USERS, RepoIndex, is_fixture_path, is_test_path
+from .gitio import ChangedFile, Git
+
+__all__ = ["MODEL_SCHEMA", "code_digest", "extract_model", "is_code_path"]
+
+MODEL_SCHEMA = 1
+_MAX_PARSE_BYTES = 1_000_000
+
+#: Changed files of these types are prose or pictures, never code.
+_NOT_CODE = {
+    ".md", ".mdx", ".rst", ".txt", ".adoc",
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".pdf",
+}  # fmt: skip
+
+
+def is_code_path(path: str, exclude: Sequence[str] = ()) -> bool:
+    """Whether a changed file counts as code for the walkthrough."""
+    normal = path.replace("\\", "/")
+    for prefix in exclude:
+        prefix = prefix.strip("/")
+        if prefix and (normal == prefix or normal.startswith(prefix + "/")):
+            return False
+    return os.path.splitext(normal)[1].lower() not in _NOT_CODE
+
+
+def code_digest(files: Sequence[ChangedFile], exclude: Sequence[str] = ()) -> str:
+    """One hash over the path and content of every changed code file.
+
+    Files under ``exclude`` (the work item's spec folder) are left out, so
+    committing the page does not change the digest.
+    """
+    digest = hashlib.sha256()
+    for file in sorted(files, key=lambda f: f.path):
+        if not is_code_path(file.path, exclude):
+            continue
+        digest.update(file.path.encode("utf-8", "surrogateescape"))
+        digest.update(b"\0")
+        digest.update((file.head_blob or "removed").encode())
+        digest.update(b"\n")
+    return "sha256:" + digest.hexdigest()
+
+
+def _diff_lines(old: Optional[str], new: Optional[str]) -> List[str]:
+    """A whole-body diff: one line each, prefixed ``+``, ``-`` or a space."""
+    before = old.splitlines() if old is not None else []
+    after = new.splitlines() if new is not None else []
+    if old is None:
+        return ["+" + line for line in after]
+    if new is None:
+        return ["-" + line for line in before]
+    lines = []
+    for line in difflib.ndiff(before, after):
+        if line[:1] in "+- ":
+            lines.append(line[0] + line[2:])
+    return lines
+
+
+def _unparsed(source: Optional[bytes]) -> Optional[str]:
+    if source is None:
+        return None
+    if b"\0" in source[:8000]:
+        return "binary file"
+    if len(source) > _MAX_PARSE_BYTES:
+        return "file too large to parse"
+    return None
+
+
+def _user_entry(ref, certainty: str, changed_ids: Set[str]) -> Dict[str, Any]:
+    owner = ref.owner
+    entry: Dict[str, Any] = {
+        "name": owner.qualname if owner is not None else "(module level)",
+        "file": ref.path,
+        "line": ref.line,
+        "certainty": certainty,
+    }
+    if owner is not None and owner.id in changed_ids:
+        entry["id"] = owner.id
+    return entry
+
+
+def extract_model(
+    git: Git,
+    base: str,
+    head: str,
+    *,
+    exclude: Sequence[str] = (),
+    pull_request: Optional[Dict[str, Any]] = None,
+    template_version: int = 1,
+) -> Dict[str, Any]:
+    """The model of the change between two commits of one repository."""
+    changed = [f for f in git.changed(base, head)]
+    code = [f for f in changed if is_code_path(f.path, exclude)]
+
+    specs = []
+    for file in code:
+        if file.base_blob:
+            specs.append(file.base_blob)
+        if file.head_blob:
+            specs.append(file.head_blob)
+    blobs = git.blobs(sorted(set(specs)))
+
+    def content(blob: Optional[str]) -> Optional[bytes]:
+        return blobs.get(blob) if blob else None
+
+    index = RepoIndex(git, head)
+    modules: List[Dict[str, Any]] = []
+    tests: List[Dict[str, Any]] = []
+    other: List[Dict[str, Any]] = []
+    head_decls: Dict[str, Declaration] = {}  # id -> declaration at the head
+    changed_decls: List[Tuple[Declaration, str, Optional[Declaration]]] = []
+    entries: Dict[str, Dict[str, Any]] = {}
+
+    def list_other(file: ChangedFile, reason: str) -> None:
+        ranges = (
+            [] if file.head_blob is None else git.changed_ranges(base, head, file.path)
+        )
+        other.append(
+            {
+                "path": file.path,
+                "change": file.status,
+                "reason": reason,
+                "ranges": [list(r) for r in ranges],
+            }
+        )
+
+    for file in code:
+        old, new = content(file.base_blob), content(file.head_blob)
+        language = parser.language_for(file.path)
+        skip = (
+            settings.listed_only(file.path)
+            or ("test fixture" if is_fixture_path(file.path) else None)
+            or _unparsed(old)
+            or _unparsed(new)
+        )
+        if skip:
+            list_other(file, skip)
+            continue
+        if language is None:
+            if settings.format_for(file.path) is None:
+                list_other(file, "no extractor for this file type")
+                continue
+            try:
+                found = settings.diff_settings(file.path, old, new)
+            except settings.ParseFailure:
+                list_other(file, "could not be parsed as data")
+                continue
+            if found:
+                text_old = old.decode("utf-8", "replace") if old is not None else None
+                text_new = new.decode("utf-8", "replace") if new is not None else None
+                body = [
+                    line
+                    for line in difflib.unified_diff(
+                        (text_old or "").splitlines(),
+                        (text_new or "").splitlines(),
+                        lineterm="",
+                        n=2,
+                    )
+                ][2:]
+                modules.append(
+                    {
+                        "path": file.path,
+                        "language": settings.format_for(file.path),
+                        "change": file.status,
+                        "declarations": [],
+                        "settings": found,
+                        "body": body,
+                    }
+                )
+            continue
+
+        before = (
+            {d.id: d for d in extract(file.path, old, language)}
+            if old is not None
+            else {}
+        )
+        after_list = extract(file.path, new, language) if new is not None else []
+        after = {d.id: d for d in after_list}
+        if new is not None:
+            index.preload({file.path: new})
+        head_decls.update(after)
+        rows: List[Tuple[Declaration, str, Optional[Declaration]]] = []
+        for decl in after_list:
+            previous = before.get(decl.id)
+            if previous is None:
+                rows.append((decl, "added", None))
+            elif previous.text != decl.text:
+                rows.append((decl, "modified", previous))
+        for decl_id, previous in before.items():
+            if decl_id not in after:
+                rows.append((previous, "removed", previous))
+        rows.sort(key=lambda r: (r[1] == "removed", r[0].start_byte, r[0].id))
+
+        if is_test_path(file.path):
+            functions = [
+                {"name": d.qualname, "change": change}
+                for d, change, _ in rows
+                if d.kind in CALLABLE_KINDS
+            ]
+            tests.append(
+                {
+                    "id": f"{file.path}::tests::test",
+                    "path": file.path,
+                    "language": language,
+                    "change": file.status,
+                    "hash": body_hash((new or b"").decode("utf-8", "replace")),
+                    "functions": functions,
+                    "covers": [],
+                }
+            )
+            continue
+        if not rows:
+            if file.status != "modified" or old != new:
+                list_other(file, "no declaration changed")
+            continue
+        declarations = []
+        for decl, change, previous in rows:
+            changed_decls.append((decl, change, previous))
+            entry: Dict[str, Any] = {
+                "id": decl.id,
+                "name": decl.name,
+                "qualname": decl.qualname,
+                "kind": decl.kind,
+                "change": change,
+                "visibility": decl.visibility,
+                "signature": decl.signature,
+                "hash": decl.hash,
+                "startLine": decl.start_line,
+                "endLine": decl.end_line,
+                "body": _diff_lines(
+                    previous.text if previous is not None else None,
+                    None if change == "removed" else decl.text,
+                ),
+                "usedBy": [],
+                "usedByMore": 0,
+                "uses": [],
+                "tests": [],
+                "members": [],
+            }
+            entries[decl.id] = entry
+            declarations.append(entry)
+        modules.append(
+            {
+                "path": file.path,
+                "language": language,
+                "change": file.status,
+                "declarations": declarations,
+                "settings": [],
+            }
+        )
+
+    changed_ids = set(entries)
+    for decl, _, _ in changed_decls:
+        if decl.kind in CONTAINER_KINDS:
+            prefix = decl.qualname + "."
+            entries[decl.id]["members"] = sorted(
+                d.id
+                for d, _, _ in changed_decls
+                if d.path == decl.path and d.qualname.startswith(prefix)
+            )
+
+    # Who uses each changed declaration, across the repository at the head.
+    families: Dict[str, List[Declaration]] = {}
+    for decl, _, _ in changed_decls:
+        families.setdefault(parser.LANGUAGE_FAMILY[decl.language], []).append(decl)
+    test_by_path = {t["path"]: t for t in tests}
+    for family in sorted(families):
+        users = index.users_of(families[family], family)
+        for decl_id in sorted(users):
+            entry = entries[decl_id]
+            merged: Dict[Tuple[str, str], Dict[str, Any]] = {}
+            test_refs: Dict[Tuple[str, str], Dict[str, Any]] = {}
+            for ref, certainty in users[decl_id]:
+                item = _user_entry(ref, certainty, changed_ids)
+                key = (item["file"], item["name"])
+                bucket = test_refs if is_test_path(ref.path) else merged
+                kept = bucket.get(key)
+                if kept is None:
+                    bucket[key] = item
+                else:
+                    kept["line"] = min(kept["line"], item["line"])
+                    if certainty == "resolved":
+                        kept["certainty"] = "resolved"
+                if (
+                    ref.path in test_by_path
+                    and decl_id not in test_by_path[ref.path]["covers"]
+                ):
+                    test_by_path[ref.path]["covers"].append(decl_id)
+            ordered = [merged[k] for k in sorted(merged)]
+            entry["usedBy"] = ordered[:MAX_USERS]
+            entry["usedByMore"] = max(0, len(ordered) - MAX_USERS)
+            listed = [test_refs[k] for k in sorted(test_refs)]
+            entry["tests"] = [
+                {"name": t["name"], "file": t["file"], "line": t["line"]}
+                for t in listed[:MAX_USERS]
+            ]
+            entry["testsMore"] = max(0, len(listed) - MAX_USERS)
+    for test in tests:
+        test["covers"].sort()
+
+    # What each changed declaration calls or uses, one level deep.
+    known: Dict[str, List[Declaration]] = {}
+    for decl, change, _ in changed_decls:
+        if change != "removed":
+            known.setdefault(decl.name, []).append(decl)
+    for decl, change, _ in changed_decls:
+        if change == "removed" or decl.kind not in CALLABLE_KINDS + ("class", "struct"):
+            continue
+        uses = []
+        for target, certainty in index.callees_of(decl, known):
+            item: Dict[str, Any] = {
+                "name": target.qualname,
+                "file": target.path,
+                "line": target.start_line,
+                "certainty": certainty,
+            }
+            if target.id in changed_ids:
+                item["id"] = target.id
+            uses.append(item)
+        uses.sort(key=lambda u: (u["file"], u["line"], u["name"]))
+        entries[decl.id]["uses"] = uses
+
+    modules.sort(key=lambda m: m["path"])
+    tests.sort(key=lambda t: t["path"])
+    other.sort(key=lambda o: o["path"])
+    from .order import orders  # local: order imports nothing from here
+
+    model: Dict[str, Any] = {
+        "schema": MODEL_SCHEMA,
+        "templateVersion": template_version,
+        "pullRequest": pull_request or {},
+        "base": base,
+        "head": head,
+        "codeDigest": code_digest(changed, exclude),
+        "modules": modules,
+        "tests": tests,
+        "otherFiles": other,
+    }
+    model["order"] = orders(model)
+    return model

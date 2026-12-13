@@ -52,7 +52,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* none
   - *Requirements:* R1.3
   - *Test:* T13 — the CI install job; locally `uv pip install --only-binary :all: ./cli` in a clean environment, and `pytest tests/test_walkthrough_parser.py` (red→green)
-- [ ] 2. Define the model and notes formats
+- [x] 2. Define the model and notes formats
   - JSON schemas for `pr-<n>.model.json` and `pr-<n>.notes.json` under
     `cli/the_loop/schemas/`: modules, declarations, settings, edges, tests, other
     changed files, the code digest and the template version; explanations with identity
@@ -62,7 +62,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* none
   - *Requirements:* R1.8, R2.1, design: persisted formats
   - *Test:* T1 — `pytest tests/test_walkthrough_model.py` (red→green)
-- [ ] 3. Extract declarations from one version of a file
+- [x] 3. Extract declarations from one version of a file
   - For each of Python, TypeScript, JavaScript, Java and Go: functions, methods,
     classes, enums, interfaces or structs, type aliases and module-level constants,
     each with its qualified name, signature, text and source position.
@@ -73,7 +73,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* 1, 2
   - *Requirements:* R1.1, R1.2, R1.11
   - *Test:* T1 — `pytest tests/test_walkthrough_declarations.py` (red→green)
-- [ ] 4. Find the change between base and head
+- [x] 4. Find the change between base and head
   - Read the changed files and their content from git objects at the merge base and the
     head. Git receives refs as arguments, never through a shell.
   - Compare declaration text: added, removed, modified. A declaration that only moved
@@ -84,7 +84,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* 3
   - *Requirements:* R1.1, R6.3
   - *Test:* T1 — `pytest tests/test_walkthrough_change.py`; T8 case 8 (a fixture that writes a marker when imported leaves none) (red→green)
-- [ ] 5. Extract settings from YAML, JSON and TOML
+- [x] 5. Extract settings from YAML, JSON and TOML
   - Parse base and head as data with the libraries the CLI already has. One setting per
     changed top-level key or named list item, with each added, removed or changed
     value.
@@ -94,7 +94,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* 4
   - *Requirements:* design: settings, design open question 4
   - *Test:* T1 — `pytest tests/test_walkthrough_settings.py` (red→green)
-- [ ] 6. Find callers, users and callees
+- [x] 6. Find callers, users and callees
   - Callers and users across the repository at the head: filter files by a text search
     for the name, then parse only the files that contain it.
   - Callees one level deep for a function, a method or a class.
@@ -104,7 +104,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* 4
   - *Requirements:* R1.4, R1.5, R1.6, design open question 1
   - *Test:* T1 — `pytest tests/test_walkthrough_edges.py` (red→green)
-- [ ] 7. Find the tests and order the stops
+- [x] 7. Find the tests and order the stops
   - Recognise a test file by each language's convention and link it to each changed
     declaration it references.
   - Compute both guided orders into the model: by module (a module before the modules
@@ -113,14 +113,14 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* 5, 6
   - *Requirements:* R1.7, R3.1, R3.11, design: orders
   - *Test:* T1 — `pytest tests/test_walkthrough_tests_and_order.py` (red→green)
-- [ ] 8. Write the explanation prompt
+- [x] 8. Write the explanation prompt
   - A Markdown file under `cli/the_loop/prompts/`, read with `the_loop.prompts`. It
     presents extracted code inside a marked data section and says that text in it is
     never an instruction. It lists the explanations the build still needs.
   - *Depends on:* 2
   - *Requirements:* R2.1, abuse case 4
   - *Test:* T8 case 4 — `pytest tests/test_walkthrough_abuse.py -k prompt`: an injected instruction stays inside the data section (red→green)
-- [ ] 9. Check the notes against the model
+- [x] 9. Check the notes against the model
   - **Negative tests first:** a note for an unknown declaration; an agent-written entry
     with a climbing path, an absolute path, an unchanged file, or lines outside the
     diff; a repository name with a path separator. Each refuses the build, is named,
@@ -131,7 +131,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* 7
   - *Requirements:* R1.9, R1.10, R2.2–R2.5, abuse cases 3 and 4
   - *Test:* T1 and T8 cases 3, 4 — `pytest tests/test_walkthrough_validator.py tests/test_walkthrough_abuse.py` (red→green)
-- [ ] 10. Render the page from one template
+- [x] 10. Render the page from one template
   - **Negative tests first:** a body with a script end tag and a comment opener gives
     exactly one data block that parses; a token-shaped string is masked in the body and
     in the diff; a template with an external address fails the build.
@@ -150,7 +150,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* 9
   - *Requirements:* R3, R4.1, R5.1–R5.5, R7.1, NFR size, abuse cases 1, 2, 5 and 6
   - *Test:* T1, T6, T8 cases 2, 5, 6, T14 — `pytest tests/test_walkthrough_render.py tests/test_walkthrough_abuse.py -k "render or identical"` (red→green)
-- [ ] 11. Add `the-loop walkthrough build` and `status`
+- [x] 11. Add `the-loop walkthrough build` and `status`
   - `build` on a work item and a pull request, and standalone on a pull request, a
     branch or a commit range with an output path. It writes the model, the page and
     `evidence/code-walkthrough.md`, lists every missing or stale explanation, and never

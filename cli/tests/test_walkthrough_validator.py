@@ -1,0 +1,201 @@
+"""The notes are checked against the model (T1, T8; R1.9, R1.10, R2.1-R2.5)."""
+
+import pytest
+
+from the_loop.walkthrough import notes
+from the_loop.walkthrough.build import build
+from walkthrough_support import commit, make_repo, read_model
+
+BASE = {"app.py": "def f():\n    return 1\n", "run.sh": "one\ntwo\nthree\n"}
+HEAD = {
+    "app.py": "LIMIT = 3\n_HIDDEN = 4\n\n\ndef f():\n    return 2\n",
+    "run.sh": "one\nTWO\nthree\nfour\n",
+}
+
+
+@pytest.fixture
+def built(tmp_path):
+    repo, base, head = make_repo(tmp_path, BASE, HEAD)
+    out = tmp_path / "out"
+    result = build(str(repo), base, head, out, key="pr-1", pull_request={"number": 1})
+    return repo, base, out, result
+
+
+def _write_notes(out, **parts):
+    import json
+
+    data = notes.empty_notes()
+    data.update(parts)
+    (out / "pr-1.notes.json").write_text(json.dumps(data), encoding="utf-8")
+
+
+def _rebuild(built):
+    repo, base, out, _ = built
+    return build(str(repo), base, "HEAD", out, key="pr-1", pull_request={"number": 1})
+
+
+def test_a_first_build_lists_every_explanation_as_missing(built):
+    _, _, out, result = built
+    assert result.missing == [
+        "app.py::LIMIT::constant",
+        "app.py::f::function",
+        "briefing",
+    ]
+    assert result.stale == [] and not result.complete
+    assert (out / "walkthrough.html").exists() and (out / "pr-1.model.json").exists()
+
+
+def test_an_internal_constant_needs_no_explanation(built):
+    _, _, out, result = built
+    model = read_model(out / "pr-1.model.json")
+    assert "app.py::_HIDDEN::constant" not in dict(notes.required(model))
+    assert notes.check(model, notes.empty_notes())["status"][
+        "app.py::_HIDDEN::constant"
+    ] == ("optional")
+
+
+def _complete(out):
+    model = read_model(out / "pr-1.model.json")
+    return {
+        item_id: {"hash": item_hash, "text": f"about {item_id}"}
+        for item_id, item_hash in notes.required(model)
+    }
+
+
+def test_matching_hashes_make_the_build_complete(built):
+    _, _, out, _ = built
+    _write_notes(out, briefing={"card": "What changed."}, explanations=_complete(out))
+    result = _rebuild(built)
+    assert result.complete and result.missing == [] and result.stale == []
+
+
+def test_a_changed_body_makes_its_explanation_stale(built):
+    repo, _, out, _ = built
+    _write_notes(out, briefing={"card": "What changed."}, explanations=_complete(out))
+    commit(repo, {"app.py": HEAD["app.py"].replace("return 2", "return 3")}, "again")
+    result = _rebuild(built)
+    assert result.stale == ["app.py::f::function"]
+    assert result.missing == []
+    page = (out / "walkthrough.html").read_text(encoding="utf-8")
+    assert '"status":"stale"' in page and "about app.py::f::function" not in page
+
+
+def test_a_note_for_an_unknown_declaration_refuses_the_build(built):
+    _, _, out, _ = built
+    before = (out / "walkthrough.html").read_bytes()
+    _write_notes(
+        out, explanations={"app.py::invented::function": {"hash": "x", "text": "y"}}
+    )
+    with pytest.raises(notes.Refused, match="app.py::invented::function"):
+        _rebuild(built)
+    assert (out / "walkthrough.html").read_bytes() == before
+
+
+def test_an_agent_entry_for_an_unparsed_file_is_accepted_and_marked(built):
+    _, _, out, _ = built
+    entry = {
+        "path": "run.sh",
+        "name": "second step",
+        "kind": "section",
+        "startLine": 2,
+        "endLine": 2,
+    }
+    _write_notes(out, entries=[entry])
+    result = _rebuild(built)
+    assert "run.sh::second step::section" in result.missing
+    model = read_model(out / "pr-1.model.json")
+    (stored,) = model["agentEntries"]
+    assert stored["agent"] is True and stored["body"] == ["+TWO"]
+    page = (out / "walkthrough.html").read_text(encoding="utf-8")
+    assert '"agent":true' in page
+
+
+@pytest.mark.parametrize(
+    "entry, reason",
+    [
+        (
+            {
+                "path": "../outside.sh",
+                "name": "n",
+                "kind": "section",
+                "startLine": 1,
+                "endLine": 1,
+            },
+            "leaves the repository",
+        ),
+        (
+            {
+                "path": "/etc/passwd",
+                "name": "n",
+                "kind": "section",
+                "startLine": 1,
+                "endLine": 1,
+            },
+            "absolute",
+        ),
+        (
+            {
+                "path": "README.md",
+                "name": "n",
+                "kind": "section",
+                "startLine": 1,
+                "endLine": 1,
+            },
+            "not a changed file",
+        ),
+        (
+            {
+                "path": "app.py",
+                "name": "n",
+                "kind": "function",
+                "startLine": 1,
+                "endLine": 1,
+            },
+            "already extracts",
+        ),
+        (
+            {
+                "path": "run.sh",
+                "name": "n",
+                "kind": "section",
+                "startLine": 1,
+                "endLine": 1,
+            },
+            "outside the diff",
+        ),
+        (
+            {
+                "path": "run.sh",
+                "name": "n",
+                "kind": "section",
+                "startLine": 3,
+                "endLine": 99,
+            },
+            "outside run.sh",
+        ),
+        (
+            {
+                "path": "run.sh",
+                "name": "n",
+                "kind": "virus",
+                "startLine": 2,
+                "endLine": 2,
+            },
+            "unknown kind",
+        ),
+    ],
+)
+def test_an_entry_outside_the_change_refuses_the_build(built, entry, reason):
+    """Abuse case 3: a path or lines the diff does not contain. No page is written."""
+    _, _, out, _ = built
+    before = (out / "walkthrough.html").read_bytes()
+    _write_notes(out, entries=[entry])
+    with pytest.raises(notes.Refused, match=reason):
+        _rebuild(built)
+    assert (out / "walkthrough.html").read_bytes() == before
+
+
+def test_notes_that_are_not_an_object_are_refused():
+    model = {"modules": [], "tests": [], "otherFiles": []}
+    with pytest.raises(notes.Refused):
+        notes.check(model, {"explanations": ["a"]})

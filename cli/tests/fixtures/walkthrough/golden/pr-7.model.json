@@ -1,0 +1,224 @@
+{
+ "agentEntries": [],
+ "base": "b34c81ace1af5a17eecbf4c8ca104f14120a298c",
+ "codeDigest": "sha256:c9e1931b6907d75d3fea4cc8d2fedaf5392113ad4dbdbd3cc28b7faf1c35a37d",
+ "head": "101957fd41bcbc94f324f0fd9c2113c3c91b645f",
+ "modules": [
+  {
+   "change": "modified",
+   "declarations": [
+    {
+     "body": [
+      "-RATE = 2",
+      "+RATE = 3"
+     ],
+     "change": "modified",
+     "endLine": 3,
+     "hash": "df3598c52a3287e7",
+     "id": "shop/cart.py::RATE::constant",
+     "kind": "constant",
+     "members": [],
+     "name": "RATE",
+     "qualname": "RATE",
+     "signature": "RATE = 3",
+     "startLine": 3,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "shop/cart.py",
+       "id": "shop/cart.py::total::function",
+       "line": 12,
+       "name": "total"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [],
+     "visibility": "public"
+    },
+    {
+     "body": [
+      "+class Mode(Enum):",
+      "+    NET = 'net'",
+      "+    GROSS = 'gross'"
+     ],
+     "change": "added",
+     "endLine": 8,
+     "hash": "09377a0b7a69ab55",
+     "id": "shop/cart.py::Mode::enum",
+     "kind": "enum",
+     "members": [],
+     "name": "Mode",
+     "qualname": "Mode",
+     "signature": "class Mode(Enum)",
+     "startLine": 6,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "shop/cart.py",
+       "id": "shop/cart.py::total::function",
+       "line": 11,
+       "name": "total"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [],
+     "visibility": "public"
+    },
+    {
+     "body": [
+      "-def total(n):",
+      "+def total(n, mode=Mode.NET):",
+      "-    return n * RATE",
+      "+    return _round(n * RATE)"
+     ],
+     "change": "modified",
+     "endLine": 12,
+     "hash": "249ef78d50db3715",
+     "id": "shop/cart.py::total::function",
+     "kind": "function",
+     "members": [],
+     "name": "total",
+     "qualname": "total",
+     "signature": "def total(n, mode=Mode.NET)",
+     "startLine": 11,
+     "tests": [
+      {
+       "file": "tests/test_cart.py",
+       "line": 5,
+       "name": "test_total"
+      }
+     ],
+     "testsMore": 0,
+     "usedBy": [],
+     "usedByMore": 0,
+     "uses": [
+      {
+       "certainty": "resolved",
+       "file": "shop/cart.py",
+       "id": "shop/cart.py::_round::function",
+       "line": 15,
+       "name": "_round"
+      }
+     ],
+     "visibility": "public"
+    },
+    {
+     "body": [
+      "+def _round(value):",
+      "+    return int(value)"
+     ],
+     "change": "added",
+     "endLine": 16,
+     "hash": "cf93ddcfdf74ab0f",
+     "id": "shop/cart.py::_round::function",
+     "kind": "function",
+     "members": [],
+     "name": "_round",
+     "qualname": "_round",
+     "signature": "def _round(value)",
+     "startLine": 15,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "shop/cart.py",
+       "id": "shop/cart.py::total::function",
+       "line": 12,
+       "name": "total"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [],
+     "visibility": "internal"
+    }
+   ],
+   "language": "python",
+   "path": "shop/cart.py",
+   "settings": []
+  },
+  {
+   "body": [
+    "@@ -1,2 +1,2 @@",
+    " currency: EUR",
+    "-retries: 3",
+    "+retries: 5"
+   ],
+   "change": "modified",
+   "declarations": [],
+   "language": "yaml",
+   "path": "shop/config.yaml",
+   "settings": [
+    {
+     "change": "modified",
+     "hash": "de37f3a04415c9db",
+     "id": "shop/config.yaml::retries::setting",
+     "kind": "setting",
+     "moreValues": 0,
+     "name": "retries",
+     "values": [
+      {
+       "new": "5",
+       "old": "3",
+       "path": "retries"
+      }
+     ],
+     "visibility": "public"
+    }
+   ]
+  }
+ ],
+ "order": {
+  "byFlow": [
+   "shop/cart.py::total::function",
+   "shop/cart.py::_round::function",
+   "shop/cart.py::RATE::constant",
+   "shop/cart.py::Mode::enum",
+   "shop/config.yaml::retries::setting"
+  ],
+  "byModule": [
+   "shop/cart.py",
+   "shop/config.yaml"
+  ]
+ },
+ "otherFiles": [
+  {
+   "change": "added",
+   "path": "Makefile",
+   "ranges": [
+    [
+     1,
+     2
+    ]
+   ],
+   "reason": "no extractor for this file type"
+  }
+ ],
+ "pullRequest": {
+  "number": 7
+ },
+ "schema": 1,
+ "templateVersion": 1,
+ "tests": [
+  {
+   "change": "modified",
+   "covers": [
+    "shop/cart.py::total::function"
+   ],
+   "functions": [
+    {
+     "change": "modified",
+     "name": "test_total"
+    }
+   ],
+   "hash": "ce396903478bbbf1",
+   "id": "tests/test_cart.py::tests::test",
+   "language": "python",
+   "path": "tests/test_cart.py"
+  }
+ ]
+}

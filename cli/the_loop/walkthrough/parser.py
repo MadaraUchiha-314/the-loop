@@ -57,35 +57,35 @@ def language_for(path: str) -> Optional[str]:
     return _EXTENSIONS.get(os.path.splitext(path)[1].lower())
 
 
+def _pointer(language: str) -> object:
+    if language == "python":
+        import tree_sitter_python
+
+        return tree_sitter_python.language()
+    if language in ("typescript", "tsx"):
+        import tree_sitter_typescript
+
+        if language == "tsx":
+            return tree_sitter_typescript.language_tsx()
+        return tree_sitter_typescript.language_typescript()
+    if language == "javascript":
+        import tree_sitter_javascript
+
+        return tree_sitter_javascript.language()
+    if language == "java":
+        import tree_sitter_java
+
+        return tree_sitter_java.language()
+    if language == "go":
+        import tree_sitter_go
+
+        return tree_sitter_go.language()
+    raise ValueError(f"no grammar for {language!r}")
+
+
 @lru_cache(maxsize=None)
 def _parser(language: str) -> Parser:
-    if language == "python":
-        import tree_sitter_python as grammar
-
-        pointer = grammar.language()
-    elif language == "typescript":
-        import tree_sitter_typescript as grammar
-
-        pointer = grammar.language_typescript()
-    elif language == "tsx":
-        import tree_sitter_typescript as grammar
-
-        pointer = grammar.language_tsx()
-    elif language == "javascript":
-        import tree_sitter_javascript as grammar
-
-        pointer = grammar.language()
-    elif language == "java":
-        import tree_sitter_java as grammar
-
-        pointer = grammar.language()
-    elif language == "go":
-        import tree_sitter_go as grammar
-
-        pointer = grammar.language()
-    else:
-        raise ValueError(f"no grammar for {language!r}")
-    return Parser(Language(pointer))
+    return Parser(Language(_pointer(language)))
 
 
 def parse(source: bytes, language: str) -> Tree:

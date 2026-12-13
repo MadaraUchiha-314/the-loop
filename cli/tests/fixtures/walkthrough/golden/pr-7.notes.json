@@ -1,0 +1,42 @@
+{
+ "briefing": {
+  "card": "The cart rounds its total. Start at total.",
+  "decisions": [
+   "Rounding is truncation."
+  ],
+  "effort": {
+   "reason": "One module.",
+   "score": 2
+  },
+  "evidence": [
+   "evidence/tests.md"
+  ],
+  "questions": []
+ },
+ "delivers": "Totals are rounded and can be net or gross.",
+ "entries": [],
+ "explanations": {
+  "shop/cart.py::Mode::enum": {
+   "hash": "09377a0b7a69ab55",
+   "text": "Explains Mode."
+  },
+  "shop/cart.py::RATE::constant": {
+   "hash": "df3598c52a3287e7",
+   "text": "Explains RATE."
+  },
+  "shop/cart.py::_round::function": {
+   "hash": "cf93ddcfdf74ab0f",
+   "text": "Explains _round."
+  },
+  "shop/cart.py::total::function": {
+   "hash": "249ef78d50db3715",
+   "text": "Explains total."
+  },
+  "tests/test_cart.py::tests::test": {
+   "hash": "ce396903478bbbf1",
+   "text": "Explains tests."
+  }
+ },
+ "schema": 1,
+ "title": "Cart rounding"
+}

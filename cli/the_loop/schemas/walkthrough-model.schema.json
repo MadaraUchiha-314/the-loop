@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Code walkthrough model (one pull request)",
+  "description": "Written by `the-loop walkthrough build`. Sorted keys, no timestamp: the same code gives the same bytes.",
+  "type": "object",
+  "required": ["schema", "templateVersion", "base", "head", "codeDigest", "modules", "tests", "otherFiles", "order"],
+  "properties": {
+    "schema": {"const": 1},
+    "templateVersion": {"type": "integer"},
+    "pullRequest": {"type": "object"},
+    "base": {"type": "string"},
+    "head": {"type": "string"},
+    "codeDigest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "modules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "language", "change", "declarations", "settings"],
+        "properties": {
+          "path": {"type": "string"},
+          "change": {"enum": ["added", "modified", "removed"]},
+          "declarations": {"type": "array", "items": {"$ref": "#/$defs/declaration"}},
+          "settings": {"type": "array", "items": {"$ref": "#/$defs/setting"}}
+        }
+      }
+    },
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "path", "change", "hash", "functions", "covers"]
+      }
+    },
+    "otherFiles": {
+      "type": "array",
+      "items": {"type": "object", "required": ["path", "change", "reason", "ranges"]}
+    },
+    "agentEntries": {"type": "array", "items": {"$ref": "#/$defs/declaration"}},
+    "order": {
+      "type": "object",
+      "required": ["byModule", "byFlow"],
+      "properties": {
+        "byModule": {"type": "array", "items": {"type": "string"}},
+        "byFlow": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  },
+  "$defs": {
+    "edge": {
+      "type": "object",
+      "required": ["name", "file", "line", "certainty"],
+      "properties": {
+        "certainty": {"enum": ["resolved", "approximate"]},
+        "id": {"type": "string", "description": "Present when the other end is in this change."}
+      }
+    },
+    "declaration": {
+      "type": "object",
+      "required": ["id", "name", "qualname", "kind", "change", "visibility", "signature", "hash", "body"],
+      "properties": {
+        "kind": {"enum": ["function", "method", "class", "enum", "interface", "struct", "type", "constant", "section"]},
+        "change": {"enum": ["added", "modified", "removed"]},
+        "visibility": {"enum": ["public", "internal"]},
+        "body": {"type": "array", "items": {"type": "string", "pattern": "^[-+ ]"}},
+        "usedBy": {"type": "array", "items": {"$ref": "#/$defs/edge"}},
+        "uses": {"type": "array", "items": {"$ref": "#/$defs/edge"}}
+      }
+    },
+    "setting": {
+      "type": "object",
+      "required": ["id", "name", "kind", "change", "hash", "values", "moreValues"],
+      "properties": {
+        "kind": {"const": "setting"},
+        "values": {
+          "type": "array",
+          "items": {"type": "object", "required": ["path", "old", "new"]}
+        }
+      }
+    }
+  }
+}
