@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
+from .. import strings
 from . import notes as notes_mod
 from . import render
 from .extract import code_digest, extract_model, is_code_path
@@ -289,7 +290,9 @@ def status(
             changed = git.changed(base_sha, head_sha)
             digest = code_digest(changed, exclude)
         except GitError as exc:
-            report.reasons.append(f"the pull request's head cannot be read: {exc}")
+            report.reasons.append(
+                strings.t("walkthrough.reason.head-unreadable", error=exc)
+            )
             return report
         if not any(is_code_path(f.path, exclude) for f in changed):
             # Nothing to walk through: no tab, the gate passes. Unless a model
@@ -297,29 +300,27 @@ def status(
             # and passing here would pass a page nobody compared with anything.
             described = load_json(out_dir / f"{key}.model.json") or {}
             if any(described.get(k) for k in ("modules", "tests", "otherFiles")):
-                report.reasons.append(
-                    "the page describes code this checkout does not hold"
-                )
+                report.reasons.append(strings.t("walkthrough.reason.other-checkout"))
                 return report
             report.no_code = True
             return report
     model = load_json(out_dir / f"{key}.model.json")
     if model is None:
         report.built = False
-        report.reasons.append("no walkthrough has been built")
+        report.reasons.append(strings.t("walkthrough.reason.not-built"))
         return report
     if not model.get("codeDigest"):
-        report.reasons.append("the model has no code digest")
+        report.reasons.append(strings.t("walkthrough.reason.no-digest"))
         return report
     if digest is not None and model["codeDigest"] != digest:
-        report.reasons.append("the code changed after the page was built")
+        report.reasons.append(strings.t("walkthrough.reason.code-changed"))
     if model.get("templateVersion") != render.TEMPLATE_VERSION:
-        report.reasons.append("the page was built from an older template")
+        report.reasons.append(strings.t("walkthrough.reason.old-template"))
     notes = load_json(out_dir / f"{key}.notes.json") or notes_mod.empty_notes()
     try:
         checked = notes_mod.check(model, notes)
     except notes_mod.Refused as exc:
-        report.reasons.append(f"the notes are refused: {exc}")
+        report.reasons.append(strings.t("walkthrough.reason.notes-refused", error=exc))
         return report
     report.missing, report.stale, report.no_code = (
         checked["missing"],
@@ -327,22 +328,26 @@ def status(
         checked["noCode"],
     )
     if checked["missing"]:
-        report.counts.append(f"{len(checked['missing'])} explanation(s) missing")
+        report.counts.append(
+            strings.t("walkthrough.reason.missing", count=len(checked["missing"]))
+        )
     if checked["stale"]:
-        report.counts.append(f"{len(checked['stale'])} explanation(s) stale")
+        report.counts.append(
+            strings.t("walkthrough.reason.stale", count=len(checked["stale"]))
+        )
     if not report.current:
         return report
     page_file = out_dir / PAGE_NAME
     try:
         expected = render.render_page(work_item, load_sources(out_dir, states))
     except (notes_mod.Refused, render.TemplateRefused) as exc:
-        report.reasons.append(f"the page cannot be rendered: {exc}")
+        report.reasons.append(strings.t("walkthrough.reason.unrenderable", error=exc))
         return report
     try:
         committed = page_file.read_text(encoding="utf-8")
     except OSError:
-        report.reasons.append("the page is missing")
+        report.reasons.append(strings.t("walkthrough.reason.page-missing"))
         return report
     if committed != expected:
-        report.reasons.append("the page does not match its model and notes")
+        report.reasons.append(strings.t("walkthrough.reason.page-differs"))
     return report
