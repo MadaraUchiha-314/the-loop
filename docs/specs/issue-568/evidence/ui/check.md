@@ -2,9 +2,9 @@
 
 Run on 2026-12-13 on macOS with Chrome through Playwright, against the page
 `fixture.py` builds, after the page was changed to one stop per source file
-([decision-164](../../../../decisions/decision-164.md)). 134 checks, all ok.
-The run was repeated after the bodies of new code were folded; the output below is
-that run.
+([decision-164](../../../../decisions/decision-164.md)). 144 checks, all ok.
+The run was repeated after the bodies of new code were folded, and again after the
+call diagrams and the new look; the output below is the last run.
 `guided-flow.gif` is assembled from the three frames `flow-frame-1.png` to
 `flow-frame-3.png` that the check writes.
 
@@ -65,6 +65,11 @@ ok   light: the keyboard reaches node
 ok   light: the keyboard reaches link
 ok   light: the keyboard reaches code
 ok   light: the keyboard reaches SUMMARY
+ok   light: a file stop draws the files it calls into
+ok   light: a function's note draws what it calls, once it is in view
+ok   light: each call is a line with a moving dot
+ok   light: a function's note draws who calls it
+ok   light: a node of the diagram opens the stop of that function
 ok   light: an added function shows its header, and its body is folded
 ok   light: a function that existed before keeps its changed lines open
 ok   light: one click opens the body of one added function
@@ -130,6 +135,11 @@ ok   dark: the keyboard reaches node
 ok   dark: the keyboard reaches link
 ok   dark: the keyboard reaches code
 ok   dark: the keyboard reaches SUMMARY
+ok   dark: a file stop draws the files it calls into
+ok   dark: a function's note draws what it calls, once it is in view
+ok   dark: each call is a line with a moving dot
+ok   dark: a function's note draws who calls it
+ok   dark: a node of the diagram opens the stop of that function
 ok   dark: an added function shows its header, and its body is folded
 ok   dark: a function that existed before keeps its changed lines open
 ok   dark: one click opens the body of one added function
@@ -162,6 +172,7 @@ all checks passed
 | The tests stop with one diff open | `tests-light.png` | `tests-dark.png` |
 | By code flow | `by-flow-light.png` | `by-flow-dark.png` |
 | An added function: header shown, body folded | `new-code-interfaces-light.png` | `new-code-interfaces-dark.png` |
+| A function's call diagram, drawn | `call-diagram-light.png` | `call-diagram-dark.png` |
 | Explore mode, internal hidden | `explore-internal-hidden-light.png` | `explore-internal-hidden-dark.png` |
 | Guided mode at 390 px | `guided-mobile.png` | |
 | This pull request's own page | `pr-571-page-briefing.png`, `pr-571-page-stop.png` | |

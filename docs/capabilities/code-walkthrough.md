@@ -103,6 +103,13 @@ flowchart LR
   header and, in Python, its docstring. Its body is folded under a line that counts
   the hidden lines, and one click opens it. One switch, "New code: interfaces / Full",
   opens or folds every such body. Lines added to code that existed before stay open.
+- Each note of a declaration that has callers or callees shows a call diagram: who
+  calls it on the left, the declaration in the middle, what it calls on the right. A
+  file stop shows the same one level up: the files that call into the file and the
+  files it calls. The lines draw in when the diagram comes into view and a dot travels
+  each line in the direction of the call. A node is a link when its target is in the
+  change. A reader who asks the system to reduce motion gets the drawn diagram with no
+  motion. At most five entries show on each side, then a count.
 - All settings and data files share one stop, and all changed test files share one
   stop. A test file's diff is drawn when the reader opens it.
 - The files come **by module** (default) or **by code flow**, which starts at the file

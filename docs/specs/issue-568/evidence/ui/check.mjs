@@ -202,6 +202,22 @@ for (const scheme of ['light', 'dark']) {
   for (const want of ['tab', 'm-guided', 'm-explore', 'o-flow', 'n-full', 'internal', 'next', 'node', 'link', 'code', 'SUMMARY'])
     check(reached.has(want), `${scheme}: the keyboard reaches ${want}`);
 
+  // The call diagram: who calls a function and what it calls, drawn when it comes into view.
+  await tabTo(page, 'PR #7');
+  await stopAt(page, named('shop/cart.py'), 'the stop of shop/cart.py, for the call diagrams');
+  const fileFlow = page.locator('.card > svg.flow');
+  check((await fileFlow.count()) === 1 && /cart\.py[\s\S]*tax\.py/.test(await fileFlow.textContent()), `${scheme}: a file stop draws the files it calls into`);
+  const fnFlow = page.locator('.note[data-item="shop/cart.py::total::function"] svg.flow');
+  await fnFlow.scrollIntoViewIfNeeded(); await page.waitForTimeout(1600);
+  check((await fnFlow.count()) === 1 && /_round[\s\S]*rate_for/.test(await fnFlow.textContent()) && (await fnFlow.evaluate(s => s.classList.contains('in'))),
+    `${scheme}: a function's note draws what it calls, once it is in view`);
+  check((await fnFlow.locator('.wire').count()) === 2 && (await fnFlow.locator('animateMotion').count()) === 2, `${scheme}: each call is a line with a moving dot`);
+  await shot('call-diagram');
+  const roundFlow = page.locator('.note[data-item="shop/cart.py::_round::function"] svg.flow');
+  check(/total[\s\S]*_round/.test(await roundFlow.textContent()), `${scheme}: a function's note draws who calls it`);
+  await fnFlow.getByRole('button', { name: /rate_for/ }).click();
+  check((await text(page, 'h2.name')) === 'shop/tax.py', `${scheme}: a node of the diagram opens the stop of that function`);
+
   // New code shows its interface: the body of an added callable is folded.
   await tabTo(page, 'PR #7');
   await stopAt(page, named('shop/cart.py'), 'the stop of shop/cart.py, for the bodies of new code');

@@ -33,7 +33,7 @@ __all__ = [
 
 #: Bump when the template's structure changes: a page built from an older
 #: template is then stale.
-TEMPLATE_VERSION = 3
+TEMPLATE_VERSION = 4
 #: Above this the page leaves out diffs, test files first, and says so.
 MAX_PAGE_BYTES = 4 * 1024 * 1024
 #: A longer diff line (minified code, an embedded blob) is cut on the page.

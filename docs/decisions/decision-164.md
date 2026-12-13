@@ -62,6 +62,14 @@ keeps its own lines open, because its fields and values are its interface; its n
 methods fold. The model records the last line of each callable's interface
 (`headLine`); the explanations do not change.
 
+The author also asked for an animated view of who calls a function and what it calls,
+whenever a module or a function is in view, and for a modern, minimal look. So each
+note and each file stop draws a call diagram from the callers and callees the model
+already holds, as inline SVG with CSS transitions and one SVG motion element per line.
+The page still loads nothing. The folded lists of callers, callees and tests stay
+under the diagram, because the diagram shows at most five entries a side. The look is
+a new style sheet in the same template; the structure of the page does not change.
+
 ## Consequences
 
 - The model is about twice as large, because it holds each file's diff and marks as
