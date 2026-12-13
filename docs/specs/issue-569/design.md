@@ -39,7 +39,7 @@ that departs from the ticket: repair in place instead of rebuild.
   | Path | Holds | Lifetime |
   |---|---|---|
   | `<root>/.locks/<destination relative to root>.lock` | an empty lock file per clone destination | kept; never removed |
-  | `<root>/.clone-staging/<destination relative to root>/` | a clone in progress | gone after the rename, or removed on failure and by the next caller |
+  | `<root>/.clone-staging/<destination relative to root>/` | one directory per clone attempt | emptied after the attempt, and by the next caller |
 
   The existing layout (`<host>/<owner>/<repo>`, `.worktrees/`, `.work-items/`)
   is unchanged.
@@ -82,10 +82,11 @@ Why this arrangement:
   too, because concurrent fetches into one repository contend on git's ref locks.
 - **The lock is keyed by destination, not by repository.** Two repositories never
   share a lock (Requirement 1.3), and the same helper serves both strategies.
-- **Staging is a fixed path per destination.** The lock guarantees one writer, so
-  no per-process suffix is needed. A staging directory found on entry can only be
-  left over from a dead process, so the holder removes it before cloning
-  (Requirement 2.3).
+- **Staging is a folder per destination, with a fresh directory per attempt.**
+  Anything found in the folder on entry is left over from a dead process, so
+  the holder removes it before cloning (Requirement 2.3). The lock dies with
+  its process but a `git clone` it started may live on; a directory per attempt
+  keeps such an orphan from sharing a directory with the next attempt.
 - **Rename is the commit point.** Staging and destination are on the same
   filesystem, so the rename is atomic: the destination is absent or complete
   (Requirement 2.1).
@@ -160,7 +161,7 @@ N/A. No user-facing surface.
 
   | Abuse case (bugfix.md) | Mechanism | Negative test |
   |---|---|---|
-  | 1. Files only inside the root | Paths derived from the destination relative to the root; a destination outside the root is refused | a destination outside the root raises |
+  | 1. Files only inside the root | Paths derived from the destination relative to the root; a destination, lock or staging path that leaves the root is refused, also when a symlinked parent leads out | a destination outside the root raises; a symlinked staging parent raises and the directory it points at is untouched |
   | 2. Delete only our own unfinished clone | The only directory removed is the staging path; repair runs no delete | a failed clone leaves the destination absent and a sibling repository intact; a repair leaves a worktree's uncommitted file in place |
   | 3. No permanent block, no stale lock | Bounded wait; kernel-released `flock` | a held lock makes a second caller raise after its timeout; a lock file left by a finished holder does not block |
 

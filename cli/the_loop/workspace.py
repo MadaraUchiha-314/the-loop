@@ -261,6 +261,15 @@ class Workspace:
             rel = None
         if rel is None or ".." in rel.parts or not rel.parts:
             raise WorkspaceError(f"clone destination {dest} is outside {self.root}")
+        # A symlinked parent passes the lexical check and still leads elsewhere.
+        root = self.root.resolve()
+        for path in (
+            dest,
+            self.root / ".locks" / rel,
+            self.root / ".clone-staging" / rel,
+        ):
+            if not path.resolve().is_relative_to(root):
+                raise WorkspaceError(f"{path} resolves outside {self.root}")
         return rel
 
     @contextmanager

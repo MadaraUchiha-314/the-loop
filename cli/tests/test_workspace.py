@@ -1199,3 +1199,19 @@ def test_each_clone_attempt_stages_in_its_own_directory(tmp_path, monkeypatch):
     first, second = (Path(args[-1]) for args in clones)
     assert first != second
     assert first.parent == second.parent == ws.root / ".clone-staging" / bad.rel_path
+
+
+def test_symlinked_staging_parent_outside_root_is_refused(tmp_path):
+    """Requirement: issue-569 abuse cases 1, 2 — a symlink cannot aim the staging removal outside."""
+    bare = make_origin(tmp_path)
+    ws = Workspace(tmp_path / "root")
+    target = target_for(bare)
+    victim = tmp_path / "elsewhere" / "octo" / "repo"
+    victim.mkdir(parents=True)
+    (victim / "keep.txt").write_text("not ours\n")
+    (ws.root / ".clone-staging").mkdir(parents=True)
+    (ws.root / ".clone-staging" / "github.com").symlink_to(tmp_path / "elsewhere")
+    with pytest.raises(WorkspaceError, match="outside"):
+        ws.ensure_clone(target)
+    assert (victim / "keep.txt").is_file()
+    assert not ws.repo_dir(target).exists()
