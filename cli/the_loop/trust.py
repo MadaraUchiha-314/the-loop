@@ -252,6 +252,10 @@ def repository_root(cwd: str, *, linked_only: bool = False) -> str:
                 # worktree (`…/worktrees/<n>/modules/<m>`) is its own root.
                 parts = gitdir.parts
                 if parts[-3:-1] == (".git", "worktrees"):
+                    # A stale entry names nothing. Codex's form answers from
+                    # the text alone, as it always has.
+                    if not linked_only and not gitdir.is_dir():
+                        return ""
                     return os.path.normpath(str(Path(*parts[:-3])) or os.sep)
                 return "" if linked_only else str(directory)
     except (OSError, ValueError, RuntimeError):  # unreadable, undecodable, a loop
@@ -434,8 +438,7 @@ class ClaudeTrustStore:
         The root is known by its real path. When ``cwd`` reaches the same
         directory through a symlink, that name is a key too — the same
         directory twice, like :meth:`project_keys`, never a wider one. Empty
-        when ``cwd`` is in no repository or the root holds no ``.git`` (a stale
-        entry must not trust whatever sits at that path), and when the root is ``/`` or the home directory: trusting those would
+        when ``cwd`` is in no repository, and when the root is ``/`` or the home directory: trusting those would
         blanket-trust the machine.
         """
         root = repository_root(cwd)
@@ -457,8 +460,6 @@ class ClaudeTrustStore:
                 cwd,
                 root,
             )
-            return []
-        if not os.path.exists(os.path.join(root, ".git")):
             return []
         return keys
 

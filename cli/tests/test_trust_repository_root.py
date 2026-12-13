@@ -239,6 +239,7 @@ def test_guard_a_directory_outside_any_repository_is_unchanged(tmp_path, fake_ho
         "gitdir: {tmp}/gone/.git/worktrees/slug\n",
         # a stale entry under a directory that does exist must not trust it
         "gitdir: {tmp}/.git/worktrees/missing\n",
+        "gitdir: {clone}/.git/worktrees/missing\n",
         "gitdir: loop/x\n",
         b"\xff\xfe",
     ],
@@ -246,18 +247,19 @@ def test_guard_a_directory_outside_any_repository_is_unchanged(tmp_path, fake_ho
         "malformed",
         "main-worktree-gone",
         "metadata-gone",
+        "metadata-gone-in-a-real-repository",
         "symlink-loop",
         "undecodable",
     ],
 )
 def test_guard_broken_git_metadata_is_unchanged(layout, tmp_path, fake_home, content):
     """3.2 — a `.git` file that names nothing usable trusts nothing extra."""
-    _, _, worktree = layout
+    _, clone, worktree = layout
     (worktree / "loop").symlink_to("loop")
     if isinstance(content, bytes):
         (worktree / ".git").write_bytes(content)
     else:
-        (worktree / ".git").write_text(content.format(tmp=tmp_path))
+        (worktree / ".git").write_text(content.format(tmp=tmp_path, clone=clone))
 
     assert store_for(fake_home).trust(str(worktree)).ok
     assert list(projects_of(fake_home)) == [str(worktree)]
