@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-568",
-  "currentNode": "requirements-approval",
+  "currentNode": "design",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -53,8 +53,16 @@
     },
     "requirements-approval": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "approved",
       "enteredAt": "2026-12-12T19:52:48+00:00",
+      "exitedAt": "2026-12-13T03:11:00+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "design": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-13T03:11:00+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -289,11 +297,7 @@
     }
   },
   "forced": [],
-  "parked": {
-    "node": "requirements-approval",
-    "reason": "awaiting a human",
-    "since": "2026-12-12T19:52:48+00:00"
-  },
+  "parked": null,
   "completions": {
     "brainstorming": {
       "at": "2026-12-11T07:39:32+00:00",
@@ -355,6 +359,6 @@
     }
   ],
   "loop": "pdlc-work-item-loop",
-  "phase": "requirements-definition",
+  "phase": "design",
   "claudeDoc": true
 }
