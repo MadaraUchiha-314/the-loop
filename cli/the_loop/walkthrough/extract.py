@@ -233,6 +233,10 @@ def extract_model(
                         "body": body,
                     }
                 )
+            elif old != new:
+                # A comment or a layout change: no setting to explain, but the
+                # file did change and the reviewer is told so.
+                list_other(file, "no setting changed")
             continue
 
         before = (

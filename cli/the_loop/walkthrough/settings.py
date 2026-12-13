@@ -40,6 +40,8 @@ _FLAT_SECTION = "(top-level values)"
 #: The one section of a file that was added or removed as a whole.
 _WHOLE_FILE = "(whole file)"
 _FLAT_KEYS = 8
+#: The most values one data file may hold, aliases expanded.
+_MAX_NODES = 500_000
 _MISSING = object()
 
 
@@ -68,7 +70,8 @@ def _load(source: bytes, fmt: str) -> Any:
             return json.loads(text) if text.strip() else None
         if fmt == "toml":
             return _toml.loads(text)
-        documents = [_plain_keys(d) for d in yaml.safe_load_all(text)]
+        budget = [_MAX_NODES]
+        documents = [_plain_keys(d, budget) for d in yaml.safe_load_all(text)]
         if not documents:
             return None
         return documents[0] if len(documents) == 1 else documents
@@ -121,7 +124,7 @@ def _sections(data: Any) -> Dict[str, Any]:
     return sections
 
 
-def _leaves(value: Any, path: str, out: Dict[str, str]) -> None:
+def _leaves(value: Any, path: str, out: Dict[str, Any]) -> None:
     if isinstance(value, dict) and value:
         for key in value:
             _leaves(value[key], f"{path}.{key}" if path else str(key), out)
@@ -129,16 +132,21 @@ def _leaves(value: Any, path: str, out: Dict[str, str]) -> None:
         for i, item in enumerate(value):
             _leaves(item, f"{path}[{i}]", out)
     else:
-        out[path] = (
-            value
-            if isinstance(value, str)
-            else json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
-        )
+        out[path] = value
+
+
+def _shown(value: Any, quoted: bool) -> Optional[str]:
+    """A value as the page shows it. Text is shown bare unless ``quoted``."""
+    if value is _MISSING:
+        return None
+    if isinstance(value, str) and not quoted:
+        return value
+    return _canonical(value)
 
 
 def _values(old: Any, new: Any, section: str) -> List[Dict[str, Optional[str]]]:
-    before: Dict[str, str] = {}
-    after: Dict[str, str] = {}
+    before: Dict[str, Any] = {}
+    after: Dict[str, Any] = {}
     prefix = "" if section in (_FLAT_SECTION, _WHOLE_FILE) else section
     if old is not _MISSING:
         _leaves(old, prefix, before)
@@ -146,25 +154,41 @@ def _values(old: Any, new: Any, section: str) -> List[Dict[str, Optional[str]]]:
         _leaves(new, prefix, after)
     changes = []
     for path in sorted(set(before) | set(after)):
-        a, b = before.get(path), after.get(path)
-        if a != b:
-            changes.append({"path": path, "old": a, "new": b})
+        a, b = before.get(path, _MISSING), after.get(path, _MISSING)
+        if (a is _MISSING) != (b is _MISSING) or (
+            a is not _MISSING and _canonical(a) != _canonical(b)
+        ):
+            # `1` and `'1'` read the same: quote the text so the change shows.
+            same = _shown(a, False) == _shown(b, False)
+            changes.append(
+                {"path": path, "old": _shown(a, same), "new": _shown(b, same)}
+            )
     return changes
 
 
-def _plain_keys(value: Any) -> Any:
+def _plain_keys(value: Any, budget: Optional[List[int]] = None) -> Any:
     """The same data with every mapping key as text.
 
     YAML reads the key ``on`` as a boolean and ``1`` as a number, so one mapping
     can hold keys of several types, which cannot be sorted or named in a path.
+
+    The walk also counts values. A YAML alias names one value many times, so a
+    few hundred bytes can stand for millions of values; past ``_MAX_NODES`` the
+    file is refused instead of walked.
     """
+    budget = [_MAX_NODES] if budget is None else budget
+    budget[0] -= 1
+    if budget[0] < 0:
+        raise ParseFailure("too many values")
     if isinstance(value, dict):
         return {
-            (k if isinstance(k, str) else json.dumps(k, default=str)): _plain_keys(v)
+            (k if isinstance(k, str) else json.dumps(k, default=str)): _plain_keys(
+                v, budget
+            )
             for k, v in value.items()
         }
     if isinstance(value, list):
-        return [_plain_keys(v) for v in value]
+        return [_plain_keys(v, budget) for v in value]
     return value
 
 

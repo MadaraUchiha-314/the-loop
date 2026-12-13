@@ -150,3 +150,48 @@ def test_data_kept_with_the_tests_is_listed_not_explained(tmp_path):
     assert {o["path"]: o["reason"] for o in model["otherFiles"]} == {
         "tests/scenarios/a/scenario.yaml": "test data"
     }
+
+
+@pytest.mark.parametrize(
+    "path, old, new, shown",
+    [
+        ("a.yaml", "version: 1\n", "version: '1'\n", ("1", '"1"')),
+        ("a.yaml", "on_: 'true'\n", "on_: true\n", ('"true"', "true")),
+        ("a.json", '{"n": "3"}', '{"n": 3}', ('"3"', "3")),
+        ("a.yaml", "v: null\n", "v: 'null'\n", ("null", '"null"')),
+    ],
+)
+def test_a_value_that_changes_only_its_type_is_a_change(path, old, new, shown):
+    """`1` and `'1'` read the same and are not the same setting."""
+    found = settings.diff_settings(path, old.encode(), new.encode())
+    assert len(found) == 1
+    (value,) = found[0]["values"]
+    assert (value["old"], value["new"]) == shown
+
+
+def test_a_text_value_is_still_shown_without_quotes():
+    found = settings.diff_settings("a.yaml", b"name: old\n", b"name: new\n")
+    assert found[0]["values"] == [{"path": "name", "old": "old", "new": "new"}]
+
+
+def test_yaml_aliases_that_multiply_are_refused_not_walked():
+    """Nine aliases at each of nine levels is 387 million values in 400 bytes."""
+    lines = ["a0: &a0 [x, x, x, x, x, x, x, x, x]"]
+    for n in range(1, 10):
+        refs = ", ".join([f"*a{n - 1}"] * 9)
+        lines.append(f"a{n}: &a{n} [{refs}]")
+    bomb = ("\n".join(lines) + "\n").encode()
+    with pytest.raises(settings.ParseFailure):
+        settings.diff_settings("a.yaml", b"a: 1\n", bomb)
+
+
+def test_a_data_file_changed_only_in_a_comment_is_still_listed(tmp_path):
+    model = model_of(
+        tmp_path,
+        {"conf.yaml": "a: 1\n"},
+        {"conf.yaml": "# why a is 1\na: 1\n"},
+    )
+    assert model["modules"] == []
+    assert [(o["path"], o["reason"]) for o in model["otherFiles"]] == [
+        ("conf.yaml", "no setting changed")
+    ]
