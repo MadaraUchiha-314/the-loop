@@ -105,8 +105,8 @@ _CLAUDE_ARTIFACT_URL = re.compile(
 #: would hold an in-flight item at a gate its author was never offered.
 NOT_OFFERED = "not-offered"
 
-#: The provenance of an inner-loop node the work item's OUTER loop does not walk
-#: (issue-568). A pull request's loop has no `phase-selection` of its own, so a
+#: The provenance of an inner-loop node the work item's OUTER loop does not
+#: walk. A pull request's loop has no `phase-selection` of its own, so a
 #: phase its author unticked for the work item — or was never offered — must
 #: not come back once per pull request.
 OUTER_LOOP = "outer-loop"

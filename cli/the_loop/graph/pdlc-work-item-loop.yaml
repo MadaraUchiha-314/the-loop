@@ -622,7 +622,7 @@ nodes:
     exit:
       - {hook: validate-artifacts, with: {validates: evidence/documentation.md, sections: ["Capability docs", "Documentation"]}}
 
-  # The code walkthrough (issue-568): one page that teaches a reviewer the code
+  # The code walkthrough: one page that teaches a reviewer the code
   # of every pull request of the work item. The CLI extracts what changed and
   # renders the page; the session writes only the explanations. It runs after
   # the review chain has settled the diff and before the briefing that links
@@ -645,7 +645,7 @@ nodes:
     entry: [deliver-assignment]
     exit:
       - {hook: validate-artifacts, with: {validates: evidence/pull-requests.md, sections: ["Pull requests"]}}
-      # issue-568: the briefing links the walkthrough, so the page must still
+      # The briefing links the walkthrough, so the page must still
       # describe the code. A no-op when `code-walkthrough` did not run.
       - walkthrough-current
       # R3.3: a code quiz with no questions routes around `code-quiz`, the gate
@@ -676,7 +676,7 @@ nodes:
     # after-the-fact hatch for the item that did NOT declare it away.
     skippable: true         # issue-179
     entry: [set-phase-label, request-review, {hook: notify, with: {event: pr-review-pending}}]
-    # issue-568: an approval is not taken over a walkthrough that describes
+    # An approval is not taken over a walkthrough that describes
     # older code. After `classify-feedback`, so a request for changes still
     # routes back to implementation whatever the page says.
     exit: [classify-feedback, walkthrough-current]

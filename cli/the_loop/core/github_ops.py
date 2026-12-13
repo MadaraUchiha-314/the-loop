@@ -1120,8 +1120,7 @@ def set_walkthrough_block(
     registry_dir: str = "",
     client: Optional[GitHubClient] = None,
 ) -> Dict[str, Any]:
-    """Put the code-walkthrough block at the top of a pull request description
-    (issue-568).
+    """Put the code-walkthrough block at the top of a pull request description.
 
     For a registered work item's pull request only (:func:`_authority`): this
     is a write under the operator's credentials. ``block`` must be exactly one

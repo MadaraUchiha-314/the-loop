@@ -107,7 +107,7 @@ nodes:
     exit:
       - {hook: validate-artifacts, with: {validates: evidence/security-review.md, sections: ["Security review (gate)"]}}
 
-  # The code walkthrough of THIS pull request (issue-568): its tab of the work
+  # The code walkthrough of THIS pull request: its tab of the work
   # item's one page. Skippable, so a work item that unticked the phase walks
   # around it here too.
   - id: code-walkthrough
@@ -125,7 +125,7 @@ nodes:
     entry: [deliver-assignment]
     exit:
       - {hook: validate-artifacts, with: {validates: evidence/pull-requests.md, sections: ["Pull requests"]}}
-      # issue-568: still current when the briefing that links it is posted.
+      # The walkthrough is still current when the briefing that links it is posted.
       - walkthrough-current
       # issue-543 R5.1: a PR spec whose work-item chain changed since it was
       # recorded is stale; the PR goes to review only once it is current again.
@@ -139,7 +139,7 @@ nodes:
     session: inherit
     required: true
     entry: [request-review, {hook: notify, with: {event: pr-review-pending}}]
-    # issue-568: no approval over a walkthrough that describes older code.
+    # No approval over a walkthrough that describes older code.
     exit: [classify-feedback, walkthrough-current]
 
   # What `await-inner-loops` looks for. Reached when the PR's review approves;

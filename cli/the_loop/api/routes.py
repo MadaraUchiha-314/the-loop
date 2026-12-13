@@ -368,7 +368,7 @@ class PullRequestReadyBody(BaseModel):
 
 class WalkthroughBlockBody(BaseModel):
     ref: str
-    # Exactly one block as the CLI renders it, markers included (issue-568).
+    # Exactly one block as the CLI renders it, markers included.
     # Core refuses anything else before it reads the pull request.
     block: str
     workItem: str = ""

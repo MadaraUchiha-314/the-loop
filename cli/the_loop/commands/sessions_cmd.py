@@ -725,7 +725,7 @@ class SessionsCommand(Command):
             return 2
         background = _background_work(sys.stdin)
         if not args.gave_up:
-            # The code walkthrough (issue-568) is checked here, in the session's
+            # The code walkthrough is checked here, in the session's
             # checkout and before the service is asked: only the checkout has
             # the code. A give-up report is a stop already allowed.
             from ..walkthrough import turnend

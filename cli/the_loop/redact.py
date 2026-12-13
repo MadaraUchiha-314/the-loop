@@ -106,7 +106,7 @@ def scrub(
 # Credential shapes that are safe to look for inside *source code*. ``scrub``
 # above also masks paths, e-mail addresses and any long token-shaped word, which
 # is right for a diagnostic report and would eat ordinary code (a long test
-# name, an import path). The code walkthrough (issue-568) embeds source text in
+# name, an import path). The code walkthrough embeds source text in
 # a page, so it uses this narrower rule set: only text that is a credential by
 # its form.
 _PRIVATE_KEY_RE = re.compile(

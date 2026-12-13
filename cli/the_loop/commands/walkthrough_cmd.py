@@ -1,4 +1,4 @@
-"""``the-loop walkthrough build|status|link`` — the code walkthrough (issue-568).
+"""``the-loop walkthrough build|status|link`` — the code walkthrough.
 
 ``build`` extracts the model of one pull request, checks the agent's notes
 against it and renders the work item's page. ``status`` says whether each
@@ -12,8 +12,6 @@ reaches GitHub, through the service like every other GitHub verb.
 Exit codes of ``build``: 0 the page is built and every explanation is current;
 1 the page is built and explanations are missing or stale; 2 the build was
 refused and nothing was written.
-
-Spec: docs/specs/issue-568/  ·  Decision: 161
 """
 
 from __future__ import annotations

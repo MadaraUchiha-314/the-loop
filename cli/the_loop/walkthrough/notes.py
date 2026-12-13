@@ -235,8 +235,8 @@ def check(model: Mapping[str, Any], notes: Mapping[str, Any]) -> Dict[str, Any]:
     effort = briefing.get("effort") if isinstance(briefing, Mapping) else None
     score = effort.get("score") if isinstance(effort, Mapping) else None
     if not no_code:
-        # The card and the score are what the pull request description shows
-        # (R4.3), so a briefing without either is not written yet.
+        # The card and the score are what the pull request description shows,
+        # so a briefing without either is not written yet.
         written = (
             isinstance(card, str)
             and bool(card.strip())

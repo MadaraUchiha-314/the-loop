@@ -44,7 +44,7 @@ jobs:
         run: |
           uv run python -c "import json; [json.load(open(p)) for p in ['.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', '.cursor-plugin/plugin.json', '.cursor-plugin/marketplace.json', '.the-loop/harness-config.schema.json', '.the-loop/collaborators.schema.json', 'hooks/hooks.json']]; print('json ok')"
 
-  # The code walkthrough's parser is a REQUIRED dependency (issue-568, decision-161),
+  # The code walkthrough's parser is a REQUIRED dependency,
   # so a plain install of the CLI must find a prebuilt wheel for it everywhere the CLI
   # runs: `--only-binary :all:` fails the job the moment one platform would need a
   # compiler. Oldest and newest supported Python, four platforms. The walkthrough

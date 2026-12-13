@@ -1,5 +1,5 @@
 """``walkthrough-current``: was the committed code walkthrough built from the
-pull request's current code? (issue-568)
+pull request's current code?
 
 The first gate in the-loop that compares an artifact with the pull request's
 *code* rather than with the spec chain. It recomputes the digest of the changed

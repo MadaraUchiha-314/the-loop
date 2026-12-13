@@ -1052,7 +1052,7 @@ class Router:
             from ..quizbanner import only_banner_changed
             from ..walkthrough.prblock import only_block_changed
 
-            # The code-walkthrough block (issue-568) is written the same way,
+            # The code-walkthrough block is written the same way,
             # by `the-loop walkthrough link`, and is recognised the same way.
             changes = payload.get("changes") or {}
             was = (changes.get("body") or {}).get("from")

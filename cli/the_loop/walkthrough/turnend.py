@@ -1,4 +1,4 @@
-"""The walkthrough check a session's turn ends on (issue-568, R6.4, R6.5).
+"""The walkthrough check a session's turn ends on.
 
 ``the-loop sessions stop-check`` is the one thing every supported harness
 (Claude Code, Codex, Cursor) calls when a turn is about to end, so the rebuild

@@ -1,4 +1,4 @@
-"""The walkthrough block in a pull request description (issue-568, R4.3, R7.5).
+"""The walkthrough block in a pull request description.
 
 A work item with a walkthrough does not post a guided tour of its diff: the
 page is the tour. What a reviewer needs in the description is the way in — the

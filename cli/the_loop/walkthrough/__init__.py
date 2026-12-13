@@ -1,4 +1,4 @@
-"""The code walkthrough (issue-568): extract a model, check the notes, render a page.
+"""The code walkthrough: extract a model, check the notes, render a page.
 
 Three stages with a file between each pair, so each can be tested alone and the
 gate reads the same files the build wrote:
