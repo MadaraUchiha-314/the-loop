@@ -24,7 +24,7 @@ prove that everything written today is still written.
 
 ## Task list
 
-- [ ] 1. Write the worktree regression test and record it red
+- [x] 1. Write the worktree regression test and record it red
   - New file `cli/tests/test_trust_repository_root.py`: a real repository and a linked
     worktree in a temporary directory, a fake home. Assert that the trust write for the
     worktree includes the main clone's key.
@@ -32,7 +32,7 @@ prove that everything written today is still written.
   - _Depends on:_ none
   - _Requirements:_ 1.1, 5.1
   - _Test:_ T1-red
-- [ ] 2. The trust store looks up the repository root and trusts it
+- [x] 2. The trust store looks up the repository root and trusts it
   - `cli/the_loop/trust.py`: a lookup that returns the main worktree of the repository
     holding a directory (first entry of `git worktree list --porcelain`, run in that
     directory with a timeout), or nothing. `ClaudeTrustStore.trust` appends that
@@ -45,7 +45,7 @@ prove that everything written today is still written.
   - _Depends on:_ 1
   - _Requirements:_ 1.1–1.6, 2.1–2.3, 4.1, 4.2, 5.2, 5.3
   - _Test:_ T1 — `tests/test_trust_repository_root.py` (red→green); T12 — `tests/test_trust.py` unchanged
-- [ ] 3. Guard the new key
+- [x] 3. Guard the new key
   - A repository root that `is_too_broad` refuses is dropped with a warning. A bare
     repository, a non-repository, a missing git binary, a git error and a timeout all
     give "no answer".
@@ -55,14 +55,14 @@ prove that everything written today is still written.
   - _Depends on:_ 2
   - _Requirements:_ 3.1–3.3, 5.4, the abuse cases of `design.md` §Security design
   - _Test:_ T8 — `tests/test_trust_repository_root.py -k guard`
-- [ ] 4. The dispatcher scenario
+- [x] 4. The dispatcher scenario
   - `cli/tests/test_trust_integration.py`: `Scenario: a worktree spawn trusts the shared
     clone`. The dispatcher spawns into a real linked worktree; the written config holds
     the main clone's key. Gherkin docstring with `Requirement:`.
   - _Depends on:_ 2
   - _Requirements:_ 1.1, 1.5
   - _Test:_ T2 — `tests/test_trust_integration.py -k shared_clone`
-- [ ] 5. Docs and the decision record
+- [x] 5. Docs and the decision record
   - `docs/capabilities/interactive-sessions.md`, `webhook-triggers.md` and
     `standing-sessions.md`: state the rule where `harnessTrust` is described, and add the
     history row.

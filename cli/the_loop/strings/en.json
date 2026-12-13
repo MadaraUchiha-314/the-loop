@@ -2178,6 +2178,7 @@
   "slack.title.work-item-complete": "Done",
   "trust.applied.bypass": "accepted bypass-permissions in {path}",
   "trust.applied.bypass-legacy": "accepted bypass-permissions (legacy key) in {path}",
+  "trust.applied.repository-scope": " and its repository {root}",
   "trust.applied.root-scope": " and {root} (and everything under it)",
   "trust.applied.trusted": "trusted {scope} in {path}",
   "trust.error.invalid-json": "{path} is not valid JSON ({exc}); leaving it untouched — fix or remove it, or set routing.harnessTrust.enabled: false",

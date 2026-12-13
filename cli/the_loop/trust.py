@@ -57,8 +57,18 @@ Either way a root that does not contain the spawn directory, or one broad enough
 to be meaningless (``/``, the home directory itself), is dropped and only the
 spawn directory is trusted.
 
+**The repository root is trusted under both scopes** (issue-570). Claude Code
+(seen on 2.1.345) treats a linked git worktree, and a subdirectory, as part of
+its repository: the exact-key check that gates the dialog reads the key of the
+**main worktree**, not the spawn directory's. So ``hasTrustDialogAccepted`` is
+also written on the main worktree git names for the spawn directory. It is the
+one directory the dialog itself names, never a wider ancestor; ``/`` and the
+home directory are refused, and when git gives no answer nothing extra is
+written. For a plain clone the two are the same directory and nothing changes.
+
 Spec: docs/specs/issue-90/design.md (decision-037), revised by
-docs/specs/issue-136/design.md (decision-052).
+docs/specs/issue-136/design.md (decision-052) and
+docs/specs/issue-570/design.md (decision-165).
 """
 
 from __future__ import annotations
@@ -66,6 +76,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import subprocess
 import tempfile
 import threading
 from dataclasses import dataclass, field
@@ -83,6 +94,7 @@ __all__ = [
     "args_request_bypass",
     "is_too_broad",
     "is_within",
+    "repository_root",
     "update_json",
 ]
 
@@ -211,6 +223,40 @@ def is_too_broad(root: str, home: Optional[str] = None) -> bool:
         return True
     home_dir = home if home is not None else os.path.expanduser("~")
     return bool(home_dir) and resolved == Path(_normalised(home_dir))
+
+
+# The lookup runs before every spawn; a checkout that makes git hang must not.
+_GIT_TIMEOUT_SECONDS = 5.0
+
+
+def repository_root(cwd: str, git: str = "git") -> Optional[str]:
+    """The main worktree of the git repository holding ``cwd``, or None.
+
+    The first entry of ``git worktree list`` is the main worktree by definition,
+    for a linked worktree, a subdirectory and a separate git directory alike.
+    None for anything else — not a repository, a bare one (which key the
+    harness reads there is unknown, so nothing is guessed), git missing, an
+    error, a timeout. Never raises: the caller then trusts what it did before.
+    """
+    # A daemon started from a git hook inherits GIT_DIR & co, which would answer
+    # for that repository instead of the one holding ``cwd``.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    try:
+        proc = subprocess.run(
+            [git, "-C", cwd, "worktree", "list", "--porcelain"],
+            capture_output=True,
+            text=True,
+            timeout=_GIT_TIMEOUT_SECONDS,
+            env=env,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0:
+        return None
+    main = proc.stdout.split("\n\n", 1)[0].splitlines()
+    if not main or not main[0].startswith("worktree ") or "bare" in main[1:]:
+        return None
+    return main[0][len("worktree ") :] or None
 
 
 def args_request_bypass(args) -> bool:
@@ -382,6 +428,37 @@ class ClaudeTrustStore:
             keys.append(real)
         return keys
 
+    def repository_keys(self, cwd: str) -> List[str]:
+        """The ``projects`` keys of ``cwd``'s repository root (issue-570).
+
+        Git names the main worktree by its real path. When ``cwd`` reaches the
+        same directory through a symlink, that name is a key too — the same
+        directory twice, like :meth:`project_keys`, never a wider one. Empty
+        when git gives no answer, or when the root is ``/`` or the home
+        directory: trusting those would blanket-trust the machine.
+        """
+        root = repository_root(cwd)
+        if not root:
+            return []
+        real = os.path.realpath(root)
+        keys = self.project_keys(root) + [
+            str(parent)
+            for parent in Path(_normalised(cwd)).parents
+            if os.path.realpath(parent) == real
+        ]
+        home = str(self.home_dir())
+        if real == os.path.realpath(home) or any(
+            is_too_broad(key, home) for key in keys
+        ):
+            logger.warning(
+                "the repository root of %s (%s) is too broad to trust; the "
+                "session may stop on the workspace-trust dialog",
+                cwd,
+                root,
+            )
+            return []
+        return keys
+
     # -- writes -----------------------------------------------------------------
 
     def trust(self, cwd: str, root: Optional[str] = None) -> TrustResult:
@@ -403,6 +480,9 @@ class ClaudeTrustStore:
         the-loop never spawned into. A ``root`` that does not actually contain
         ``cwd`` is dropped: trusting an unrelated tree is never what the caller
         meant.
+
+        The repository root of ``cwd`` gets a trust entry under every scope
+        (issue-570): for a worktree it is the key the dialog's gate reads.
         """
         if not str(cwd or "").strip():
             return TrustResult(ok=False, error=strings.t("trust.error.no-cwd"))
@@ -414,6 +494,9 @@ class ClaudeTrustStore:
                 key for key in self.project_keys(str(root)) if key not in trust_keys
             ]
             trust_keys += root_keys
+        # After the root, so a clone that *is* the workspace root stays a root.
+        repo_keys = [key for key in self.repository_keys(cwd) if key not in trust_keys]
+        trust_keys += repo_keys
 
         def mutate(data: dict) -> bool:
             projects = data.get("projects")
@@ -434,6 +517,8 @@ class ClaudeTrustStore:
             # owns, so it has to show the real scope. Realpath aliases stay out
             # — the same directory under a second name is noise, not scope.
             scope = onboarding_keys[0]
+            if repo_keys:
+                scope += strings.t("trust.applied.repository-scope", root=repo_keys[0])
             if root_keys:
                 scope += strings.t("trust.applied.root-scope", root=root_keys[0])
             result = TrustResult(
