@@ -112,3 +112,41 @@ def test_the_model_carries_settings_and_lists_a_lock_file(tmp_path):
         "package-lock.json": "lock file",
     }
     assert model["order"]["byFlow"][-2:] == [s["id"] for s in module["settings"]]
+
+
+def test_yaml_keys_that_are_not_text_are_compared_as_text():
+    """`on:` is a boolean key in YAML; beside a text key it could not be sorted."""
+    base = b"steps:\n  - {from: a, to: b, on: pass}\n"
+    head = b"steps:\n  - {from: a, to: b, on: skipped}\n1: x\n"
+    found = settings.diff_settings("g.yaml", base, head)
+    assert [s["name"] for s in found] == ["1", "steps"]
+    assert found[1]["values"] == [
+        {"path": "steps[0].true", "old": "pass", "new": "skipped"}
+    ]
+
+
+def test_a_new_or_removed_file_is_one_setting():
+    text = b"name: x\nretries: 3\nnodes:\n  - id: a\n"
+    added = settings.diff_settings("c.yaml", None, text)
+    assert [(s["name"], s["change"]) for s in added] == [("(whole file)", "added")]
+    assert {"path": "retries", "old": None, "new": "3"} in added[0]["values"]
+    removed = settings.diff_settings("c.yaml", text, None)
+    assert [(s["name"], s["change"]) for s in removed] == [("(whole file)", "removed")]
+
+
+def test_data_kept_with_the_tests_is_listed_not_explained(tmp_path):
+    model = model_of(
+        tmp_path,
+        {
+            "tests/scenarios/a/scenario.yaml": "steps: [a]\n",
+            "app/config.yaml": "retries: 3\n",
+        },
+        {
+            "tests/scenarios/a/scenario.yaml": "steps: [a, b]\n",
+            "app/config.yaml": "retries: 5\n",
+        },
+    )
+    assert [m["path"] for m in model["modules"]] == ["app/config.yaml"]
+    assert {o["path"]: o["reason"] for o in model["otherFiles"]} == {
+        "tests/scenarios/a/scenario.yaml": "test data"
+    }

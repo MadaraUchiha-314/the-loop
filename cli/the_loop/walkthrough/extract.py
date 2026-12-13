@@ -21,7 +21,13 @@ from .declarations import (
     body_hash,
     extract,
 )
-from .edges import MAX_USERS, RepoIndex, is_fixture_path, is_test_path
+from .edges import (
+    MAX_USERS,
+    RepoIndex,
+    is_fixture_path,
+    is_test_data_path,
+    is_test_path,
+)
 from .gitio import ChangedFile, Git
 
 __all__ = ["MODEL_SCHEMA", "code_digest", "extract_model", "is_code_path"]
@@ -152,6 +158,7 @@ def extract_model(
         skip = (
             settings.listed_only(file.path)
             or ("test fixture" if is_fixture_path(file.path) else None)
+            or ("test data" if is_test_data_path(file.path) else None)
             or _unparsed(old)
             or _unparsed(new)
         )
@@ -166,6 +173,12 @@ def extract_model(
                 found = settings.diff_settings(file.path, old, new)
             except settings.ParseFailure:
                 list_other(file, "could not be parsed as data")
+                continue
+            except (TypeError, ValueError, RecursionError):
+                # Data the comparison cannot walk (a value of an unusual type,
+                # nesting too deep). The file is still listed, never dropped,
+                # and one odd file never stops the whole build.
+                list_other(file, "could not be compared as data")
                 continue
             if found:
                 text_old = old.decode("utf-8", "replace") if old is not None else None

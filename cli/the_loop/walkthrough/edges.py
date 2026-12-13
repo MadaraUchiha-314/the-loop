@@ -100,6 +100,18 @@ def is_fixture_path(path: str) -> bool:
     return bool(_FIXTURE_RE.search(path))
 
 
+_TEST_DIR_RE = re.compile(r"(^|/)(tests?|__tests__|spec|e2e)/")
+
+
+def is_test_data_path(path: str) -> bool:
+    """Whether ``path`` is a data file kept with the tests (a scenario, a recording).
+
+    Such a file is an input of a test, not a setting of the product: it is
+    listed, and the test file that reads it is what gets explained.
+    """
+    return parser.language_for(path) is None and bool(_TEST_DIR_RE.search(path))
+
+
 def is_test_path(path: str) -> bool:
     """Whether ``path`` is a test file by its language's convention."""
     if parser.language_for(path) is None:

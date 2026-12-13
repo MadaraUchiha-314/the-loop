@@ -199,3 +199,15 @@ def test_notes_that_are_not_an_object_are_refused():
     model = {"modules": [], "tests": [], "otherFiles": []}
     with pytest.raises(notes.Refused):
         notes.check(model, {"explanations": ["a"]})
+
+
+def test_every_explanation_without_a_subject_is_named_at_once():
+    model = {"modules": [], "tests": [], "otherFiles": []}
+    extra = {
+        "b.py::g::function": {"hash": "x", "text": "y"},
+        "a.py::f::function": {"hash": "x", "text": "y"},
+    }
+    with pytest.raises(
+        notes.Refused, match="a.py::f::function, b.py::g::function. Remove"
+    ):
+        notes.check(model, {"explanations": extra})

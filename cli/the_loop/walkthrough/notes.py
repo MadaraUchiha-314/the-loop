@@ -201,11 +201,15 @@ def check(model: Mapping[str, Any], notes: Mapping[str, Any]) -> Dict[str, Any]:
         for decl in module["declarations"]
         if not needs_explanation(decl)
     }
-    for key in explanations:
-        if key not in wanted and key not in optional:
-            raise Refused(
-                f"explanation for something the change does not contain: {key}"
-            )
+    unknown = sorted(k for k in explanations if k not in wanted and k not in optional)
+    if unknown:
+        # All of them at once: after a push that removes code, several
+        # explanations lose their subject together.
+        raise Refused(
+            "explanation for something the change does not contain: "
+            + ", ".join(unknown)
+            + ". Remove it from the notes file"
+        )
     status: Dict[str, str] = {}
     text: Dict[str, str] = {}
     for item_id, item_hash in wanted.items():

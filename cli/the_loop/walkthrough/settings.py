@@ -37,6 +37,8 @@ _LOCK_NAMES = {
 _ITEM_KEYS = ("id", "name", "key", "slug")
 _ORDER_SUFFIX = " (order)"
 _FLAT_SECTION = "(top-level values)"
+#: The one section of a file that was added or removed as a whole.
+_WHOLE_FILE = "(whole file)"
 _FLAT_KEYS = 8
 _MISSING = object()
 
@@ -66,7 +68,7 @@ def _load(source: bytes, fmt: str) -> Any:
             return json.loads(text) if text.strip() else None
         if fmt == "toml":
             return _toml.loads(text)
-        documents = list(yaml.safe_load_all(text))
+        documents = [_plain_keys(d) for d in yaml.safe_load_all(text)]
         if not documents:
             return None
         return documents[0] if len(documents) == 1 else documents
@@ -137,7 +139,7 @@ def _leaves(value: Any, path: str, out: Dict[str, str]) -> None:
 def _values(old: Any, new: Any, section: str) -> List[Dict[str, Optional[str]]]:
     before: Dict[str, str] = {}
     after: Dict[str, str] = {}
-    prefix = "" if section == _FLAT_SECTION else section
+    prefix = "" if section in (_FLAT_SECTION, _WHOLE_FILE) else section
     if old is not _MISSING:
         _leaves(old, prefix, before)
     if new is not _MISSING:
@@ -148,6 +150,22 @@ def _values(old: Any, new: Any, section: str) -> List[Dict[str, Optional[str]]]:
         if a != b:
             changes.append({"path": path, "old": a, "new": b})
     return changes
+
+
+def _plain_keys(value: Any) -> Any:
+    """The same data with every mapping key as text.
+
+    YAML reads the key ``on`` as a boolean and ``1`` as a number, so one mapping
+    can hold keys of several types, which cannot be sorted or named in a path.
+    """
+    if isinstance(value, dict):
+        return {
+            (k if isinstance(k, str) else json.dumps(k, default=str)): _plain_keys(v)
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [_plain_keys(v) for v in value]
+    return value
 
 
 def _canonical(value: Any) -> str:
@@ -164,8 +182,14 @@ def diff_settings(
     fmt = format_for(path)
     if fmt is None:
         return []
-    old = _sections(_load(base, fmt)) if base is not None else {}
-    new = _sections(_load(head, fmt)) if head is not None else {}
+    if base is None or head is None:
+        # A new or a removed file is one thing to explain, not one per key.
+        data = _load(head if head is not None else base, fmt)  # type: ignore[arg-type]
+        old = {} if base is None else {_WHOLE_FILE: data}
+        new = {} if head is None else {_WHOLE_FILE: data}
+    else:
+        old = _sections(_load(base, fmt))
+        new = _sections(_load(head, fmt))
     settings = []
     for name in sorted(set(old) | set(new)):
         before = old.get(name, _MISSING)
