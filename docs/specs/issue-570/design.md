@@ -110,8 +110,9 @@ N/A. The change has no user-facing surface of its own.
 
 ## Security design
 
-The boundary is the operator's own Claude Code configuration: what the-loop marks as
-trusted there without a person answering the dialog.
+The trust boundary named in `bugfix.md` is the operator's own Claude Code configuration:
+what the-loop marks as trusted there without a person answering the dialog. It is
+enforced as follows.
 
 - **AuthN/AuthZ:** no change. The trust step runs only for a spawn the dispatcher or the
   standing-session command already authorized.
