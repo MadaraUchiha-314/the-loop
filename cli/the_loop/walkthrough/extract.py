@@ -14,7 +14,7 @@ import hashlib
 import os
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
-from . import parser, settings
+from . import highlight, parser, settings
 from .declarations import (
     CALLABLE_KINDS,
     CONTAINER_KINDS,
@@ -35,8 +35,12 @@ from .gitio import ChangedFile, Git, plain, shown
 
 __all__ = ["MODEL_SCHEMA", "code_digest", "extract_model", "is_code_path"]
 
-MODEL_SCHEMA = 1
+MODEL_SCHEMA = 2
 _MAX_PARSE_BYTES = 1_000_000
+#: The most diff lines of one file the model keeps; the rest is counted.
+_MAX_DIFF_LINES = 4000
+#: A longer line (minified code, an embedded blob) is cut for the page.
+_MAX_LINE_CHARS = 2000
 
 #: Changed files of these types are prose or pictures, never code.
 _NOT_CODE = {
@@ -85,6 +89,73 @@ def _diff_lines(old: Optional[str], new: Optional[str]) -> List[str]:
         if line[:1] in "+- ":
             lines.append(line[0] + line[2:])
     return lines
+
+
+def _file_diff(
+    git: Git,
+    base: str,
+    head: str,
+    path: str,
+    old: Optional[bytes],
+    new: Optional[bytes],
+    language: Optional[str],
+    data_format: Optional[str] = None,
+) -> Tuple[List[Dict[str, Any]], int]:
+    """The diff of one file as hunks with the marks that colour each line.
+
+    Returns the hunks and how many lines were left out over the limit.
+    """
+    hunks: List[Dict[str, Any]] = []
+    left, more = _MAX_DIFF_LINES, 0
+    for old_start, new_start, lines in git.file_hunks(base, head, path):
+        if len(lines) > left:
+            more += len(lines) - left
+            lines = lines[:left]
+        left -= len(lines)
+        if lines:
+            hunks.append({"oldStart": old_start, "newStart": new_start, "lines": lines})
+    wanted_old: List[int] = []
+    wanted_new: List[int] = []
+    numbered: List[List[Tuple[str, int]]] = []
+    for hunk in hunks:
+        old_at, new_at = hunk["oldStart"], hunk["newStart"]
+        rows = []
+        for line in hunk["lines"]:
+            if line[:1] == "-":
+                rows.append(("old", old_at))
+                wanted_old.append(old_at)
+                old_at += 1
+            else:
+                rows.append(("new", new_at))
+                wanted_new.append(new_at)
+                new_at += 1
+                if line[:1] == " ":
+                    old_at += 1
+        numbered.append(rows)
+    marks: Dict[str, Dict[int, List[int]]] = {"old": {}, "new": {}}
+    if data_format is None:
+        marks = {
+            "old": highlight.code_marks(old, language, wanted_old),
+            "new": highlight.code_marks(new, language, wanted_new),
+        }
+    for hunk, rows in zip(hunks, numbered):
+        if data_format is None:
+            found = [list(marks[side].get(number, [])) for side, number in rows]
+        else:
+            found = highlight.data_marks(
+                [line[1:] for line in hunk["lines"]], data_format
+            )
+        for at, line in enumerate(hunk["lines"]):
+            if len(line) > _MAX_LINE_CHARS + 1:
+                hunk["lines"][at] = line[: _MAX_LINE_CHARS + 1] + "…"
+                row = found[at]
+                kept: List[int] = []
+                for i in range(0, len(row), 3):
+                    if row[i] + row[i + 1] <= _MAX_LINE_CHARS:
+                        kept += row[i : i + 3]
+                found[at] = kept
+        hunk["marks"] = found
+    return hunks, more
 
 
 def _unparsed(source: Optional[bytes]) -> Optional[str]:
@@ -313,25 +384,19 @@ def extract_model(
                 list_other(file, "could not be compared as data")
                 continue
             if found:
-                text_old = old.decode("utf-8", "replace") if old is not None else None
-                text_new = new.decode("utf-8", "replace") if new is not None else None
-                body = [
-                    line
-                    for line in difflib.unified_diff(
-                        (text_old or "").splitlines(),
-                        (text_new or "").splitlines(),
-                        lineterm="",
-                        n=2,
-                    )
-                ][2:]
+                data_format = settings.format_for(file.path)
+                diff, more = _file_diff(
+                    git, base, head, file.path, old, new, None, data_format
+                )
                 modules.append(
                     {
                         "path": file.path,
-                        "language": settings.format_for(file.path),
+                        "language": data_format,
                         "change": file.status,
                         "declarations": [],
                         "settings": found,
-                        "body": body,
+                        "diff": diff,
+                        "diffMore": more,
                     }
                 )
             elif old != new:
@@ -358,6 +423,7 @@ def extract_model(
             rows.append((previous, "removed", previous))
         rows.sort(key=lambda r: (r[1] == "removed", r[0].start_byte, r[0].id))
 
+        diff, more = _file_diff(git, base, head, file.path, old, new, language)
         if is_test_path(file.path):
             functions = [
                 {"name": d.qualname, "change": change}
@@ -373,6 +439,8 @@ def extract_model(
                     "hash": body_hash((new or b"").decode("utf-8", "replace")),
                     "functions": functions,
                     "covers": [],
+                    "diff": diff,
+                    "diffMore": more,
                 }
             )
             continue
@@ -434,6 +502,8 @@ def extract_model(
                 "change": file.status,
                 "declarations": declarations,
                 "settings": [],
+                "diff": diff,
+                "diffMore": more,
             }
         )
 

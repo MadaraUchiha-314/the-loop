@@ -5,7 +5,7 @@
   "type": "object",
   "required": ["schema", "templateVersion", "base", "head", "codeDigest", "modules", "tests", "otherFiles", "order"],
   "properties": {
-    "schema": {"const": 1},
+    "schema": {"const": 2},
     "templateVersion": {"type": "integer"},
     "pullRequest": {"type": "object"},
     "base": {"type": "string"},
@@ -15,9 +15,11 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["path", "language", "change", "declarations", "settings"],
+        "required": ["path", "language", "change", "declarations", "settings", "diff", "diffMore"],
         "properties": {
           "path": {"type": "string"},
+          "diff": {"type": "array", "items": {"$ref": "#/$defs/hunk"}},
+          "diffMore": {"type": "integer", "minimum": 0, "description": "Diff lines left out over the limit of one file."},
           "change": {"enum": ["added", "modified", "removed"]},
           "declarations": {"type": "array", "items": {"$ref": "#/$defs/declaration"}},
           "settings": {"type": "array", "items": {"$ref": "#/$defs/setting"}}
@@ -28,7 +30,11 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "path", "change", "hash", "functions", "covers"]
+        "required": ["id", "path", "change", "hash", "functions", "covers", "diff", "diffMore"],
+        "properties": {
+          "diff": {"type": "array", "items": {"$ref": "#/$defs/hunk"}},
+          "diffMore": {"type": "integer", "minimum": 0}
+        }
       }
     },
     "otherFiles": {
@@ -46,6 +52,17 @@
     }
   },
   "$defs": {
+    "hunk": {
+      "type": "object",
+      "description": "One hunk of a file's diff. `marks` has one list per line: start, length and class of each coloured part, counted in UTF-16 units.",
+      "required": ["oldStart", "newStart", "lines", "marks"],
+      "properties": {
+        "oldStart": {"type": "integer", "minimum": 0},
+        "newStart": {"type": "integer", "minimum": 0},
+        "lines": {"type": "array", "items": {"type": "string", "pattern": "^[-+ ]"}},
+        "marks": {"type": "array", "items": {"type": "array", "items": {"type": "integer", "minimum": 0}}}
+      }
+    },
     "edge": {
       "type": "object",
       "required": ["name", "file", "line", "certainty"],

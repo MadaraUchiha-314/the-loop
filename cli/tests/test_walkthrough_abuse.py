@@ -30,8 +30,8 @@ def test_abuse_2_data_cannot_end_its_script_block(tmp_path):
     assert page.count("<script") == 2
     assert "<!--" not in page.split('id="data">', 1)[1].split("</script>", 1)[0]
     data = page_data(page)
-    body = data["tabs"][0]["items"]["app.py::f::function"]["body"]
-    assert body[-1] == "+    return '</script><script>alert(1)</script>'"
+    lines = data["tabs"][0]["modules"][0]["diff"][0]["lines"]
+    assert lines[-1] == "+    return '</script><script>alert(1)</script>'"
 
 
 def test_abuse_1_hostile_text_in_a_note_and_a_file_name_stays_data(tmp_path):

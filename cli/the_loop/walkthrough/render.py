@@ -1,6 +1,8 @@
 """Fill the one fixed template with the models and notes of a work item.
 
-The template is the only source of markup. Everything else (source text, file
+The page has one stop per source file: the file's whole diff, with the
+explanation of each changed declaration placed at the line it starts on. The
+template is the only source of markup. Everything else (source text, file
 names, signatures, explanations) reaches the page inside one embedded JSON
 block, and the page's script writes each value as text (abuse case 1). Before
 embedding, every sequence that could end the block or open a comment is
@@ -30,8 +32,8 @@ __all__ = [
 
 #: Bump when the template's structure changes: a page built from an older
 #: template is then stale.
-TEMPLATE_VERSION = 1
-#: Above this the page leaves out bodies, largest first, and says so.
+TEMPLATE_VERSION = 2
+#: Above this the page leaves out diffs, test files first, and says so.
 MAX_PAGE_BYTES = 4 * 1024 * 1024
 _SLOT = "__WALKTHROUGH_DATA__"
 _VERSION_SLOT = "__TEMPLATE_VERSION__"
@@ -105,15 +107,67 @@ def _scrub(value: Any) -> Any:
 
 
 def _scrub_body(lines: Optional[List[str]]) -> Optional[List[str]]:
-    """Mask a body as one text, so a credential that spans lines is caught."""
+    """Mask a body as one text, so a credential that spans lines is caught.
+
+    The result has a line for every line that came in. A credential that took
+    several lines leaves one masked line, and the lines it swallowed are
+    filled with the mask, so every later line keeps its line number.
+    """
     if not lines:
         return lines
-    marks = [line[:1] for line in lines]
-    joined = _mask("\n".join(line[1:] for line in lines))
-    out = joined.split("\n")
-    if len(out) != len(lines):
-        return [(marks[0] if marks else " ") + line for line in out]
-    return [mark + line for mark, line in zip(marks, out)]
+    plain = [line[1:] for line in lines]
+    masked = _mask("\n".join(plain)).split("\n")
+    if len(masked) != len(plain):
+        head = 0
+        while head < len(masked) and masked[head] == plain[head]:
+            head += 1
+        tail = 0
+        while tail < len(masked) - head and masked[-1 - tail] == plain[-1 - tail]:
+            tail += 1
+        middle = masked[head : len(masked) - tail]
+        room = len(plain) - head - tail
+        middle = (middle + [_MASK] * room)[:room]
+        if len(masked) - head - tail > room:
+            # More lines than came in: only the mask is safe to show here.
+            middle = [_MASK] * room
+        masked = masked[:head] + middle + (masked[len(masked) - tail :] if tail else [])
+    return [line[:1] + text for line, text in zip(lines, masked)]
+
+
+def _scrub_hunks(
+    hunks: Optional[Sequence[Mapping[str, Any]]],
+    secrets: Sequence[str] = (),
+    named: bool = False,
+) -> List[Dict[str, Any]]:
+    """A file's diff with credentials masked.
+
+    A hunk is masked as one text, so a credential that spans lines is caught.
+    ``secrets`` are values a setting's key names as secret; ``named`` also
+    masks a value written bare after such a key. A line that was changed loses
+    its colour marks: they no longer point at the right places.
+    """
+    out: List[Dict[str, Any]] = []
+    for hunk in hunks or []:
+        lines = hunk["lines"]
+        masked = _scrub_body(list(lines)) or []
+        marks = []
+        for at, line in enumerate(masked):
+            for secret in secrets:
+                line = line.replace(secret, _MASK)
+            if named:
+                line = line[:1] + _BARE_SECRET_RE.sub(r"\1" + _MASK, line[1:])
+            masked[at] = line
+            row = hunk["marks"][at] if at < len(hunk["marks"]) else []
+            marks.append(list(row) if line == lines[at] else [])
+        out.append(
+            {
+                "oldStart": hunk["oldStart"],
+                "newStart": hunk["newStart"],
+                "lines": masked,
+                "marks": marks,
+            }
+        )
+    return out
 
 
 _KEY_WORD_RE = re.compile(r"[A-Za-z_][\w-]*")
@@ -152,23 +206,27 @@ def _masked_value(value: Mapping[str, Any]) -> Dict[str, Any]:
     return row
 
 
-def _data_body(module: Mapping[str, Any]) -> Optional[List[str]]:
-    """The diff of a data file, with the secrets its keys name masked too."""
-    body = _scrub_body(module.get("body"))
-    if body is None:
-        return None
+def _module_diff(module: Mapping[str, Any]) -> List[Dict[str, Any]]:
+    """The diff of a module; in a data file the secrets its keys name are masked too."""
+    if module.get("declarations"):
+        return _scrub_hunks(module.get("diff"))
     secrets = {
         _named_secret(str(row.get("path", "")), row.get(side))
         for setting in module.get("settings", [])
         for row in setting.get("values", [])
         for side in ("old", "new")
     } - {""}
-    masked = []
-    for line in body:
-        for secret in sorted(secrets, key=len, reverse=True):
-            line = line.replace(secret, _MASK)
-        masked.append(_BARE_SECRET_RE.sub(r"\1" + _MASK, line))
-    return masked
+    return _scrub_hunks(
+        module.get("diff"), sorted(secrets, key=len, reverse=True), named=True
+    )
+
+
+def _counts(hunks: Sequence[Mapping[str, Any]]) -> Dict[str, int]:
+    lines = [line for hunk in hunks for line in hunk["lines"]]
+    return {
+        "adds": sum(1 for line in lines if line[:1] == "+"),
+        "dels": sum(1 for line in lines if line[:1] == "-"),
+    }
 
 
 def _item(
@@ -194,9 +252,15 @@ def _item(
         for key in ("usedBy", "usedByMore", "uses", "tests", "testsMore", "members"):
             if entry.get(key):
                 item[key] = entry[key]
-        item["body"] = _scrub_body(entry.get("body"))
+        # Where the note goes in the file's diff: a removed declaration has
+        # lines only in the old file.
+        item["start"] = entry.get("startLine", 0)
+        item["end"] = entry.get("endLine", 0)
+        item["side"] = "old" if entry["change"] == "removed" else "new"
     if entry.get("agent"):
         item["agent"] = True
+        # The file may have no module of its own, and then no diff to sit in.
+        item["body"] = _scrub_body(entry.get("body"))
     return item
 
 
@@ -212,12 +276,20 @@ def _tab(source: Mapping[str, Any]) -> Dict[str, Any]:
         ids = []
         for entry in list(module["declarations"]) + list(module["settings"]):
             item = _item(entry, module["path"], checked)
-            if entry["kind"] == "setting":
-                item["body"] = _data_body(module)
             items[item["id"]] = item
             ids.append(item["id"])
+        diff = _module_diff(module)
         modules.append(
-            {"path": module["path"], "change": module["change"], "items": ids}
+            {
+                "path": module["path"],
+                "change": module["change"],
+                "language": module.get("language") or "",
+                "data": not module["declarations"],
+                "items": ids,
+                "diff": diff,
+                "more": module.get("diffMore", 0),
+                **_counts(diff),
+            }
         )
     by_path = {m["path"]: m for m in modules}
     for path in sorted(agent_by_path):
@@ -229,7 +301,19 @@ def _tab(source: Mapping[str, Any]) -> Dict[str, Any]:
             # The file has cards of its own: one file is one module on the page.
             by_path[path]["items"].extend(ids)
         else:
-            modules.append({"path": path, "change": "modified", "items": ids})
+            modules.append(
+                {
+                    "path": path,
+                    "change": "modified",
+                    "language": "",
+                    "data": False,
+                    "items": ids,
+                    "diff": None,
+                    "more": 0,
+                    "adds": 0,
+                    "dels": 0,
+                }
+            )
     order = dict(model.get("order") or {"byModule": [], "byFlow": []})
     order["byModule"] = list(order["byModule"]) + [
         p for p in sorted(agent_by_path) if p not in order["byModule"]
@@ -240,6 +324,7 @@ def _tab(source: Mapping[str, Any]) -> Dict[str, Any]:
     tests = []
     for test in model["tests"]:
         functions = test["functions"]
+        diff = _scrub_hunks(test.get("diff"))
         tests.append(
             {
                 "id": test["id"],
@@ -248,6 +333,9 @@ def _tab(source: Mapping[str, Any]) -> Dict[str, Any]:
                 "functions": functions[:60],
                 "functionsMore": max(0, len(functions) - 60),
                 "covers": test["covers"],
+                "diff": diff,
+                "more": test.get("diffMore", 0),
+                **_counts(diff),
                 "status": checked["status"].get(test["id"], "missing"),
                 "why": checked["text"].get(test["id"]),
             }
@@ -332,20 +420,21 @@ def page_data(work_item: str, sources: Sequence[Mapping[str, Any]]) -> Dict[str,
     }
 
 
-def _drop_bodies(data: Dict[str, Any], limit: int, size) -> None:
-    bodies = [
-        (sum(len(line) for line in item["body"]), tab_index, item_id)
-        for tab_index, tab in enumerate(data["tabs"])
-        for item_id, item in tab["items"].items()
-        if item.get("body")
-    ]
-    bodies.sort(key=lambda b: (-b[0], b[1], b[2]))
-    for _, tab_index, item_id in bodies:
+def _drop_diffs(data: Dict[str, Any], limit: int, size) -> None:
+    """Leave out diffs until the page fits: test files first, then the largest."""
+    found = []
+    for tab in data["tabs"]:
+        for rank, group in enumerate((tab["tests"], tab["modules"])):
+            for record in group:
+                if record.get("diff"):
+                    weight = sum(len(x) for h in record["diff"] for x in h["lines"])
+                    found.append((rank, -weight, record["path"], record))
+    found.sort(key=lambda f: f[:3])
+    for _, _, _, record in found:
         if size() <= limit:
             return
-        item = data["tabs"][tab_index]["items"][item_id]
-        item["body"] = None
-        item["bodyDropped"] = True
+        record["diff"] = None
+        record["diffDropped"] = True
 
 
 def render_page(
@@ -369,5 +458,5 @@ def render_page(
         return len(shell.encode("utf-8")) + len(embed(data).encode("utf-8"))
 
     if size() > max_bytes:
-        _drop_bodies(data, max_bytes, size)
+        _drop_diffs(data, max_bytes, size)
     return shell.replace(_SLOT, embed(data))

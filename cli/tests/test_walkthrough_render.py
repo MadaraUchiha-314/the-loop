@@ -139,18 +139,74 @@ def test_a_stale_or_missing_explanation_never_reaches_the_page(tmp_path):
     assert (item["status"], item["why"]) == ("stale", None)
 
 
-def test_a_change_over_the_size_limit_drops_bodies_largest_first(tmp_path):
+def test_a_change_over_the_size_limit_drops_diffs_tests_first(tmp_path):
     out, _ = _build(tmp_path, NOTES)
     sources = load_sources(out)
     full = render.render_page("issue-1", sources)
     small = render.render_page("issue-1", sources, max_bytes=len(full.encode()) - 10)
-    items = _data(small)["tabs"][0]["items"]
-    before = _data(full)["tabs"][0]["items"]
-    largest = max(before.values(), key=lambda i: sum(map(len, i.get("body") or [])))
-    dropped = [i["id"] for i in items.values() if i.get("bodyDropped")]
-    assert dropped == [largest["id"]]
-    assert items[largest["id"]]["body"] is None
+    tab = _data(small)["tabs"][0]
+    assert tab["tests"][0]["diff"] is None and tab["tests"][0]["diffDropped"]
+    assert all(m["diff"] for m in tab["modules"])
+    tiny = _data(render.render_page("issue-1", sources, max_bytes=1))["tabs"][0]
+    assert all(m["diff"] is None and m["diffDropped"] for m in tiny["modules"])
+    # The explanations and the cards stay: only the diffs are left out.
+    assert set(tiny["items"]) == set(_data(full)["tabs"][0]["items"])
     assert "left out to keep this page under its size limit" in small
+
+
+def test_each_module_is_one_stop_with_its_whole_diff_and_where_each_note_goes(tmp_path):
+    out, _ = _build(tmp_path, NOTES)
+    (tab,) = _data((out / "walkthrough.html").read_text(encoding="utf-8"))["tabs"]
+    cart, config = tab["modules"]
+    assert (cart["data"], cart["language"]) == (False, "python")
+    assert (config["data"], config["language"]) == (True, "yaml")
+    shown = [line for hunk in cart["diff"] for line in hunk["lines"]]
+    assert "+from enum import Enum" in shown and "-RATE = 2" in shown
+    assert (cart["adds"], cart["dels"]) == (
+        sum(1 for x in shown if x[0] == "+"),
+        sum(1 for x in shown if x[0] == "-"),
+    )
+    assert all(
+        len(h["marks"]) == len(h["lines"]) for m in tab["modules"] for h in m["diff"]
+    )
+    total = tab["items"]["shop/cart.py::total::function"]
+    assert (total["start"], total["end"], total["side"]) == (11, 12, "new")
+    assert "body" not in total
+    (test,) = tab["tests"]
+    assert [x for h in test["diff"] for x in h["lines"]][
+        -1
+    ] == "+    assert total(1) == 3"
+
+
+def test_a_removed_declaration_is_placed_by_its_lines_in_the_old_file(tmp_path):
+    out, _ = _build(
+        tmp_path,
+        head=dict(HEAD, **{"shop/cart.py": "RATE = 2\n"}),
+    )
+    (tab,) = _data((out / "walkthrough.html").read_text(encoding="utf-8"))["tabs"]
+    gone = tab["items"]["shop/cart.py::total::function"]
+    assert (gone["change"], gone["side"], gone["start"], gone["end"]) == (
+        "removed",
+        "old",
+        4,
+        5,
+    )
+
+
+def test_a_masked_line_keeps_its_place_and_loses_its_colours(tmp_path):
+    token = "ghp_" + "a1B2c3D4e5" * 4
+    repo, base, _ = make_repo(
+        tmp_path,
+        {"app.py": "def f():\n    return 1\n"},
+        {"app.py": f'def f():\n    return "{token}"  # why\n'},
+    )
+    out = tmp_path / "out"
+    build(str(repo), base, "HEAD", out, key="pr-1")
+    page = (out / "walkthrough.html").read_text(encoding="utf-8")
+    assert token not in page
+    (hunk,) = _data(page)["tabs"][0]["modules"][0]["diff"]
+    assert "redacted:token" in hunk["lines"][-1]
+    assert hunk["marks"][-1] == [] and hunk["marks"][0]
 
 
 def test_a_pull_request_with_no_code_change_gets_no_tab(tmp_path):

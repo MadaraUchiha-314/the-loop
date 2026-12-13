@@ -166,11 +166,64 @@ class Git:
                         found.add(name)
         return sorted(found)
 
-    def _diff_of(self, base: str, head: str, path: str) -> bytes:
+    def _diff_of(self, base: str, head: str, path: str, context: int = 0) -> bytes:
         # A file name is a name here, never a pattern: `a*.py` is one file.
+        # Every choice git would take from the reader's own settings is given
+        # here, so the same two commits give the same diff on every machine.
         return self.run(
-            "--literal-pathspecs", "diff", "-U0", "--no-renames", base, head, "--", path
+            "--literal-pathspecs",
+            "diff",
+            f"-U{context}",
+            "--inter-hunk-context=0",
+            "--diff-algorithm=myers",
+            "--indent-heuristic",
+            "--no-renames",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            base,
+            head,
+            "--",
+            path,
         )
+
+    def file_hunks(
+        self, base: str, head: str, path: str, context: int = 3
+    ) -> List[Tuple[int, int, List[str]]]:
+        """The diff of ``path``: each hunk as old start, new start and its lines.
+
+        A line starts with ``+``, ``-`` or a space. The counts of a hunk's
+        header say where it ends, so no line of the file can pass for a header.
+        """
+        lines = self._diff_of(base, head, path, context).split(b"\n")
+        found: List[Tuple[int, int, List[str]]] = []
+        at = 0
+        while at < len(lines):
+            header = _BOTH_RE.match(lines[at])
+            at += 1
+            if header is None:
+                continue
+            old_start, old_count, new_start, new_count = header.groups()
+            old_left = int(old_count) if old_count else 1
+            new_left = int(new_count) if new_count else 1
+            body: List[str] = []
+            while at < len(lines) and (old_left > 0 or new_left > 0):
+                line = lines[at]
+                at += 1
+                mark = line[:1]
+                if mark == b"\\":
+                    continue  # "\ No newline at end of file"
+                if mark == b"+":
+                    new_left -= 1
+                elif mark == b"-":
+                    old_left -= 1
+                else:
+                    mark = b" "
+                    old_left -= 1
+                    new_left -= 1
+                body.append(mark.decode() + line[1:].decode("utf-8", "replace"))
+            found.append((int(old_start), int(new_start), body))
+        return found
 
     def hunks(self, base: str, head: str, path: str) -> List[Tuple[int, int, int, int]]:
         """Each hunk of ``path`` as old start, old count, new start, new count."""

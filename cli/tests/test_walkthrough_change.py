@@ -351,3 +351,111 @@ def test_an_export_list_without_spaces_is_not_code(tmp_path):
     assert (
         model_of(tmp_path, base and {"a.py": base}, {"a.py": head})["otherFiles"] == []
     )
+
+
+def _shown(module):
+    """A module's diff as plain lines, hunk after hunk."""
+    return [line for hunk in module["diff"] for line in hunk["lines"]]
+
+
+def test_a_module_carries_the_diff_of_its_whole_file(tmp_path):
+    model = model_of(
+        tmp_path,
+        {"app/core.py": "import os\n\n\ndef change():\n    return 1\n"},
+        {"app/core.py": "import sys\n\n\ndef change():\n    return 2  # two\n"},
+    )
+    (module,) = model["modules"]
+    (hunk,) = module["diff"]
+    assert (hunk["oldStart"], hunk["newStart"]) == (1, 1)
+    # The import is outside every declaration and is still in the diff.
+    assert hunk["lines"] == [
+        "-import os",
+        "+import sys",
+        " ",
+        " ",
+        " def change():",
+        "-    return 1",
+        "+    return 2  # two",
+    ]
+    assert len(hunk["marks"]) == len(hunk["lines"])
+    assert hunk["marks"][0][:3] == [0, 6, 3]  # `import` on the removed line
+    assert hunk["marks"][6][-3:] == [14, 5, 1]  # the comment on the added line
+    assert module["diffMore"] == 0
+
+
+def test_far_apart_changes_are_separate_hunks_with_their_line_numbers(tmp_path):
+    filler = "".join(f"V{i} = {i}\n" for i in range(30))
+    model = model_of(
+        tmp_path,
+        {"a.py": "def f():\n    return 1\n" + filler + "def g():\n    return 1\n"},
+        {"a.py": "def f():\n    return 2\n" + filler + "def g():\n    return 2\n"},
+    )
+    first, second = model["modules"][0]["diff"]
+    assert (first["oldStart"], first["newStart"]) == (1, 1)
+    assert (second["oldStart"], second["newStart"]) == (31, 31)
+    assert second["lines"][-2:] == ["-    return 1", "+    return 2"]
+
+
+def test_a_test_file_and_a_data_file_carry_their_diff_too(tmp_path):
+    model = model_of(
+        tmp_path,
+        {"conf.yaml": "retries: 3\n", "tests/test_a.py": "def test_a():\n    pass\n"},
+        {
+            "conf.yaml": "retries: 5\n",
+            "tests/test_a.py": "def test_a():\n    assert True\n",
+        },
+    )
+    (data,) = model["modules"]
+    assert _shown(data) == ["-retries: 3", "+retries: 5"]
+    assert data["diff"][0]["marks"][1] == [0, 7, 7, 9, 1, 4]
+    assert "body" not in data
+    (test,) = model["tests"]
+    assert _shown(test) == [" def test_a():", "-    pass", "+    assert True"]
+    assert test["diff"][0]["marks"][2][:3] == [4, 6, 3]
+
+
+def test_a_very_long_diff_is_cut_and_says_how_much_is_left_out(tmp_path, monkeypatch):
+    from the_loop.walkthrough import extract
+
+    monkeypatch.setattr(extract, "_MAX_DIFF_LINES", 5)
+    monkeypatch.setattr(extract, "_MAX_LINE_CHARS", 10)
+    body = "".join(f"    x{i} = {i}\n" for i in range(20))
+    model = model_of(
+        tmp_path,
+        {"a.py": "def f():\n    return 1\n"},
+        {"a.py": "def f():\n" + body + '    return "' + "y" * 40 + '"\n'},
+    )
+    (module,) = model["modules"]
+    assert len(_shown(module)) == 5 and module["diffMore"] == 18
+    cut = model_of(
+        _made(tmp_path / "second"),
+        {"a.py": "def f():\n    return 1\n"},
+        {"a.py": 'def f():\n    return "' + "y" * 40 + '"\n'},
+    )
+    line = _shown(cut["modules"][0])[-1]
+    assert line == "+    return…"
+    marks = cut["modules"][0]["diff"][0]["marks"][-1]
+    assert all(marks[i] + marks[i + 1] <= 10 for i in range(0, len(marks), 3))
+
+
+def test_the_diff_does_not_follow_the_reader_s_git_settings(tmp_path):
+    files = (
+        {"a.py": "def f():\n    return 1\n\n\ndef g():\n    return 1\n"},
+        {"a.py": "def f():\n    return 2\n\n\ndef g():\n    return 1\n"},
+    )
+    plain_model = model_of(_made(tmp_path / "one"), *files)
+    repo, base, head = make_repo(_made(tmp_path / "two"), *files)
+    git(repo, "config", "diff.context", "0")
+    git(repo, "config", "diff.algorithm", "patience")
+    git(repo, "config", "diff.noprefix", "true")
+    from the_loop.walkthrough.extract import extract_model
+
+    assert (
+        extract_model(Git(str(repo)), base, head)["modules"][0]["diff"]
+        == plain_model["modules"][0]["diff"]
+    )
+
+
+def _made(path):
+    path.mkdir(parents=True, exist_ok=True)
+    return path

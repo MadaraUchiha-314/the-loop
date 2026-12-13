@@ -32,6 +32,10 @@
    "hash": "249ef78d50db3715",
    "text": "Explains total."
   },
+  "shop/config.yaml::retries::setting": {
+   "hash": "de37f3a04415c9db",
+   "text": "Explains retries."
+  },
   "tests/test_cart.py::tests::test": {
    "hash": "ce396903478bbbf1",
    "text": "Explains tests."
