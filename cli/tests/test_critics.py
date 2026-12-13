@@ -765,3 +765,27 @@ def test_output_file_records_the_envelope(tmp_path: Path, capsys):
     )
     capsys.readouterr()
     assert json.loads(out.read_text())["ok"] is True
+
+
+@pytest.mark.parametrize("flag, least", [([], 900), (["--timeout", "1500"], 1500)])
+def test_run_waits_for_the_service_as_long_as_a_round_may_take(
+    tmp_path: Path, monkeypatch, capsys, flag, least
+):
+    """A round outlasts an ordinary request; the client must not give up first."""
+    from the_loop.commands import critic_cmd
+
+    asked = {}
+
+    class Connection:
+        def post(self, path, body, timeout=120.0):
+            asked["timeout"] = timeout
+            return {"ok": True}
+
+    monkeypatch.setattr(
+        critic_cmd, "routed", lambda remote, local: remote(Connection())
+    )
+    code = run_cli(
+        ["critic", "run", "stub", "--root", str(tmp_path), "--prompt", "x", *flag]
+    )
+    assert code == 0
+    assert asked["timeout"] > least

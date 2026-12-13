@@ -1,0 +1,6 @@
+# The code walkthrough's generated files (issue-568). The page and the model are
+# compared byte for byte with what the CLI builds, so git must never rewrite their
+# line endings; they are also generated, so a diff view may collapse them.
+docs/specs/*/walkthrough/** -text linguist-generated
+cli/tests/fixtures/walkthrough/golden/** -text
+cli/the_loop/walkthrough/template.html -text

@@ -86,6 +86,7 @@ const capabilitiesItems = [
   { text: "Token economy", link: "/capabilities/token-economy" },
   { text: "Writing style", link: "/capabilities/writing-style" },
   { text: "Prompts & strings", link: "/capabilities/prompts-and-strings" },
+  { text: "Code walkthrough", link: "/capabilities/code-walkthrough" },
 ];
 
 // The CLI is documented as a product in its own right (issue-117): an onboarding path,
@@ -120,6 +121,7 @@ const cliSidebar = [
       { text: "instances", link: "/cli/commands/instances" },
       { text: "ask", link: "/cli/commands/ask" },
       { text: "wait", link: "/cli/commands/wait" },
+      { text: "walkthrough", link: "/cli/commands/walkthrough" },
       { text: "comment", link: "/cli/commands/comment" },
       { text: "ticket", link: "/cli/commands/ticket" },
       { text: "handoff", link: "/cli/commands/handoff" },

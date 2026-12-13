@@ -566,6 +566,32 @@ class TestTheGateAsksTheService:
             "followup_message": REFUSAL["text"] + "\n(attempt 1/3)"
         }
 
+    @pytest.mark.parametrize("harness", ["claude", "codex", "cursor"])
+    def test_a_stale_walkthrough_refusal_passes_through_each_protocol(
+        self, run, capsys, harness
+    ):
+        """issue-568 (R6.4): the refusal names no node, and each harness still
+        hands the session its text — the walkthrough needs no hook of its own."""
+        from the_loop.walkthrough import turnend
+
+        answer = turnend._refusal(
+            GATE_REF,
+            ["pr-7: the code changed after the page was built"],
+            "the-loop walkthrough build issue-7 --pr 7 --prompt",
+            "walkthrough/turn-end-explain",
+        )
+        assert answer["node"] == "" and answer["reason"] == "walkthrough-stale"
+        code = run(FakeCli(answer), harness=harness)
+        captured = capsys.readouterr()
+        wanted = answer["text"] + "\n(attempt 1/3)"
+        if harness == "claude":
+            assert code == 2 and captured.err == wanted + "\n"
+        elif harness == "codex":
+            assert json.loads(captured.out) == {"decision": "block", "reason": wanted}
+        else:
+            assert json.loads(captured.out) == {"followup_message": wanted}
+        assert "the-loop walkthrough build issue-7 --pr 7 --prompt" in wanted
+
     def test_a_refusal_without_text_is_worded_from_its_messages(self, run, capsys):
         answer = {k: v for k, v in REFUSAL.items() if k != "text"}
         assert run(FakeCli(answer)) == 2

@@ -114,6 +114,10 @@ same turn.
    condensed, prioritized summary (the card, a review-effort score and a guided tour of
    the diff), **mermaid** diagram(s), and the low-level decisions the harness made. This is a ready-to-ship gate item (fixed) —
    educating the reviewer is mandatory, not optional; do not request review without it.
+   **When the work item ran the code walkthrough, the page is the briefing**
+   (issue-568): write the briefing in the walkthrough's notes file and run `the-loop
+   walkthrough link <id>`, which puts only the card, the review-effort score and the
+   link in the description. Write no guided tour and no change map.
 
 6. **Next step:** once every task is checked and reviewed, `/the-loop:finish-tasks <id>`.
 

@@ -361,6 +361,12 @@ def build_server(cli_config: Optional[dict] = None, *, facade: Any = None) -> MC
         """Take a draft pull request out of draft."""
         return facade.mark_pull_request_ready(ref, work_item, instance=instance)
 
+    def set_walkthrough_block(
+        ref: str, block: str, work_item: str = "", instance: str = ""
+    ) -> Dict[str, Any]:
+        """Put the code-walkthrough block at the top of a pull request description."""
+        return facade.set_walkthrough_block(ref, block, work_item, instance=instance)
+
     def merge_pull_request(
         ref: str,
         work_item: str = "",
@@ -540,6 +546,7 @@ def build_server(cli_config: Optional[dict] = None, *, facade: Any = None) -> MC
         resolve_review_thread,
         close_ticket,
         mark_pull_request_ready,
+        set_walkthrough_block,
         merge_pull_request,
         checkpoint_save,
         checkpoint_resume,

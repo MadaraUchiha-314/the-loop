@@ -348,6 +348,20 @@ There are exactly **two** runtime concepts and **one** contract between them.
   the gate as satisfied with the note *no quiz (micro)*. An absent record SHALL change
   nothing. A gate that is entered anyway, because the node before it was declared
   skipped, SHALL post a box that says there is no quiz and SHALL wait for it.
+- The code walkthrough node (issue-568, [code walkthrough](code-walkthrough.md)):
+  `code-walkthrough` SHALL be an agent node between `capability-docs` and
+  `reviewer-briefing` in the outer loop, and between `security-review` and
+  `reviewer-briefing` in each pull request's loop. It is skippable, and a row at
+  `phase-selection`, ticked by default. Its exit SHALL run `walkthrough-current`, which
+  passes only when the committed page describes the code of the pull request as it
+  stands ([decision-162](../decisions/decision-162.md)). The same hook SHALL run on the
+  exit of `reviewer-briefing` and of `human-approval`, after `classify-feedback`, so an
+  approval is not taken over a stale page. It SHALL pass when the node was declared
+  skipped for the work item.
+- A work item whose selection was frozen before the node existed SHALL skip it with
+  the provenance `not-offered`. In a pull request's loop the node SHALL follow the work
+  item: skipped there with the provenance `outer-loop` when the outer loop does not
+  walk it. A pull request's loop has no `phase-selection` of its own.
 - The quiz gates (issue-488, decision-143): WHEN `spec-quiz` or `code-quiz` is entered
   THEN `post-quiz-attestation` SHALL post one marked comment — on the ticket, or on
   every open delivering pull request (the ticket when there is none) — carrying the
@@ -1441,6 +1455,7 @@ flowchart TD
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
+| issue-568 | The `code-walkthrough` node (2026-12-12): an agent node before `reviewer-briefing` in both loops, a `phase-selection` row ticked by default, and the exit hook `walkthrough-current` on that node, on `reviewer-briefing` and on the human approval gate. A pull request's loop follows its work item for this node (`outer-loop` provenance). | [spec](../specs/issue-568/), [code walkthrough](code-walkthrough.md), [decision-162](../decisions/decision-162.md), [decision-163](../decisions/decision-163.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/568) |
 | issue-557 | Quiz only (2026-11-30): the explainer page is gone and the quizzes stay. The `explainer` row is `quiz`, `spec-explainer` and `code-explainer` are `spec-quiz-write` and `code-quiz-write`, and the graph file's new `renamed` table translates the old names wherever state is read, so an item in flight keeps walking. The experiment rows and `explainerExperiments` are removed. Each quiz is its own page, committed under `quiz/` every time (`quiz-published`). A quiz with no questions routes around its gate on `micro`. The code quiz carries the spec questions as Part 1, and `code-quiz` puts a banner with a who-has-taken-it table in each delivering pull request's description, rebuilt from recorded state on every trigger | [spec](../specs/issue-557/), [decision-157](../decisions/decision-157.md), [decision-158](../decisions/decision-158.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/557) |
 | issue-553 | An opt-in context pair before the spec chain (2026-11-24): `context-gathering` (agent, phase `context-gathering`, produces `current-state.md`) and the human `context-approval` gate sit between `import-handoff` and `brainstorming`, both off unless ticked at `phase-selection`. `import-handoff` now leads to `context-gathering`. Every later prompt's process-state block names the file when it exists. The handoff gains the stage `context-settled`, which enters at `context-approval` with that row ticked; a carried `current-state.md` that fails its check selects `context-gathering` | [spec](../specs/issue-553/), [decision-156](../decisions/decision-156.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/553) A gate that a handoff enters now classifies its subject even though the authoring node was skipped: before, such a gate (also `brainstorm-approval` for a *brainstorm settled* handoff, since issue-517) could not be approved and the work item escalated. |
 | issue-551 | The Stop gate holds past an approved human gate, and a comment stopped grading the node (2026-11-20): the Stop hook asks `the-loop sessions stop-check` and the service decides from the graph, the open ask, the declared wait and the harness's background work; a human-owned node before the pointer counts as passed; an allowed stop is recorded as `session.turn_ended` with its reason, and a spent attempt cap as `gate-gave-up`. An inbound event reads an agent-owned node read-only unless a hook of its exit chain declared `reads_event`, so blocks and escalations come only from a claim. A claim's envelope carries `assignment` and `next` | [spec](../specs/issue-551/), [decision-155](../decisions/decision-155.md), [interactive-sessions](interactive-sessions.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/551) |

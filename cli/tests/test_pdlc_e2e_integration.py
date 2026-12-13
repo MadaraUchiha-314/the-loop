@@ -152,6 +152,12 @@ def test_an_agent_question_parks_the_run_and_a_reply_resumes_it(run_scenario):
         Then session.awaiting_input is recorded with the marked comment posted
         And a reply into a dead pane fails closed without recording a delivery
         And a live reply records session.reply_sent and the run completes
+    Scenario: A work item that unticks the walkthrough keeps today's briefing
+        Requirement: docs/specs/issue-568/requirements.md#R4.4, #R8.2
+        Given a selection reply that unticks code-walkthrough
+        When the item reaches reviewer-briefing with no walkthrough built
+        Then code-walkthrough is recorded as skipped
+        And reviewer-briefing passes on today's checks alone
     """
     run_scenario("ask-reply")
 
@@ -197,6 +203,43 @@ def test_a_github_outage_degrades_side_effects_without_changing_verdicts(
         And the label trail resumes cleanly after GitHub recovers
     """
     run_scenario("gh-unreachable")
+
+
+@covers("walkthrough-stale")
+def test_a_stale_walkthrough_holds_the_briefing_and_the_approval(run_scenario):
+    """
+    Feature: a code walkthrough that describes the pull request's current code
+    Requirement: docs/specs/issue-568/requirements.md#R6.3
+    Scenario: A push after the walkthrough fails the briefing gate until the page is rebuilt
+        Given a work item whose walkthrough is built, committed and current
+        When code is pushed to its pull request
+        Then completing reviewer-briefing is blocked
+        And it passes once the walkthrough is rebuilt and committed
+    Scenario: Committing the page does not make it stale
+        Given a walkthrough that was built and then committed
+        Then the code-walkthrough node passes on the commit that carries the page
+    Scenario: A session with no artifact tool passes on the committed page
+        Requirement: docs/specs/issue-568/requirements.md#R7.3
+        Given no artifact link on record
+        Then the gate passes on the committed page alone
+    Scenario: The code-walkthrough node passes only with a current page and no stale note
+        Requirement: docs/specs/issue-568/requirements.md#R6.1, #R6.2
+        Given no page, then a page on disk that no commit carries
+        Then completing code-walkthrough is blocked each time
+        And it passes on the committed, current page
+    Scenario: A page that is built but not committed does not pass
+        Given a walkthrough on disk that no commit carries
+        Then completing code-walkthrough is blocked
+    Scenario: An approval is not taken over a page of older code
+        Given the approval gate is open and code is pushed
+        When an authorized user replies approved
+        Then the work item stays at human-approval until the page is rebuilt
+    Scenario: Approval text relayed from the artifact is not a gate answer
+        Requirement: docs/specs/issue-568/requirements.md (abuse case 7)
+        Given the only "approved" text is a comment the session itself posted
+        Then the approval gate stays waiting
+    """
+    run_scenario("walkthrough-stale")
 
 
 @covers("loop-prevention")

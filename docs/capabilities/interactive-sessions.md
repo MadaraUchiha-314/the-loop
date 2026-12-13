@@ -462,6 +462,12 @@ stateDiagram-v2
 - WHEN a session is stalled THEN the watcher SHALL paste a nudge into it and record
   `session.nudged`. It SHALL nudge again each idle threshold after its last nudge, up
   to `routing.watchdog.maxNudges` nudges.
+- `the-loop sessions stop-check` SHALL first check the code walkthrough of the checkout
+  it is run in (issue-568, [decision-163](../decisions/decision-163.md)). WHEN a page
+  there no longer matches the code THEN the verb SHALL rebuild it and answer `refuse`
+  with `reason: "walkthrough-stale"`, until the explanations are written and the folder
+  is committed. A work item with no walkthrough is not checked, and `--gave-up` skips
+  the check.
 - The nudge SHALL be a fixed text (`cli/the_loop/prompts/watchdog/`) with the idle
   minutes, the node, the command that resumes it, the work item's ref and the three
   ways out the Stop gate names. It SHALL carry no ticket text and no comment text.
@@ -865,6 +871,7 @@ belongs to does not.
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
+| issue-568 | **A turn does not end over a stale walkthrough** (2026-12-12): `sessions stop-check` rebuilds a stale page in the session's checkout and refuses the turn until it is explained and committed. One place for all three harnesses. | [spec](../specs/issue-568/), [code walkthrough](code-walkthrough.md), [decision-163](../decisions/decision-163.md) |
 | issue-566 | **One owner per work item** (2026-12-07): an ownership comment on the ticket, created at the first session start and edited in place, names the instance that works the item and says `working` or `saved`; every instance checks it at daemon start, for each event in the item's worker and before each start, respawn or paste that is not that event, and fails closed when it cannot be read; a damaged ownership comment makes ownership unreadable for every reader, and a quote of one is ignored; `checkpoint save` makes an instance silent for the item until `checkpoint resume` runs there; an instance that finds another owner pauses its sessions and stands down; `sessions start`, `resume`, `restart` and `reply` refuse a saved or stood-down item | [spec](../specs/issue-566/), [decision-160](../decisions/decision-160.md), [`checkpoint`](../cli/commands/checkpoint.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/566) |
 | issue-564 | **A respawn re-prepares a missing checkout** (2026-12-04): after `sessions cleanup` deleted a work item's checkout, the next event respawned the harness into the missing path; tmux fell back to `$HOME`, the harness stopped at its folder-trust prompt, and the log still said `workspace.trusted` and `session.respawned`. The respawn now prepares the checkout again (`workspace.prepared`, `respawn: true`) or fails visibly (`session.respawn_failed` plus one comment on the work item, no retry); trust is never seeded for a missing directory; and the tmux runner refuses to spawn into one | [spec](../specs/issue-564/), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/564) |
 | issue-551 | **A session never goes idle unnoticed** (2026-11-20): harness hooks record each turn's start and end; one watcher in the control-plane service derives every session's state from the event log, nudges a stalled session up to `routing.watchdog.maxNudges` times per node visit, then publishes `session.stalled` once; `the-loop wait` declares a wait that covers one stop; an ask's default is taken at its deadline and an ask with no deadline is reminded once. A session with no turn record is `not watched` | [spec](../specs/issue-551/), [decision-155](../decisions/decision-155.md), [process-graph](process-graph.md), [channels](channels.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/551) |

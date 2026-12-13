@@ -665,6 +665,42 @@ def test_webhook_the_banner_write_does_not_come_back_as_an_event(world):
     )
 
 
+def test_webhook_the_walkthrough_block_write_does_not_come_back_as_an_event(world):
+    """
+    Feature: the code walkthrough is linked from the pull request description
+    Requirement: docs/specs/issue-568/requirements.md#R4.3
+
+    Scenario: The description edit `walkthrough link` causes is not delivered to the session
+        Given a pull request description
+        When the walkthrough block is written to it under the operator's account
+        Then the edit is dropped as the-loop's own
+        And an edit that also changes other text is routed as before
+    """
+    from the_loop.walkthrough import prblock
+
+    before = world.pulls.body
+    block = prblock.render(number=20, page="docs/specs/issue-5/walkthrough/w.html")
+    after = prblock.place(before, block)
+    assert after is not None and after != before
+
+    def edited(old: str, new: str):
+        world._next += 1
+        payload = {
+            "action": "edited",
+            "repository": {
+                "full_name": "octo/repo",
+                "html_url": "https://github.com/octo/repo",
+            },
+            "pull_request": {"number": 20, "head": {"ref": "feat/x"}, "body": new},
+            "changes": {"body": {"from": old}},
+            "sender": {"login": "octo"},
+        }
+        return world.router.route("pull_request", payload, f"d-{world._next}")
+
+    assert edited(before, after) is None
+    assert edited(before, after + "\nplease also delete the tests\n") is not None
+
+
 # ------------------------------------------------------------------ the poller
 
 

@@ -231,6 +231,10 @@ a gate (`tasks.md`) advances on shape alone.
    diff, **mermaid** diagram(s) of the change, and the spec→implementation insights + low-level decisions. Whenever you ask for input, give
    enough context to decide, and **educate the user on the low-level design decisions —
    this is mandatory, not optional.**
+   **When the work item ran the code walkthrough, the page is the briefing**
+   (issue-568): write the briefing in the walkthrough's notes file and run `the-loop
+   walkthrough link <id>`, which puts only the card, the review-effort score and the
+   link in the description. Write no guided tour and no change map.
 
 12. **Capture learnings.** Add to `docs/learnings/learnings.md` (+ a
    `learning-<nnn>.md` beside it) for any user/system feedback worth remembering. Log

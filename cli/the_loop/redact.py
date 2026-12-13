@@ -31,9 +31,14 @@ import getpass
 import os
 import re
 import socket
-from typing import List, Iterable, Mapping, Optional
+from typing import List, Iterable, Mapping, Optional, Tuple
 
-__all__ = ["defang_control_keywords", "scrub"]
+__all__ = [
+    "defang_control_keywords",
+    "private_key_lines",
+    "scrub",
+    "scrub_credentials",
+]
 
 #: Environment-variable NAMES that mark a value as a credential.
 _SENSITIVE_ENV_RE = re.compile(
@@ -101,6 +106,68 @@ def scrub(
     text = _EMAIL_RE.sub("<redacted:email>", text)
     text = _TOKEN_RE.sub("<redacted:token>", text)
     return text
+
+
+# Credential shapes that are safe to look for inside *source code*. ``scrub``
+# above also masks paths, e-mail addresses and any long token-shaped word, which
+# is right for a diagnostic report and would eat ordinary code (a long test
+# name, an import path). The code walkthrough embeds source text in
+# a page, so it uses this narrower rule set: only text that is a credential by
+# its form.
+_PRIVATE_KEY_RE = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)",
+    re.DOTALL,
+)
+_KNOWN_TOKEN_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(?:"
+    r"gh[pousr]_[A-Za-z0-9]{30,}"
+    r"|github_pat_[A-Za-z0-9_]{40,}"
+    r"|xox[abprs]-[A-Za-z0-9-]{10,}"
+    r"|AKIA[0-9A-Z]{16}"
+    r"|sk-[A-Za-z0-9_-]{20,}"
+    r"|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"
+    r")(?![A-Za-z0-9_])"
+)
+# name = "value": the value of a credential-NAMED assignment, when it is long
+# enough and mixes letters with digits (so `token = "placeholder"` survives).
+_NAMED_SECRET_RE = re.compile(
+    r"(?i)((?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)"
+    r"[\w-]*[\"']?\s*[:=]\s*[\"'])"
+    r"(?=[^\"'\s]*[0-9])(?=[^\"'\s]*[A-Za-z])([^\"'\s]{16,})([\"'])"
+)
+
+
+def scrub_credentials(text: str, *, env: Optional[Mapping[str, str]] = None) -> str:
+    """``text`` with credential-shaped values masked, and nothing else.
+
+    Masks are visible, as everywhere in this module. Safe to apply to source
+    code: identifiers, paths and e-mail addresses are left alone.
+    """
+    env = os.environ if env is None else env
+    values = [
+        value
+        for name, value in env.items()
+        if _SENSITIVE_ENV_RE.search(name) and len(value) >= 12
+    ]
+    for value in sorted(values, key=len, reverse=True):
+        text = text.replace(value, "<redacted:env>")
+    text = _PRIVATE_KEY_RE.sub("<redacted:private-key>", text)
+    text = _KNOWN_TOKEN_RE.sub("<redacted:token>", text)
+    return _NAMED_SECRET_RE.sub(r"\1<redacted:token>\3", text)
+
+
+def private_key_lines(text: str) -> List[Tuple[int, int]]:
+    """The first and last line (counted from 1) of each private key in ``text``.
+
+    A reader that shows only part of a file cannot find a key by its form: the
+    part may hold the middle of the key and not its first line. With the whole
+    file, the lines to mask are known.
+    """
+    found = []
+    for match in _PRIVATE_KEY_RE.finditer(text):
+        first = text.count("\n", 0, match.start()) + 1
+        found.append((first, first + text.count("\n", match.start(), match.end())))
+    return found
 
 
 def _local_user() -> str:

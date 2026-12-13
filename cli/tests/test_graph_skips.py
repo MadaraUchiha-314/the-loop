@@ -275,6 +275,7 @@ REVIEW_CHAIN = {
     "security-review",
     "evidence",
     "capability-docs",
+    "code-walkthrough",
     "reviewer-briefing",
 }
 
@@ -359,11 +360,16 @@ def test_every_skippable_node_routes_forward_on_skipped():
         assert skipped == expected, f"{node.id}: {skipped} != {expected}"
 
 
-def test_shipped_pr_loop_declares_only_pr_spec_skippable():
+def test_shipped_pr_loop_declares_only_pr_spec_and_the_walkthrough_skippable():
     """issue-543 R1.5: the PR-spec step is the inner loop's one skippable node,
     declared with `the-loop graph skip <id> --pr N --node pr-spec`."""
     graph = load_graph(name=PDLC_PR_LOOP)
-    assert [n.id for n in graph.ordered() if n.skippable] == ["pr-spec"]
+    # issue-568 added one more, which is never declared per pull request: it
+    # follows the work item's own loop (`runtime.FOLLOWS_OUTER`).
+    assert [n.id for n in graph.ordered() if n.skippable] == [
+        "pr-spec",
+        "code-walkthrough",
+    ]
     assert not graph.skip_sets
 
 

@@ -26,6 +26,7 @@ steps:
         - [ ] security-review
         - [ ] evidence
         - [ ] capability-docs
+        - [ ] code-walkthrough
         - [ ] reviewer-briefing
         - [ ] `quiz`
   - emit: {artifact: evidence/verification.md, fixture: evidence-verification.md}
@@ -58,6 +59,7 @@ expect:
     - code-quiz-write~
     - evidence~
     - capability-docs~
+    - code-walkthrough~
     - reviewer-briefing~
     - code-quiz~
     - human-approval

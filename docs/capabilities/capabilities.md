@@ -32,6 +32,7 @@ PR** as the work item that changes behaviour (a ready-to-ship gate item).
 | [documentation](documentation.md) | The docs site: its information architecture, the authored-not-generated rule, and the docs↔code parity test. |
 | [token-economy](token-economy.md) | Token/cost-reduction guidance (thinking effort and verbosity by stage, disclosure, sub-agents, compaction, telemetry); advisory, never configured, never at the expense of rigor. |
 | [writing-style](writing-style.md) | How the artifacts a human reads are written: the `the-loop:writing` skill, the document spine, the diagram-first rule and the formal-language carve-out. No length limits. |
+| [code-walkthrough](code-walkthrough.md) | One page per work item that walks a reviewer through the changed code: the CLI extracts declarations, settings, callers, callees and tests and renders the page; an agent writes only the explanations. A node, a gate and a turn-end check keep it in step with the code, and it carries the reviewer briefing. |
 | [prompts-and-strings](prompts-and-strings.md) | Every prompt sent to an agent as a Markdown file under `cli/the_loop/prompts/`; human-facing messages from one JSON string catalog (`strings/en.json`) with a locale fallback. |
 
 Related views: [`docs/architecture/architecture.md`](../architecture/architecture.md)

@@ -299,12 +299,13 @@ package — there are no install extras (owner decision, PR #162).
   /pull-requests/threads` (`listPullRequestThreads`), `POST /pull-requests/merge`
   (`mergePullRequest`), `POST /work-items/tickets/close` (`closeTicket`), `POST
   /pull-requests/threads/resolve` (`resolveReviewThread`), `POST /pull-requests/ready`
-  (`markPullRequestReady`, issue-465), and `discover` on `POST
+  (`markPullRequestReady`, issue-465), `POST /pull-requests/walkthrough-block`
+  (`setWalkthroughBlock`, issue-568), and `discover` on `POST
   /sessions/link-pr` — each with its MCP
   tool (`post_comment`, `get_ticket`, `create_ticket`, `create_pull_request`,
   `pull_request_status`, `pull_request_checks`, `pull_request_threads`,
   `merge_pull_request`, `close_ticket`,
-  `resolve_review_thread`, `mark_pull_request_ready`). The lifecycle acts require a work item registered on the
+  `resolve_review_thread`, `mark_pull_request_ready`, `set_walkthrough_block`). The lifecycle acts require a work item registered on the
   executing instance (decision-140 D8), so a manager routes them to the member that
   manages the work item. Each executes
   core with **this process's** config, so the token and the merge policy
@@ -615,6 +616,7 @@ package — there are no install extras (owner decision, PR #162).
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
+| issue-568 | `POST /pull-requests/walkthrough-block` (`setWalkthroughBlock`) and the MCP tool `set_walkthrough_block` put the code-walkthrough block at the top of a registered work item's pull request description, over `core.github_ops.set_walkthrough_block` (2026-12-12). The block must be exactly one marker pair; a description whose markers are not one pair is left alone. The router drops the resulting `pull_request edited` event as the-loop's own. | [spec](../specs/issue-568/), [`walkthrough`](../cli/commands/walkthrough.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/568) |
 | issue-566 | Three routes, three MCP tools and three SDK methods for the `checkpoint` verbs (2026-12-07): `POST /checkpoint/save`, `POST /checkpoint/resume` and `GET /checkpoint` over one facade entry per verb, on a worker and on a manager; per-item results with `409` when an item fails, `400` for a bad request or (for `show`) a host the instance is not configured for, and `422` for a `waitSeconds` above 1800; `checkpoint_resume` over MCP cannot take an item over and refuses an undeclared input; the three tools are recorded as `mcp.call`; the CLI verbs run through a running service | [spec](../specs/issue-566/), [decision-160](../decisions/decision-160.md), [`checkpoint`](../cli/commands/checkpoint.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/566) |
 | issue-551 | The service decides a stop and watches sessions (2026-11-20): `POST /sessions/stop-check`, `/sessions/turn-start` and `/sessions/wait`; `defaultAfterSeconds` on `/sessions/ask`; a `session` object on the check report and on each listed session; attention kinds `stalled` and `declared-wait`; an ask now closes on an authorized answer or its default as well as on a reply; the watcher runs in the service | [spec](../specs/issue-551/), [decision-155](../decisions/decision-155.md), [interactive-sessions](interactive-sessions.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/551) |
 | issue-496 | The gateway (2026-10-19): the `gateway-client` hosted ingress, `GET /api/v1/gateway` on the instance API and in `the-loop.v1.yaml`, the gateway's own contract `the-loop-gateway.v1.yaml` | [spec](../specs/issue-496/), [gateway](gateway.md) |

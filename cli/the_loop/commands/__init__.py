@@ -26,5 +26,6 @@ from . import sessions_cmd  # noqa: F401,E402
 from . import standing_cmd  # noqa: F401,E402
 from . import workchannels_cmd  # noqa: F401,E402  (add-/remove-channel)
 from . import wait_cmd  # noqa: F401,E402
+from . import walkthrough_cmd  # noqa: F401,E402  (the-loop walkthrough)
 
 __all__ = ["Command", "iter_commands", "register"]

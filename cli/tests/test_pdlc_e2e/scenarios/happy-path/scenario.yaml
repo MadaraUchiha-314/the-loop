@@ -56,6 +56,16 @@ steps:
   - complete: {node: evidence}
   - emit: {artifact: evidence/documentation.md, fixture: evidence-documentation.md}
   - complete: {node: capability-docs}
+  # issue-568: the pull request's code, then its walkthrough, built and
+  # committed as `/the-loop:code-walkthrough` does.
+  - code:
+      pr: 12
+      files:
+        app/cart.py: |
+          def total(n):
+              return n * 2
+  - walkthrough: {pr: 12}
+  - complete: {node: code-walkthrough}
   - emit: {artifact: evidence/pull-requests.md, fixture: evidence-pull-requests.md}
   - complete: {node: reviewer-briefing}
   - expect: {currentNode: code-quiz, parked: true}
@@ -102,6 +112,7 @@ expect:
     - code-quiz-write
     - evidence
     - capability-docs
+    - code-walkthrough
     - reviewer-briefing
     - code-quiz
     - human-approval

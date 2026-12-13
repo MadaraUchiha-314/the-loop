@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Code walkthrough notes (one pull request)",
+  "description": "Written by the agent, checked by `the-loop walkthrough build` against the model. An explanation for an id the model lacks refuses the build.",
+  "type": "object",
+  "required": ["schema", "explanations"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": 1},
+    "title": {"type": "string", "description": "A short name for the pull request."},
+    "delivers": {"type": "string", "description": "One sentence: what the pull request delivers."},
+    "briefing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {"type": "string"},
+        "effort": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "score": {"type": "integer", "minimum": 1, "maximum": 5},
+            "reason": {"type": "string"}
+          }
+        },
+        "decisions": {"type": "array", "items": {"type": "string"}},
+        "evidence": {"type": "array", "items": {"type": "string"}},
+        "questions": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "explanations": {
+      "type": "object",
+      "description": "Keyed by the id of a declaration, setting, test file or agent entry.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["hash", "text"],
+        "additionalProperties": false,
+        "properties": {
+          "hash": {"type": "string", "description": "The body hash the explanation was written for."},
+          "text": {"type": "string"}
+        }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "description": "Structure for a changed file the CLI cannot extract. Checked against the diff.",
+      "items": {
+        "type": "object",
+        "required": ["path", "name", "kind", "startLine", "endLine"],
+        "additionalProperties": false,
+        "properties": {
+          "path": {"type": "string"},
+          "name": {"type": "string"},
+          "kind": {"enum": ["function", "method", "class", "enum", "interface", "struct", "type", "constant", "section"]},
+          "signature": {"type": "string"},
+          "startLine": {"type": "integer", "minimum": 1},
+          "endLine": {"type": "integer", "minimum": 1},
+          "visibility": {"enum": ["public", "internal"]}
+        }
+      }
+    }
+  }
+}

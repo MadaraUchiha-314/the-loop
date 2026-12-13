@@ -1111,6 +1111,72 @@ def mark_ready(
     return _done(data, strings.t("core.github-ops.marked-ready", ref=target.ref))
 
 
+def set_walkthrough_block(
+    pr: str,
+    work_item: str = "",
+    block: str = "",
+    config: Optional[Mapping[str, Any]] = None,
+    *,
+    registry_dir: str = "",
+    client: Optional[GitHubClient] = None,
+) -> Dict[str, Any]:
+    """Put the code-walkthrough block at the top of a pull request description.
+
+    For a registered work item's pull request only (:func:`_authority`): this
+    is a write under the operator's credentials. ``block`` must be exactly one
+    block as :mod:`the_loop.walkthrough.prblock` renders it — ``ValueError``
+    otherwise, before anything is read — and it replaces what is between the
+    description's own marker pair, or goes to the top when there is none.
+    Nothing else in the description changes. A description whose markers are
+    not one pair is left alone (exit 1), and the same block twice writes once.
+    """
+    from ..walkthrough import prblock
+
+    if not prblock.well_formed(block):
+        raise ValueError(strings.t("core.github-ops.walkthrough-block.not-a-block"))
+    target = _trusted(resolve_pull_request(pr, work_item), config)
+    data: Dict[str, Any] = {"pullRequest": target.ref, "changed": False}
+    refusal = _authority(target, work_item, config, registry_dir)
+    if refusal:
+        return _failed(
+            data,
+            strings.t("core.github-ops.walkthrough-block.not-writing", refusal=refusal),
+        )
+    gh = _client(config, client)
+    host = _host(target)
+    try:
+        doc = gh.get_pull(target.owner, target.repo, target.number, host=host)
+        body = str(doc.get("body") or "")
+        placed = prblock.place(body, block)
+        if placed is None:
+            return _failed(
+                data,
+                strings.t(
+                    "core.github-ops.walkthrough-block.malformed", ref=target.ref
+                ),
+            )
+        if placed == body:
+            return _done(
+                data,
+                strings.t(
+                    "core.github-ops.walkthrough-block.unchanged", ref=target.ref
+                ),
+            )
+        gh.update_pull_body(target.owner, target.repo, target.number, placed, host=host)
+    except GitHubApiError as exc:
+        return _failed(
+            data,
+            strings.t(
+                "core.github-ops.walkthrough-block.failed", ref=target.ref, error=exc
+            ),
+        )
+    data["changed"] = True
+    eventlog.emit("work_item.walkthrough_block", pull_request=target.ref)
+    return _done(
+        data, strings.t("core.github-ops.walkthrough-block.written", ref=target.ref)
+    )
+
+
 def _pull_ref(doc: Mapping[str, Any], target: WorkItemRef) -> WorkItemRef:
     """The ref of a listed pull request, in the repository's own spelling.
 

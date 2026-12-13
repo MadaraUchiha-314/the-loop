@@ -1156,7 +1156,11 @@ must ALL hold:
   `${CLAUDE_PLUGIN_ROOT}/skills/the-loop/templates/pr-briefing.md`. This is the
   **trigger** that makes mandatory user-education actually fire (a fixed gate item, not
   a setting); do not request review without it. RULE: educating the reviewer is not
-  optional.
+  optional. **A work item that ran the code walkthrough posts no separate briefing**
+  (issue-568): the briefing is in the walkthrough's notes file and shows on the page,
+  and `the-loop walkthrough link` puts only the card, the review-effort score and the
+  link in the description. The `walkthrough-current` check on `reviewer-briefing`
+  fails while the page is stale or the card or the score is missing.
 
 Then the loop marks the work item ready and applies the **risk tiers** — a fixed rule
 of the skill, not configuration:

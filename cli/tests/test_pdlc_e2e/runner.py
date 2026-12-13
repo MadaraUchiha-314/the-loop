@@ -22,6 +22,7 @@ Spec: docs/specs/issue-217/design.md.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -69,6 +70,8 @@ STEP_KINDS = frozenset(
         "restore-github",
         "tick",
         "expect",
+        "code",
+        "walkthrough",
     }
 )
 
@@ -518,6 +521,99 @@ class ScenarioRun:
             ),
             encoding="utf-8",
         )
+
+    # -- the code walkthrough (issue-568) ----------------------------------------
+
+    def _git(self, *args: str) -> str:
+        done = subprocess.run(
+            ["git", "-C", str(self.checkout), *args],
+            check=True,
+            capture_output=True,
+            text=True,
+            env={
+                **os.environ,
+                "GIT_AUTHOR_NAME": "e2e",
+                "GIT_AUTHOR_EMAIL": "e2e@example.invalid",
+                "GIT_COMMITTER_NAME": "e2e",
+                "GIT_COMMITTER_EMAIL": "e2e@example.invalid",
+                "GIT_CONFIG_GLOBAL": os.devnull,
+                "GIT_CONFIG_SYSTEM": os.devnull,
+            },
+        )
+        return done.stdout.strip()
+
+    def _step_code(self, params: Dict[str, Any]) -> None:
+        """The mocked agent pushes code to a pull request of the work item.
+
+        The first use makes the base commit and the branch, and records the pull
+        request in the work-item state as `the-loop sessions link-pr` does.
+        """
+        pr = int(params.get("pr") or 0)
+        files = params.get("files")
+        if not pr or not isinstance(files, dict) or not files:
+            raise ScenarioFormatError(
+                f"{self.scenario.name}: a code step needs `pr` and `files`"
+            )
+        if not self._git("branch", "--list", "change"):
+            self._git("commit", "-q", "--allow-empty", "-m", "base")
+            self._git("checkout", "-q", "-b", "change")
+        for name, text in files.items():
+            target = self.checkout / str(name)
+            if self.checkout.resolve() not in target.resolve().parents:
+                raise ScenarioFormatError(
+                    f"{self.scenario.name}: a code step may not write {name!r}"
+                )
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(str(text), encoding="utf-8")
+            self._git("add", "--", str(name))
+        self._git("commit", "-q", "-m", f"code for #{pr}")
+        path = WorkItemState.existing_path(self.spec_dir)
+        assert path is not None, "a code step runs after the loop has started"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        rows = data.setdefault("pullRequests", [])
+        if not any(row.get("number") == pr for row in rows):
+            rows.append(
+                {
+                    "ref": f"github:{ORIGIN_REPO}#{pr}",
+                    "repository": ORIGIN_REPO,
+                    "number": pr,
+                    "state": "open",
+                }
+            )
+            path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+    def _step_walkthrough(self, params: Dict[str, Any]) -> None:
+        """The mocked agent runs `/the-loop:code-walkthrough` on one pull request:
+        build, write every explanation the build asks for, build again, commit.
+        `commit: false` leaves the page on disk only."""
+        from the_loop.walkthrough import notes as notes_mod
+        from the_loop.walkthrough import verbs
+        from the_loop.walkthrough.build import load_json
+
+        pr = int(params.get("pr") or 0)
+        scope = verbs.context(self.checkout, self.scenario.work_item, self.spec_dir)
+        verbs.build_one(scope, pr)
+        key = f"pr-{pr}"
+        model = load_json(scope.out_dir / f"{key}.model.json")
+        assert model is not None
+        notes = notes_mod.empty_notes()
+        notes["briefing"] = {"card": "What changed, and why.", "effort": {"score": 2}}
+        notes["explanations"] = {
+            item: {"hash": digest, "text": "What this is for."}
+            for item, digest in notes_mod.required(model)
+        }
+        (scope.out_dir / f"{key}.notes.json").write_text(
+            json.dumps(notes), encoding="utf-8"
+        )
+        result = verbs.build_one(scope, pr)
+        if not result.complete:
+            raise ScenarioAssertionError(
+                f"{self.scenario.name}: the walkthrough of #{pr} is not complete: "
+                f"{result.missing + result.stale}"
+            )
+        if params.get("commit", True):
+            self._git("add", "--", str(scope.out_dir.relative_to(self.checkout)))
+            self._git("commit", "-q", "-m", f"walkthrough of #{pr}")
 
     def _step_fail_github(self, params: Dict[str, Any]) -> None:
         self.integration.fail_ops = set(params.get("ops") or FAKE_OPS)
