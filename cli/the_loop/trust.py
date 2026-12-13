@@ -245,17 +245,20 @@ def repository_root(cwd: str, *, linked_only: bool = False) -> str:
                 content = gitfile.read_text(encoding="utf-8").strip()
                 if not content.startswith("gitdir:"):
                     return ""
-                gitdir = Path(content[len("gitdir:") :].strip())
+                named = content[len("gitdir:") :].strip()
+                if not named:
+                    return ""
+                gitdir = Path(named)
                 if not gitdir.is_absolute():
                     gitdir = (directory / gitdir).resolve()
+                # A stale entry names nothing. Codex's form answers from the
+                # text alone, as it always has.
+                if not linked_only and not gitdir.is_dir():
+                    return ""
                 # Exactly `<main>/.git/worktrees/<n>`: a submodule inside a
                 # worktree (`…/worktrees/<n>/modules/<m>`) is its own root.
                 parts = gitdir.parts
                 if parts[-3:-1] == (".git", "worktrees"):
-                    # A stale entry names nothing. Codex's form answers from
-                    # the text alone, as it always has.
-                    if not linked_only and not gitdir.is_dir():
-                        return ""
                     return os.path.normpath(str(Path(*parts[:-3])) or os.sep)
                 return "" if linked_only else str(directory)
     except (OSError, ValueError, RuntimeError):  # unreadable, undecodable, a loop

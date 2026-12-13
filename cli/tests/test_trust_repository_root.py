@@ -330,3 +330,16 @@ def test_guard_a_submodule_inside_a_worktree_is_its_own_root(layout):
 
     assert trust_module.repository_root(str(module)) == str(module)
     assert trust_module.repository_root(str(module), linked_only=True) == ""
+
+
+@pytest.mark.parametrize("named", ["/missing", ""], ids=["missing", "empty"])
+def test_guard_a_stale_git_file_above_a_subdirectory_is_unchanged(
+    tmp_path, fake_home, named
+):
+    """3.2 — a `.git` file that names no git directory makes no repository root."""
+    repo = tmp_path / "repo"
+    (repo / "sub").mkdir(parents=True)
+    (repo / ".git").write_text(f"gitdir: {named}\n")
+
+    assert store_for(fake_home).trust(str(repo / "sub")).ok
+    assert list(projects_of(fake_home)) == [str(repo / "sub")]
