@@ -1,3 +1,9 @@
+## v21.2.1 (2026-12-13)
+
+### Fix
+
+- **issue-570**: trust the repository root of a worktree spawn (#572)
+
 ## v21.2.0 (2026-12-13)
 
 ### Feat
