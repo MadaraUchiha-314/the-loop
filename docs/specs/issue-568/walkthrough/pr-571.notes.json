@@ -78,8 +78,8 @@
    "text": "Adds one test: the description edit that link causes is not delivered to the session, and an edit with other text still is."
   },
   "cli/tests/test_walkthrough_abuse.py::tests::test": {
-   "hash": "a22dc5fe1bd54c41",
-   "text": "One negative test per abuse case of the security design. New for the per-file diff: a key that starts above the hunk is masked in source and test files, a credential on a very long line is masked before the cut, and two keys in one block never move a line."
+   "hash": "112359673bad339c",
+   "text": "One negative test per abuse case of the security design. New for the per-file diff: a key that starts above the hunk is masked in source and test files, a credential on a very long line is masked before the cut, two keys in one block never move a line, and a replacement character is written as an escape."
   },
   "cli/tests/test_walkthrough_change.py::tests::test": {
    "hash": "3679ccec932ef12a",
@@ -942,8 +942,8 @@
    "text": "Refuses a template that names an external address or a network loader, or that lacks exactly one data slot. Check the short allow list."
   },
   "cli/the_loop/walkthrough/render.py::embed::function": {
-   "hash": "1c792bdf65ab7aa5",
-   "text": "Turns the page data into JSON that cannot close its script block. Security-relevant: check that `<`, `>`, `&` and the two Unicode line separators are all escaped."
+   "hash": "9ddadb1e58e2e021",
+   "text": "Serializes the page data as JSON that is safe inside a script block. It escapes the characters that could end the block or open a comment, the two line separators a script cannot hold, and the replacement character U+FFFD, which the artifact publisher refuses when it is bare. Check that nothing reaches the page without passing here."
   },
   "cli/the_loop/walkthrough/render.py::load_template::function": {
    "hash": "e24370e7a82a74b8",

@@ -1,8 +1,8 @@
 {
  "agentEntries": [],
  "base": "b362022c5027b079aa32280495ddfeb5df85585f",
- "codeDigest": "sha256:1f1f7a4857344800062a15f205784ed1f428f5da87a000cc0a5e4aefe56867c0",
- "head": "7122afffbc7a671b78d5c4ad0e456669b31814e8",
+ "codeDigest": "sha256:b3bf761f7ad2bf839977cfd63c04901fda07178d1833b0df9d0f837b5457b1f4",
+ "head": "9f316ee665c5bd8d1e8e6a845cf067d710910e83",
  "modules": [
   {
    "change": "modified",
@@ -16777,7 +16777,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_mask::function",
-       "line": 99,
+       "line": 100,
        "name": "_mask"
       }
      ],
@@ -21725,7 +21725,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 449,
+       "line": 450,
        "name": "render_page"
       }
      ],
@@ -22124,7 +22124,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 449,
+       "line": 450,
        "name": "render_page"
       }
      ],
@@ -51079,7 +51079,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_tab::function",
-       "line": 278,
+       "line": 279,
        "name": "_tab"
       },
       {
@@ -56025,6 +56025,11 @@
       },
       {
        "file": "cli/tests/test_walkthrough_abuse.py",
+       "line": 193,
+       "name": "test_abuse_2_a_replacement_character_reaches_the_page_as_an_escape"
+      },
+      {
+       "file": "cli/tests/test_walkthrough_abuse.py",
        "line": 52,
        "name": "test_abuse_2_embed_escapes_every_markup_character"
       },
@@ -57586,7 +57591,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 464,
+       "line": 465,
        "name": "render_page"
       }
      ],
@@ -57615,7 +57620,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 454,
+       "line": 455,
        "name": "render_page"
       }
      ],
@@ -57644,7 +57649,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_scrub_hunks::function",
-       "line": 161,
+       "line": 162,
        "name": "_scrub_hunks"
       }
      ],
@@ -57680,7 +57685,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 471,
+       "line": 472,
        "name": "render_page"
       }
      ],
@@ -57709,7 +57714,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 464,
+       "line": 465,
        "name": "render_page"
       }
      ],
@@ -57898,7 +57903,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 461,
+       "line": 462,
        "name": "render_page"
       }
      ],
@@ -57951,7 +57956,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 462,
+       "line": 463,
        "name": "render_page"
       }
      ],
@@ -57976,6 +57981,7 @@
       "+        text.replace(\"<\", \"\\\\u003c\")",
       "+        .replace(\">\", \"\\\\u003e\")",
       "+        .replace(\"&\", \"\\\\u0026\")",
+      "+        .replace(\"\\ufffd\", \"\\\\ufffd\")",
       "+        .replace(\"",
       "+\", \"\\\\u2028\")",
       "+        .replace(\"",
@@ -57983,8 +57989,8 @@
       "+    )"
      ],
      "change": "added",
-     "endLine": 89,
-     "hash": "1c792bdf65ab7aa5",
+     "endLine": 90,
+     "hash": "9ddadb1e58e2e021",
      "id": "cli/the_loop/walkthrough/render.py::embed::function",
      "kind": "function",
      "members": [],
@@ -57993,6 +57999,11 @@
      "signature": "def embed(data: Any) -> str",
      "startLine": 80,
      "tests": [
+      {
+       "file": "cli/tests/test_walkthrough_abuse.py",
+       "line": 193,
+       "name": "test_abuse_2_a_replacement_character_reaches_the_page_as_an_escape"
+      },
       {
        "file": "cli/tests/test_walkthrough_abuse.py",
        "line": 52,
@@ -58005,7 +58016,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 467,
+       "line": 468,
        "name": "render_page"
       }
      ],
@@ -58025,7 +58036,7 @@
       "+    return redact.scrub_credentials(text, env={})"
      ],
      "change": "added",
-     "endLine": 99,
+     "endLine": 100,
      "hash": "0f1ce6d536ca89b1",
      "id": "cli/the_loop/walkthrough/render.py::_mask::function",
      "kind": "function",
@@ -58033,7 +58044,7 @@
      "name": "_mask",
      "qualname": "_mask",
      "signature": "def _mask(text: str) -> str",
-     "startLine": 92,
+     "startLine": 93,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -58041,21 +58052,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_named_secret::function",
-       "line": 204,
+       "line": 205,
        "name": "_named_secret"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_scrub::function",
-       "line": 104,
+       "line": 105,
        "name": "_scrub"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_scrub_body::function",
-       "line": 121,
+       "line": 122,
        "name": "_scrub_body"
       }
      ],
@@ -58083,7 +58094,7 @@
       "+    return value"
      ],
      "change": "added",
-     "endLine": 109,
+     "endLine": 110,
      "hash": "4e93c038c93b3211",
      "id": "cli/the_loop/walkthrough/render.py::_scrub::function",
      "kind": "function",
@@ -58091,7 +58102,7 @@
      "name": "_scrub",
      "qualname": "_scrub",
      "signature": "def _scrub(value: Any) -> Any",
-     "startLine": 102,
+     "startLine": 103,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -58099,7 +58110,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 463,
+       "line": 464,
        "name": "render_page"
       }
      ],
@@ -58109,7 +58120,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_mask::function",
-       "line": 92,
+       "line": 93,
        "name": "_mask"
       }
      ],
@@ -58141,7 +58152,7 @@
       "+    return [line[:1] + text for line, text in zip(lines, masked)]"
      ],
      "change": "added",
-     "endLine": 133,
+     "endLine": 134,
      "hash": "667ab28bbbd7b1a2",
      "id": "cli/the_loop/walkthrough/render.py::_scrub_body::function",
      "kind": "function",
@@ -58149,7 +58160,7 @@
      "name": "_scrub_body",
      "qualname": "_scrub_body",
      "signature": "def _scrub_body(lines: Optional[List[str]]) -> Optional[List[str]]",
-     "startLine": 112,
+     "startLine": 113,
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_abuse.py",
@@ -58163,14 +58174,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_item::function",
-       "line": 272,
+       "line": 273,
        "name": "_item"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_scrub_hunks::function",
-       "line": 151,
+       "line": 152,
        "name": "_scrub_hunks"
       }
      ],
@@ -58180,7 +58191,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_mask::function",
-       "line": 92,
+       "line": 93,
        "name": "_mask"
       }
      ],
@@ -58234,7 +58245,7 @@
       "+    return out"
      ],
      "change": "added",
-     "endLine": 179,
+     "endLine": 180,
      "hash": "e74f9e142a7ff555",
      "id": "cli/the_loop/walkthrough/render.py::_scrub_hunks::function",
      "kind": "function",
@@ -58242,7 +58253,7 @@
      "name": "_scrub_hunks",
      "qualname": "_scrub_hunks",
      "signature": "def _scrub_hunks( hunks: Optional[Sequence[Mapping[str, Any]]], secrets: Sequence[str] = (), named: bool = False, ) -> List[Dict[str, Any]]",
-     "startLine": 136,
+     "startLine": 137,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -58250,14 +58261,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_module_diff::function",
-       "line": 221,
+       "line": 222,
        "name": "_module_diff"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_tab::function",
-       "line": 336,
+       "line": 337,
        "name": "_tab"
       }
      ],
@@ -58267,7 +58278,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_scrub_body::function",
-       "line": 112,
+       "line": 113,
        "name": "_scrub_body"
       }
      ],
@@ -58278,7 +58289,7 @@
       "+_KEY_WORD_RE = re.compile(r\"[A-Za-z_][\\w-]*\")"
      ],
      "change": "added",
-     "endLine": 182,
+     "endLine": 183,
      "hash": "7a35702cd8f6f07b",
      "id": "cli/the_loop/walkthrough/render.py::_KEY_WORD_RE::constant",
      "kind": "constant",
@@ -58286,7 +58297,7 @@
      "name": "_KEY_WORD_RE",
      "qualname": "_KEY_WORD_RE",
      "signature": "_KEY_WORD_RE = re.compile(r\"[A-Za-z_][\\w-]*\")",
-     "startLine": 182,
+     "startLine": 183,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -58294,7 +58305,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_named_secret::function",
-       "line": 202,
+       "line": 203,
        "name": "_named_secret"
       }
      ],
@@ -58307,7 +58318,7 @@
       "+_MASK = \"<redacted:token>\""
      ],
      "change": "added",
-     "endLine": 183,
+     "endLine": 184,
      "hash": "7ec20e85dd60e1eb",
      "id": "cli/the_loop/walkthrough/render.py::_MASK::constant",
      "kind": "constant",
@@ -58315,7 +58326,7 @@
      "name": "_MASK",
      "qualname": "_MASK",
      "signature": "_MASK = \"<redacted:token>\"",
-     "startLine": 183,
+     "startLine": 184,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -58323,21 +58334,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_masked_value::function",
-       "line": 214,
+       "line": 215,
        "name": "_masked_value"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_scrub_body::function",
-       "line": 132,
+       "line": 133,
        "name": "_scrub_body"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_scrub_hunks::function",
-       "line": 155,
+       "line": 156,
        "name": "_scrub_hunks"
       }
      ],
@@ -58353,7 +58364,7 @@
       "+)"
      ],
      "change": "added",
-     "endLine": 188,
+     "endLine": 189,
      "hash": "0c948e413438c3ff",
      "id": "cli/the_loop/walkthrough/render.py::_BARE_SECRET_RE::constant",
      "kind": "constant",
@@ -58361,7 +58372,7 @@
      "name": "_BARE_SECRET_RE",
      "qualname": "_BARE_SECRET_RE",
      "signature": "_BARE_SECRET_RE = re.compile(",
-     "startLine": 185,
+     "startLine": 186,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -58369,7 +58380,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_scrub_hunks::function",
-       "line": 157,
+       "line": 158,
        "name": "_scrub_hunks"
       }
      ],
@@ -58397,7 +58408,7 @@
       "+    return \"\""
      ],
      "change": "added",
-     "endLine": 206,
+     "endLine": 207,
      "hash": "97df22ff5a4bd643",
      "id": "cli/the_loop/walkthrough/render.py::_named_secret::function",
      "kind": "function",
@@ -58405,7 +58416,7 @@
      "name": "_named_secret",
      "qualname": "_named_secret",
      "signature": "def _named_secret(path: str, text: Any) -> str",
-     "startLine": 191,
+     "startLine": 192,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -58413,14 +58424,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_masked_value::function",
-       "line": 213,
+       "line": 214,
        "name": "_masked_value"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_module_diff::function",
-       "line": 223,
+       "line": 224,
        "name": "_module_diff"
       }
      ],
@@ -58430,7 +58441,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_mask::function",
-       "line": 92,
+       "line": 93,
        "name": "_mask"
       }
      ],
@@ -58447,7 +58458,7 @@
       "+    return row"
      ],
      "change": "added",
-     "endLine": 215,
+     "endLine": 216,
      "hash": "b18e574f9115d413",
      "id": "cli/the_loop/walkthrough/render.py::_masked_value::function",
      "kind": "function",
@@ -58455,7 +58466,7 @@
      "name": "_masked_value",
      "qualname": "_masked_value",
      "signature": "def _masked_value(value: Mapping[str, Any]) -> Dict[str, Any]",
-     "startLine": 209,
+     "startLine": 210,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -58463,7 +58474,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_item::function",
-       "line": 257,
+       "line": 258,
        "name": "_item"
       }
      ],
@@ -58473,7 +58484,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_named_secret::function",
-       "line": 191,
+       "line": 192,
        "name": "_named_secret"
       }
      ],
@@ -58496,7 +58507,7 @@
       "+    )"
      ],
      "change": "added",
-     "endLine": 230,
+     "endLine": 231,
      "hash": "c3fbc82c4f1064aa",
      "id": "cli/the_loop/walkthrough/render.py::_module_diff::function",
      "kind": "function",
@@ -58504,7 +58515,7 @@
      "name": "_module_diff",
      "qualname": "_module_diff",
      "signature": "def _module_diff(module: Mapping[str, Any]) -> List[Dict[str, Any]]",
-     "startLine": 218,
+     "startLine": 219,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -58512,7 +58523,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_tab::function",
-       "line": 290,
+       "line": 291,
        "name": "_tab"
       }
      ],
@@ -58522,14 +58533,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_scrub_hunks::function",
-       "line": 136,
+       "line": 137,
        "name": "_scrub_hunks"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_named_secret::function",
-       "line": 191,
+       "line": 192,
        "name": "_named_secret"
       }
      ],
@@ -58545,7 +58556,7 @@
       "+    }"
      ],
      "change": "added",
-     "endLine": 238,
+     "endLine": 239,
      "hash": "8d9ec5c6d725b8e6",
      "id": "cli/the_loop/walkthrough/render.py::_counts::function",
      "kind": "function",
@@ -58553,7 +58564,7 @@
      "name": "_counts",
      "qualname": "_counts",
      "signature": "def _counts(hunks: Sequence[Mapping[str, Any]]) -> Dict[str, int]",
-     "startLine": 233,
+     "startLine": 234,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -58561,7 +58572,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_tab::function",
-       "line": 300,
+       "line": 301,
        "name": "_tab"
       }
      ],
@@ -58606,7 +58617,7 @@
       "+    return item"
      ],
      "change": "added",
-     "endLine": 273,
+     "endLine": 274,
      "hash": "b097c2a971acb5a5",
      "id": "cli/the_loop/walkthrough/render.py::_item::function",
      "kind": "function",
@@ -58614,7 +58625,7 @@
      "name": "_item",
      "qualname": "_item",
      "signature": "def _item( entry: Mapping[str, Any], path: str, checked: Mapping[str, Any] ) -> Dict[str, Any]",
-     "startLine": 241,
+     "startLine": 242,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -58622,7 +58633,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_tab::function",
-       "line": 287,
+       "line": 288,
        "name": "_tab"
       }
      ],
@@ -58632,14 +58643,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_scrub_body::function",
-       "line": 112,
+       "line": 113,
        "name": "_scrub_body"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_masked_value::function",
-       "line": 209,
+       "line": 210,
        "name": "_masked_value"
       }
      ],
@@ -58764,7 +58775,7 @@
       "+    }"
      ],
      "change": "added",
-     "endLine": 390,
+     "endLine": 391,
      "hash": "cefed8146675b3e8",
      "id": "cli/the_loop/walkthrough/render.py::_tab::function",
      "kind": "function",
@@ -58772,7 +58783,7 @@
      "name": "_tab",
      "qualname": "_tab",
      "signature": "def _tab(source: Mapping[str, Any]) -> Dict[str, Any]",
-     "startLine": 276,
+     "startLine": 277,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -58780,7 +58791,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::page_data::function",
-       "line": 422,
+       "line": 423,
        "name": "page_data"
       }
      ],
@@ -58790,28 +58801,28 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_scrub_hunks::function",
-       "line": 136,
+       "line": 137,
        "name": "_scrub_hunks"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_module_diff::function",
-       "line": 218,
+       "line": 219,
        "name": "_module_diff"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_counts::function",
-       "line": 233,
+       "line": 234,
        "name": "_counts"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_item::function",
-       "line": 241,
+       "line": 242,
        "name": "_item"
       }
      ],
@@ -58841,7 +58852,7 @@
       "+    return [{\"from\": a, \"to\": b} for a, b in sorted(found)]"
      ],
      "change": "added",
-     "endLine": 412,
+     "endLine": 413,
      "hash": "96e7013f6316cade",
      "id": "cli/the_loop/walkthrough/render.py::_cross::function",
      "kind": "function",
@@ -58849,7 +58860,7 @@
      "name": "_cross",
      "qualname": "_cross",
      "signature": "def _cross(tabs: Sequence[Mapping[str, Any]]) -> List[Dict[str, str]]",
-     "startLine": 393,
+     "startLine": 394,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -58857,7 +58868,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::page_data::function",
-       "line": 428,
+       "line": 429,
        "name": "page_data"
       }
      ],
@@ -58872,7 +58883,7 @@
       "+    return bool(model[\"modules\"] or model[\"tests\"] or model[\"otherFiles\"])"
      ],
      "change": "added",
-     "endLine": 417,
+     "endLine": 418,
      "hash": "191ec3efa36e8a25",
      "id": "cli/the_loop/walkthrough/render.py::_has_code::function",
      "kind": "function",
@@ -58880,7 +58891,7 @@
      "name": "_has_code",
      "qualname": "_has_code",
      "signature": "def _has_code(source: Mapping[str, Any]) -> bool",
-     "startLine": 415,
+     "startLine": 416,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -58888,7 +58899,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::page_data::function",
-       "line": 422,
+       "line": 423,
        "name": "page_data"
       }
      ],
@@ -58910,7 +58921,7 @@
       "+    }"
      ],
      "change": "added",
-     "endLine": 429,
+     "endLine": 430,
      "hash": "1b993e0a9ac39967",
      "id": "cli/the_loop/walkthrough/render.py::page_data::function",
      "kind": "function",
@@ -58918,7 +58929,7 @@
      "name": "page_data",
      "qualname": "page_data",
      "signature": "def page_data(work_item: str, sources: Sequence[Mapping[str, Any]]) -> Dict[str, Any]",
-     "startLine": 420,
+     "startLine": 421,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -58926,7 +58937,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 463,
+       "line": 464,
        "name": "render_page"
       }
      ],
@@ -58936,21 +58947,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_tab::function",
-       "line": 276,
+       "line": 277,
        "name": "_tab"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_cross::function",
-       "line": 393,
+       "line": 394,
        "name": "_cross"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_has_code::function",
-       "line": 415,
+       "line": 416,
        "name": "_has_code"
       }
      ],
@@ -58975,7 +58986,7 @@
       "+        record[\"diffDropped\"] = True"
      ],
      "change": "added",
-     "endLine": 446,
+     "endLine": 447,
      "hash": "59dbe98c73409ddf",
      "id": "cli/the_loop/walkthrough/render.py::_drop_diffs::function",
      "kind": "function",
@@ -58983,7 +58994,7 @@
      "name": "_drop_diffs",
      "qualname": "_drop_diffs",
      "signature": "def _drop_diffs(data: Dict[str, Any], limit: int, size) -> None",
-     "startLine": 432,
+     "startLine": 433,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -58991,7 +59002,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 470,
+       "line": 471,
        "name": "render_page"
       }
      ],
@@ -59026,7 +59037,7 @@
       "+    return shell.replace(_SLOT, embed(data))"
      ],
      "change": "added",
-     "endLine": 471,
+     "endLine": 472,
      "hash": "16001ae7dd675b9a",
      "id": "cli/the_loop/walkthrough/render.py::render_page::function",
      "kind": "function",
@@ -59034,7 +59045,7 @@
      "name": "render_page",
      "qualname": "render_page",
      "signature": "def render_page( work_item: str, sources: Sequence[Mapping[str, Any]], *, template: Optional[str] = None, max_bytes: int = MAX_PAGE_BYTES, ) -> str",
-     "startLine": 449,
+     "startLine": 450,
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_render.py",
@@ -59096,21 +59107,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_scrub::function",
-       "line": 102,
+       "line": 103,
        "name": "_scrub"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::page_data::function",
-       "line": 420,
+       "line": 421,
        "name": "page_data"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_drop_diffs::function",
-       "line": 432,
+       "line": 433,
        "name": "_drop_diffs"
       }
      ],
@@ -59206,6 +59217,7 @@
       "+        text.replace(\"<\", \"\\\\u003c\")",
       "+        .replace(\">\", \"\\\\u003e\")",
       "+        .replace(\"&\", \"\\\\u0026\")",
+      "+        .replace(\"\\ufffd\", \"\\\\ufffd\")",
       "+        .replace(\" \", \"\\\\u2028\")",
       "+        .replace(\" \", \"\\\\u2029\")",
       "+    )",
@@ -60066,6 +60078,17 @@
        3,
        2,
        22,
+       9,
+       2
+      ],
+      [
+       9,
+       7,
+       5,
+       17,
+       8,
+       2,
+       27,
        9,
        2
       ],
@@ -78931,7 +78954,13 @@
       "+    assert [m[:1] for m in masked] == [b[:1] for b in block]",
       "+    assert masked[0] == \" a = 1\" and masked[-1] == \" z = 2\"",
       "+    assert \"SECRETBODY\" not in \"\\n\".join(masked)",
-      "+    assert all(m == b or \"redacted\" in m for m, b in zip(masked, block))"
+      "+    assert all(m == b or \"redacted\" in m for m, b in zip(masked, block))",
+      "+",
+      "+",
+      "+def test_abuse_2_a_replacement_character_reaches_the_page_as_an_escape():",
+      "+    \"\"\"A page with the bare character is refused where the page is published.\"\"\"",
+      "+    text = render.embed({\"line\": \"caf�.py\"})",
+      "+    assert \"�\" not in text and json.loads(text) == {\"line\": \"caf�.py\"}"
      ],
      "marks": [
       [
@@ -80436,6 +80465,58 @@
        53,
        3,
        5
+      ],
+      [],
+      [],
+      [
+       0,
+       3,
+       3,
+       4,
+       66,
+       5
+      ],
+      [
+       4,
+       76,
+       2
+      ],
+      [
+       18,
+       5,
+       5,
+       25,
+       6,
+       2,
+       33,
+       9,
+       2
+      ],
+      [
+       4,
+       6,
+       3,
+       11,
+       3,
+       2,
+       15,
+       3,
+       3,
+       19,
+       2,
+       3,
+       27,
+       3,
+       3,
+       36,
+       5,
+       5,
+       52,
+       6,
+       2,
+       60,
+       9,
+       2
       ]
      ],
      "newStart": 1,
@@ -80495,9 +80576,13 @@
     {
      "change": "added",
      "name": "test_abuse_6_two_keys_in_one_block_never_move_a_line"
+    },
+    {
+     "change": "added",
+     "name": "test_abuse_2_a_replacement_character_reaches_the_page_as_an_escape"
     }
    ],
-   "hash": "a22dc5fe1bd54c41",
+   "hash": "112359673bad339c",
    "id": "cli/tests/test_walkthrough_abuse.py::tests::test",
    "language": "python",
    "path": "cli/tests/test_walkthrough_abuse.py"
