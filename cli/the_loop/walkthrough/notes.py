@@ -73,6 +73,15 @@ def resolve_entries(
     parsed = {m["path"] for m in model.get("modules", [])} | {
         t["path"] for t in model.get("tests", [])
     }
+    taken = {t["id"] for t in model.get("tests", [])}
+    spans: Dict[str, List[Tuple[str, int, int]]] = {}
+    for module in model.get("modules", []):
+        for item in list(module["declarations"]) + list(module["settings"]):
+            taken.add(item["id"])
+            if item.get("change") != "removed" and "startLine" in item:
+                spans.setdefault(module["path"], []).append(
+                    (item["qualname"], item["startLine"], item["endLine"])
+                )
     seen = set()
     entries = []
     for raw in notes.get("entries") or []:
@@ -111,6 +120,16 @@ def resolve_entries(
                 f"entry {name}: lines {start}-{end} of {path} are outside the diff"
             )
         entry_id = f"{path}::{name}::{kind}"
+        if entry_id in taken:
+            # With a card's own id the entry would replace that card and the
+            # hash its explanation is checked against.
+            raise Refused(f"entry {name}: {path} already has a card with this id")
+        for qualname, first, last in spans.get(path, ()):
+            if first <= end and start <= last:
+                raise Refused(
+                    f"entry {name}: lines {start}-{end} covers {qualname}, "
+                    "which has its own card"
+                )
         if entry_id in seen:
             raise Refused(f"entry {name} of {path} is written twice")
         seen.add(entry_id)

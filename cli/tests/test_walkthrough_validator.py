@@ -277,3 +277,30 @@ def test_code_outside_a_declaration_can_be_given_an_entry(tmp_path):
     (out / "pr-1.notes.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(notes.Refused):
         build(str(repo), base_sha, "HEAD", out, key="pr-1")
+
+
+@pytest.mark.parametrize(
+    "entry, reason",
+    [
+        ({"name": "f", "kind": "function", "startLine": 6, "endLine": 6}, "already"),
+        ({"name": "main", "kind": "section", "startLine": 2, "endLine": 6}, "covers"),
+    ],
+)
+def test_an_entry_cannot_stand_in_for_a_declaration_the_cli_extracted(
+    tmp_path, entry, reason
+):
+    """An entry with a declaration's id would replace its card and its hash."""
+    import json
+
+    base = {"a.py": "def f():\n    return 1\n\n\nif __name__ == '__main__':\n    f()\n"}
+    head = {
+        "a.py": "def f():\n    return 2\n\n\nif __name__ == '__main__':\n    print(f())\n"
+    }
+    repo, base_sha, _ = make_repo(tmp_path, base, head)
+    out = tmp_path / "out"
+    build(str(repo), base_sha, "HEAD", out, key="pr-1")
+    data = notes.empty_notes()
+    data["entries"] = [dict(entry, path="a.py")]
+    (out / "pr-1.notes.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(notes.Refused, match=reason):
+        build(str(repo), base_sha, "HEAD", out, key="pr-1")
