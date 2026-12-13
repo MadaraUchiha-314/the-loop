@@ -246,3 +246,34 @@ def test_a_card_and_a_score_make_the_briefing_current():
     }
     briefing = {"card": "What changed.", "effort": {"score": 2}}
     assert notes.check(model, {"briefing": briefing})["missing"] == []
+
+
+def test_code_outside_a_declaration_can_be_given_an_entry(tmp_path):
+    """The file has cards, and its loose lines are listed: an entry may name them."""
+    import json
+
+    base = {"a.py": "def f():\n    return 1\n\n\nif __name__ == '__main__':\n    f()\n"}
+    head = {
+        "a.py": "def f():\n    return 2\n\n\nif __name__ == '__main__':\n    print(f())\n"
+    }
+    repo, base_sha, _ = make_repo(tmp_path, base, head)
+    out = tmp_path / "out"
+    build(str(repo), base_sha, "HEAD", out, key="pr-1")
+    data = notes.empty_notes()
+    data["entries"] = [
+        {
+            "path": "a.py",
+            "name": "main",
+            "kind": "section",
+            "startLine": 5,
+            "endLine": 6,
+        }
+    ]
+    (out / "pr-1.notes.json").write_text(json.dumps(data), encoding="utf-8")
+    result = build(str(repo), base_sha, "HEAD", out, key="pr-1")
+    assert "a.py::main::section" in result.missing
+    # A line inside a declaration the CLI extracted is still refused.
+    data["entries"][0].update(startLine=1, endLine=2)
+    (out / "pr-1.notes.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(notes.Refused):
+        build(str(repo), base_sha, "HEAD", out, key="pr-1")

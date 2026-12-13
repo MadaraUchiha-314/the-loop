@@ -329,3 +329,25 @@ def test_a_file_name_that_is_not_text_is_listed_and_the_build_goes_on(tmp_path):
     ]
     assert sorted(o["path"] for o in odd) == ["caf�.py", "two lines.py"]
     assert (out / "walkthrough.html").read_text("utf-8")
+
+
+def test_a_file_name_with_pattern_characters_is_read_as_a_name(tmp_path):
+    """`a*.py` must not get the changed lines of `ab.py`."""
+    base = {
+        "a*.py": "def f():\n    return 1\n\nprint(1)\n",
+        "ab.py": "def f():\n    return 1\n\nprint(1)\n",
+    }
+    head = {
+        "a*.py": "def f():\n    return 2\n\nprint(1)\n",
+        "ab.py": "def f():\n    return 2\n\nprint(2)\n",
+    }
+    model = model_of(tmp_path, base, head)
+    assert [o["path"] for o in model["otherFiles"]] == ["ab.py"]
+
+
+def test_an_export_list_without_spaces_is_not_code(tmp_path):
+    base = '__all__=["f"]\n\n\ndef f():\n    return 1\n'
+    head = '__all__=["f","g"]\n\n\ndef f():\n    return 2\n'
+    assert (
+        model_of(tmp_path, base and {"a.py": base}, {"a.py": head})["otherFiles"] == []
+    )

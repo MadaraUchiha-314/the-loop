@@ -21,6 +21,7 @@ from .declarations import (
     Declaration,
     body_hash,
     extract,
+    LOOSE_REASON,
     loose_statements,
 )
 from .edges import (
@@ -200,14 +201,21 @@ def _pair(
     removed: List[Declaration] = []
     taken = {d.id for d in after}
     for olds, news in groups.values():
-        left_old, left_new = list(olds), []
+        by_text: Dict[str, List[Declaration]] = {}
+        for old in reversed(olds):
+            by_text.setdefault(old.text, []).append(old)
+        matched: Set[int] = set()
+        left_new = []
         for new in news:
-            same = next((o for o in left_old if o.text == new.text), None)
-            if same is None:
-                left_new.append(new)
+            same = by_text.get(new.text)
+            if same:
+                # The earliest old one with this text that is still free.
+                old = same.pop()
+                previous_of[new.id] = old
+                matched.add(id(old))
             else:
-                previous_of[new.id] = same
-                left_old.remove(same)
+                left_new.append(new)
+        left_old = [o for o in olds if id(o) not in matched]
         for new, old in zip(left_new, left_old):
             previous_of[new.id] = old
         for old in left_old[len(left_new) :]:
@@ -387,7 +395,7 @@ def extract_model(
                 {
                     "path": file.path,
                     "change": file.status,
-                    "reason": "code changed outside any declaration",
+                    "reason": LOOSE_REASON,
                     "ranges": [list(r) for r in loose],
                 }
             )

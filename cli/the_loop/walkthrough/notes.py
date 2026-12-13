@@ -12,7 +12,7 @@ from __future__ import annotations
 import posixpath
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
-from .declarations import body_hash
+from .declarations import LOOSE_REASON, body_hash
 
 __all__ = [
     "BRIEFING_ID",
@@ -85,7 +85,8 @@ def resolve_entries(
             raise Refused(f"an entry of {path} has no name")
         if kind not in _ENTRY_KINDS:
             raise Refused(f"entry {name} of {path}: unknown kind {kind!r}")
-        if path in parsed:
+        loose = other.get(path, {}).get("reason") == LOOSE_REASON
+        if path in parsed and not loose:
             raise Refused(f"entry {name}: the CLI already extracts {path}")
         if path not in other:
             raise Refused(

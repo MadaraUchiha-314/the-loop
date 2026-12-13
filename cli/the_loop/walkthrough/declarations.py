@@ -12,6 +12,7 @@ its parent's text.
 
 from __future__ import annotations
 
+import bisect
 import hashlib
 import re
 from dataclasses import dataclass
@@ -28,6 +29,7 @@ __all__ = [
     "body_hash",
     "declaration_at",
     "extract",
+    "LOOSE_REASON",
     "loose_statements",
 ]
 
@@ -506,6 +508,11 @@ def extract(
     return collector.items
 
 
+#: Why a parsed file is also listed: it changed code that is in no declaration.
+LOOSE_REASON = "code changed outside any declaration"
+_EXPORT_LIST_RE = re.compile(rb"__all__\s*(?::[^=\n]*)?\+?=")
+
+
 def loose_statements(
     source: bytes, language: str, declarations: Sequence[Declaration]
 ) -> List[tuple]:
@@ -515,6 +522,11 @@ def loose_statements(
     condition: code the walks above give no card. Imports, comments, a package
     line and a docstring are left out, because they are not behaviour.
     """
+    ordered = sorted(declarations, key=lambda d: d.start_byte)
+    starts = [d.start_byte for d in ordered]
+    furthest: List[int] = []
+    for decl in ordered:
+        furthest.append(max(decl.end_byte, furthest[-1] if furthest else 0))
     found = []
     for node in parser.parse(source, language).root_node.named_children:
         kind = node.type
@@ -525,13 +537,13 @@ def loose_statements(
             for child in node.named_children
         ):
             continue
-        if source[node.start_byte : node.start_byte + 8] == b"__all__ ":
+        if _EXPORT_LIST_RE.match(source, node.start_byte):
             # Python's export list: each card already says public or internal.
             continue
-        if any(
-            d.start_byte < node.end_byte and node.start_byte < d.end_byte
-            for d in declarations
-        ):
+        # A declaration overlaps the statement when it starts before the
+        # statement ends and one of those ends after the statement starts.
+        before = bisect.bisect_left(starts, node.end_byte)
+        if before and furthest[before - 1] > node.start_byte:
             continue
         found.append((node.start_point[0] + 1, node.end_point[0] + 1))
     return found
