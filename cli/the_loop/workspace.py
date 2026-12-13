@@ -125,7 +125,7 @@ def repo_target_from_payload(
     return RepoTarget(host=host, owner=owner, repo=name, clone_url=clone_url)
 
 
-#: One thread lock per clone lock file, in front of its ``flock`` (issue-569).
+#: One thread lock per clone lock file, in front of its ``flock``.
 _CLONE_LOCKS: Dict[str, threading.Lock] = {}
 _CLONE_LOCKS_GUARD = threading.Lock()
 
@@ -254,7 +254,7 @@ class Workspace:
     # -- clone / worktree lifecycle ---------------------------------------------
 
     def _under_root(self, dest: Path) -> Path:
-        """``dest`` relative to the root; refuses a path that leaves it (issue-569)."""
+        """``dest`` relative to the root; refuses a path that leaves it."""
         try:
             rel = dest.relative_to(self.root)
         except ValueError:
@@ -265,7 +265,7 @@ class Workspace:
 
     @contextmanager
     def _locked(self, dest: Path, *, timeout: Optional[float] = None) -> Iterator[None]:
-        """Hold ``dest``'s clone lock for the body of the ``with`` (issue-569).
+        """Hold ``dest``'s clone lock for the body of the ``with``.
 
         One caller at a time may check, clone, repair or fetch one destination:
         concurrent ``git clone`` runs into one directory abort and leave it
@@ -308,7 +308,7 @@ class Workspace:
     def _clone_staged(
         self, clone_url: str, dest: Path, *, timeout: Optional[float] = None
     ) -> None:
-        """Clone into a staging directory, then rename it to ``dest`` (issue-569).
+        """Clone into a staging directory, then rename it to ``dest``.
 
         The caller holds ``dest``'s lock. The rename is the commit point, so a
         clone that fails or is killed never sits at the real path.
@@ -334,13 +334,13 @@ class Workspace:
         return proc.returncode == 0
 
     def _repair(self, dest: Path, *, timeout: Optional[float] = None) -> None:
-        """Give a half-built clone a HEAD that resolves, in place (issue-569).
+        """Give a half-built clone a HEAD that resolves, in place.
 
         An aborted ``git clone`` leaves ``.git`` with HEAD at a placeholder. The
         clone is never deleted: worktrees keep their git data inside its
         ``.git``. HEAD is detached, because a worktree may hold the default
-        branch. Raises :class:`WorkspaceError`, changing nothing, when origin
-        cannot be reached. The caller holds ``dest``'s lock.
+        branch. Raises :class:`WorkspaceError`, leaving HEAD and every worktree
+        as they were, when origin cannot be reached. The caller holds ``dest``'s lock.
         """
         self._git(["fetch", "--prune", "origin"], cwd=dest, timeout=timeout)
         refs = self._git(
@@ -532,7 +532,7 @@ class Workspace:
         """
         dest = self.clone_dir(target, slug)
         if not self._ensure_repo(target.clone_url, dest, timeout=timeout):
-            return dest  # reused (fetched, or repaired — issue-569)
+            return dest  # reused: fetched
         if branch:
             try:
                 self._git(["fetch", "origin", branch], cwd=dest, timeout=timeout)
