@@ -9,4 +9,4 @@ One row per pull request of the work item. Written by `the-loop walkthrough buil
 
 | Pull request | Page | Artifact | Code digest | State |
 |---|---|---|---|---|
-| `pr-571` | `docs/specs/issue-568/walkthrough/walkthrough.html` | — | `sha256:838f9fb6fd82286f37e4711cbd673370e9201795a9f55b043590a717a9f2f502` | current |
+| `pr-571` | `docs/specs/issue-568/walkthrough/walkthrough.html` | — | `sha256:d0b3fdd88e0bd47d95460b2e4444a677319cf95a3a9a38de32efe9b3def5d9b4` | current |

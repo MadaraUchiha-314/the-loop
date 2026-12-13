@@ -33,9 +33,17 @@
    "hash": "1f0fd95addcfb8f2",
    "text": "tree-sitter and five grammars become required dependencies, so the parser is always there. Check the version floors and that each package ships wheels."
   },
-  "cli/pyproject.toml::tool::setting": {
-   "hash": "4910b421c7cef3ac",
-   "text": "The linter skips the walkthrough fixtures, because they are sample code and golden files, not code to keep clean."
+  "cli/tests/test_graph_skips.py::tests::test": {
+   "hash": "465ab1c2158e70f1",
+   "text": "Updates two pinned sets: the review-chain token now names the new node, and the pull-request loop has a second skippable node."
+  },
+  "cli/tests/test_pdlc_e2e/runner.py::tests::test": {
+   "hash": "4d5a67c728ac8127",
+   "text": "Adds two steps to the scenario runner: one commits code to a pull request, one builds and commits its walkthrough as the command does. Check that a step cannot write outside the checkout."
+  },
+  "cli/tests/test_pdlc_e2e_integration.py::tests::test": {
+   "hash": "511f0de70e894f8c",
+   "text": "Names the new scenario: a missing, uncommitted or stale page holds the node, the briefing and the approval, and approval text the session relays is no gate answer."
   },
   "cli/tests/test_walkthrough_abuse.py::tests::test": {
    "hash": "34bc6e3e8a0eb865",
@@ -46,16 +54,20 @@
    "text": "Prove which declarations a change lists: added, modified and removed, but not merely moved. They also prove the digest ignores prose, and that a hostile ref cannot reach git as an option."
   },
   "cli/tests/test_walkthrough_declarations.py::tests::test": {
-   "hash": "f6265e40b962f611",
-   "text": "Prove that each language's declarations are found with the right kind, visibility, signature, lines and id, on one sample file per language."
+   "hash": "a7167c85fd78443f",
+   "text": "Proves each kind of declaration is listed with its visibility in five languages, and that a comment after a function header is not part of its signature."
   },
   "cli/tests/test_walkthrough_edges.py::tests::test": {
    "hash": "fd3d7706f4373704",
    "text": "Proves callers, callees, tests and both guided orders on small repositories in four languages, and that look-alike names in other files and packages are not reported as callers."
   },
+  "cli/tests/test_walkthrough_graph.py::tests::test": {
+   "hash": "1a67de3c8569c4e3",
+   "text": "Proves where the node sits in both loops, which gates carry the hook, and that a work item frozen before the phase, or one that unticked it, does not walk it in either loop."
+  },
   "cli/tests/test_walkthrough_hook.py::tests::test": {
-   "hash": "3e822d423103bcea",
-   "text": "Proves the gate fails closed first: no page, no digest, unreadable head, wrong checkout, uncommitted or hand-edited page. Then that a current page passes and unselected work items skip."
+   "hash": "02948f00242bcfb9",
+   "text": "Proves the gate fails closed first: no page, no digest, unreadable head, wrong checkout, uncommitted or hand-edited page. Then that a current page passes and a request for changes is not held."
   },
   "cli/tests/test_walkthrough_integration.py::tests::test": {
    "hash": "7534010d1d334633",
@@ -74,12 +86,12 @@
    "text": "Prove the page: its data, identical bytes on every build and platform, no stale text shown, bodies dropped over the size limit, and a network-loading template refused."
   },
   "cli/tests/test_walkthrough_settings.py::tests::test": {
-   "hash": "06f4eddcafae995b",
-   "text": "Prove the settings diff: changed keys with old and new values, no noise from reordering or comments, named list items, the value limit, and lock files only listed."
+   "hash": "092fd2e32082c94e",
+   "text": "Proves the setting rules in YAML, JSON and TOML: old and new values, no setting for a reorder, named list items, the cut at 50 values, non-text keys, whole-file cards and test data."
   },
   "cli/tests/test_walkthrough_validator.py::tests::test": {
-   "hash": "5e13a4996426746a",
-   "text": "Prove the notes check: missing on first build, complete on matching hashes, stale after a body change, and refusal of unknown ids or entries outside the change."
+   "hash": "ab676513916ab3bd",
+   "text": "Proves the notes check: missing and stale lists, optional internal constants, and one refusal per way an agent entry can point outside the diff."
   },
   "cli/tests/walkthrough_smoke.py::tests::test": {
    "hash": "3d1bff923cb3f6a3",
@@ -134,72 +146,76 @@
    "text": "Reads which pull request an inner loop gates from the hook's config. Check that a ref which names no pull request raises, so the gate blocks and does not check everything or nothing."
   },
   "cli/the_loop/graph/hooks/walkthrough.py::walkthrough_current::function": {
-   "hash": "f9fe9eca7fcce7fd",
-   "text": "The gate. It blocks unless every pull request in scope has a committed page built from the current code. Check the skip rule on the later nodes, and that each unreadable input blocks."
+   "hash": "80aab3664239d03f",
+   "text": "The gate. It blocks unless every pull request in scope has a committed page built from the current code. Check the two skip rules: the node was never entered, and the reviewer asked for changes."
+  },
+  "cli/the_loop/graph/pdlc-pr-loop.yaml::edges::setting": {
+   "hash": "3b47c717d1bea7f6",
+   "text": "Routes security-review to the new node and the new node to the briefing, on pass and on skipped."
+  },
+  "cli/the_loop/graph/pdlc-pr-loop.yaml::nodes[code-walkthrough]::setting": {
+   "hash": "a359b778d2bac896",
+   "text": "The new node of a pull request's loop. It is skippable so that it can follow a work item which unticked the phase; nobody declares it per pull request."
+  },
+  "cli/the_loop/graph/pdlc-pr-loop.yaml::nodes[pr-approval]::setting": {
+   "hash": "5457c051e62a9e9e",
+   "text": "Adds the gate after classify-feedback, so an approval is held over a stale page and a request for changes is not."
+  },
+  "cli/the_loop/graph/pdlc-pr-loop.yaml::nodes[reviewer-briefing]::setting": {
+   "hash": "7ed033def9231177",
+   "text": "Adds the gate to the briefing, which links the page: the page must still describe the code when the briefing is posted."
+  },
+  "cli/the_loop/graph/pdlc-work-item-loop.yaml::edges::setting": {
+   "hash": "7584452238c7e5f8",
+   "text": "Routes capability-docs to the new node and the new node to the briefing, on pass and on skipped."
+  },
+  "cli/the_loop/graph/pdlc-work-item-loop.yaml::nodes[code-walkthrough]::setting": {
+   "hash": "a359b778d2bac896",
+   "text": "The new node of the work-item loop: an agent node, skippable, worked with the code-walkthrough command. Being skippable is what gives it a row at phase-selection, ticked by default."
+  },
+  "cli/the_loop/graph/pdlc-work-item-loop.yaml::nodes[human-approval]::setting": {
+   "hash": "e819e1d873681183",
+   "text": "Adds the gate after classify-feedback. Check the order: before it, a request for changes could be held by a stale page."
+  },
+  "cli/the_loop/graph/pdlc-work-item-loop.yaml::nodes[reviewer-briefing]::setting": {
+   "hash": "960af667e358b2e0",
+   "text": "Adds the gate to the briefing. It is a no-op for a work item that did not run the walkthrough."
+  },
+  "cli/the_loop/graph/pdlc-work-item-loop.yaml::skipSets::setting": {
+   "hash": "c52b1f5be041a21c",
+   "text": "Puts the new node in the review-chain token, so a work item that declares the review chain away does not run the walkthrough alone."
+  },
+  "cli/the_loop/graph/runtime.py::Runtime._outer_declines::method": {
+   "hash": "51728d6f3cf9cf8c",
+   "text": "Reads the work item's own state to see if it unticked the walkthrough or was frozen before it existed. Check that an unreadable state declines nothing, so the node is walked."
+  },
+  "cli/the_loop/graph/runtime.py::Runtime.declared_skips::method": {
+   "hash": "d8f929157098f7cf",
+   "text": "The one place that says which nodes a work item does not walk. New: a pull request's loop follows the work item's own loop for the walkthrough node."
+  },
+  "cli/the_loop/graph/runtime.py::Runtime::class": {
+   "hash": "f8d0de3fad328134",
+   "text": "The graph runtime. The change is in how declared skips are read; the two members below carry it."
+  },
+  "cli/the_loop/graph/runtime.py::_skip_provenance::function": {
+   "hash": "44fc26fd4300413d",
+   "text": "Adds one line for the new provenance, outer loop, so a check or a trace says why a pull request's loop skipped the node."
   },
   "cli/the_loop/redact.py::scrub_credentials::function": {
    "hash": "40c4fd9b68c1af4c",
    "text": "Masks values that look like credentials and leaves ordinary source code alone. Check that the masks stay visible and that identifiers, paths and e-mail addresses are not touched."
   },
-  "cli/the_loop/schemas/walkthrough-model.schema.json::$defs::setting": {
-   "hash": "e6bbf08d78039bfc",
-   "text": "The shapes of a declaration, an edge and a setting in the model. Check that the kinds and certainty values match what the extractor writes."
+  "cli/the_loop/schemas/walkthrough-model.schema.json::(whole file)::setting": {
+   "hash": "c50a7e0c7c02aaa2",
+   "text": "The published shape of the model file the build writes. A test checks the golden model against it."
   },
-  "cli/the_loop/schemas/walkthrough-model.schema.json::$schema::setting": {
-   "hash": "40d960034ef15e93",
-   "text": "Names the JSON Schema draft this new schema file is written in."
-  },
-  "cli/the_loop/schemas/walkthrough-model.schema.json::description::setting": {
-   "hash": "d6995024302dfd4f",
-   "text": "States the contract of the model file: written by the build, with sorted keys and no timestamp, so the same code gives the same bytes."
-  },
-  "cli/the_loop/schemas/walkthrough-model.schema.json::properties::setting": {
-   "hash": "0556c97b2a6da639",
-   "text": "The top-level fields of the model: commits, code digest, modules, tests, other files and reading orders. Check them against what extract_model returns."
-  },
-  "cli/the_loop/schemas/walkthrough-model.schema.json::required::setting": {
-   "hash": "9e9f375a482f5009",
-   "text": "The fields every model must have. Check that the code digest and the template version are in the list, because the status check depends on them."
-  },
-  "cli/the_loop/schemas/walkthrough-model.schema.json::title::setting": {
-   "hash": "e4a3c856061acf7d",
-   "text": "A readable name for the new model schema."
-  },
-  "cli/the_loop/schemas/walkthrough-model.schema.json::type::setting": {
-   "hash": "ac2f0000f084b841",
-   "text": "The model is one JSON object."
-  },
-  "cli/the_loop/schemas/walkthrough-notes.schema.json::$schema::setting": {
-   "hash": "40d960034ef15e93",
-   "text": "Names the JSON Schema draft this new schema file is written in."
-  },
-  "cli/the_loop/schemas/walkthrough-notes.schema.json::additionalProperties::setting": {
-   "hash": "60a0edf8237295d9",
-   "text": "Unknown top-level keys in a notes file are rejected, so a misspelled field is found early."
-  },
-  "cli/the_loop/schemas/walkthrough-notes.schema.json::description::setting": {
-   "hash": "be0f883daf245a9b",
-   "text": "States the contract of the notes file: the agent writes it and the build checks it against the model."
-  },
-  "cli/the_loop/schemas/walkthrough-notes.schema.json::properties::setting": {
-   "hash": "e55e93760595b3d9",
-   "text": "The fields an agent may write: title, briefing, explanations and entries. Check that the effort score is limited to 1-5 and each explanation needs a hash and a text."
-  },
-  "cli/the_loop/schemas/walkthrough-notes.schema.json::required::setting": {
-   "hash": "584f211202fac34f",
-   "text": "A notes file needs only its schema number and its explanations; the rest is optional."
-  },
-  "cli/the_loop/schemas/walkthrough-notes.schema.json::title::setting": {
-   "hash": "0531cdf4b2b95bde",
-   "text": "A readable name for the new notes schema."
-  },
-  "cli/the_loop/schemas/walkthrough-notes.schema.json::type::setting": {
-   "hash": "ac2f0000f084b841",
-   "text": "The notes file is one JSON object."
+  "cli/the_loop/schemas/walkthrough-notes.schema.json::(whole file)::setting": {
+   "hash": "5c9c409bbc0e4d7f",
+   "text": "The published shape of the notes file the agent writes. Extra keys are refused, so a typing mistake in a key is caught."
   },
   "cli/the_loop/strings/en.json::(top-level values)::setting": {
-   "hash": "29414294ca833cbd",
-   "text": "The human-facing text of the walkthrough verbs, the evidence record and the gate. Check the wording a reviewer or an agent will read when a build or the gate refuses."
+   "hash": "3410213beb91de16",
+   "text": "The human-facing text of the walkthrough verbs, the evidence record and the gate. Check the wording a reviewer or an agent reads when a build or the gate refuses."
   },
   "cli/the_loop/walkthrough/build.py::BuildResult.as_dict::method": {
    "hash": "c3ab1553a1e7bc15",
@@ -465,6 +481,10 @@
    "hash": "03fd63659d03f261",
    "text": "Says whether a file is test data. Such a file is listed on the page but not walked through."
   },
+  "cli/the_loop/walkthrough/edges.py::is_test_data_path::function": {
+   "hash": "2cb2647f183a07d2",
+   "text": "Says whether a data file is kept with the tests, such as a scenario. Such a file is listed and not explained. Check the folder names it treats as test folders."
+  },
   "cli/the_loop/walkthrough/edges.py::is_test_path::function": {
    "hash": "a736b6ca08722e1a",
    "text": "Says whether a file is a test by its language's naming rule. Check the Go rule, which accepts only `_test.go`."
@@ -490,8 +510,8 @@
    "text": "One hash over the path and content of every changed code file. It is how the status check sees that code changed after the page was built."
   },
   "cli/the_loop/walkthrough/extract.py::extract_model::function": {
-   "hash": "64f4344695c6e3ac",
-   "text": "The second place to read. It turns the diff between two commits into the model. Check that it only reads git objects and never runs the code."
+   "hash": "c8310ece6f4defa9",
+   "text": "Builds the whole model of one pull request: modules, declarations, settings, tests, other files and the two orders. Start here to follow a build. Check that every changed file lands in exactly one place."
   },
   "cli/the_loop/walkthrough/extract.py::is_code_path::function": {
    "hash": "2c13eefd3b6fc313",
@@ -574,8 +594,8 @@
    "text": "Reads the text and hash of one explanation and treats a wrong type as absent. Check that an over-long text is cut."
   },
   "cli/the_loop/walkthrough/notes.py::check::function": {
-   "hash": "ba97a3ba7bfbec46",
-   "text": "Gives each explanation a state: current, stale or missing. Check that an explanation for an unknown id refuses the whole file and that a hash mismatch is always stale."
+   "hash": "bd6b436652f5ea16",
+   "text": "Checks the agent's notes against the model: missing, stale, optional or current for each item. It refuses notes that explain something the change does not contain, and names all of them."
   },
   "cli/the_loop/walkthrough/notes.py::empty_notes::function": {
    "hash": "544f14a220b14cfb",
@@ -674,8 +694,8 @@
    "text": "Turns the page data into JSON that cannot close its script block. Security-relevant: check that `<`, `>`, `&` and the two Unicode line separators are all escaped."
   },
   "cli/the_loop/walkthrough/render.py::load_template::function": {
-   "hash": "8a5fa29c75febbe9",
-   "text": "Reads the one fixed HTML template that ships inside the package."
+   "hash": "e24370e7a82a74b8",
+   "text": "Reads the one template shipped inside the package. The package is named as text, because its own name variable can be empty to a type checker."
   },
   "cli/the_loop/walkthrough/render.py::page_data::function": {
    "hash": "1b993e0a9ac39967",
@@ -706,20 +726,24 @@
    "text": "Flattens a nested value into dotted paths with a text value each."
   },
   "cli/the_loop/walkthrough/settings.py::_load::function": {
-   "hash": "de368f3bd219f2ce",
-   "text": "Parses JSON, TOML or YAML into plain data. Check that YAML uses the safe loader and that every parser error becomes one ParseFailure."
+   "hash": "b22b762e10192271",
+   "text": "Parses one version of a YAML, JSON or TOML file. Every parser error becomes one ParseFailure, so the file is listed and the build goes on."
+  },
+  "cli/the_loop/walkthrough/settings.py::_plain_keys::function": {
+   "hash": "2467f7b68c4dc2ab",
+   "text": "Turns every mapping key into text. YAML reads on as a boolean, and mixed key types could not be sorted, which crashed the build on this repository's own graph files."
   },
   "cli/the_loop/walkthrough/settings.py::_sections::function": {
    "hash": "90593b5c5a3e5967",
    "text": "Splits a parsed file into named sections, one setting each. Check the special case: a flat file of many plain values, such as a string catalogue, is one section."
   },
   "cli/the_loop/walkthrough/settings.py::_values::function": {
-   "hash": "e7d2006f9d2763b6",
-   "text": "The leaf values that differ between two versions of a section, with old and new."
+   "hash": "eb4164c21fbced9e",
+   "text": "Flattens the difference between two versions of a section into rows of path, old value and new value."
   },
   "cli/the_loop/walkthrough/settings.py::diff_settings::function": {
-   "hash": "c8148757b7d1ac1d",
-   "text": "Compares two versions of a configuration file and returns the changed settings. Check that reordered keys and comments give nothing, and that the list is cut with a count."
+   "hash": "3506bea0c4f3cda7",
+   "text": "Compares two versions of a data file and returns one setting per changed section. A new or removed file is one setting for the whole file. Check that reordered keys and comments give nothing."
   },
   "cli/the_loop/walkthrough/settings.py::format_for::function": {
    "hash": "0c4a7afdd8335275",
