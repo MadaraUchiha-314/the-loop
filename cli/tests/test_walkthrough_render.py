@@ -5,6 +5,7 @@ import re
 
 import pytest
 
+from the_loop.walkthrough import notes as notes_mod
 from the_loop.walkthrough import render
 from the_loop.walkthrough.build import build, load_sources
 from walkthrough_support import FIXTURES, make_repo
@@ -253,3 +254,51 @@ def test_a_committed_page_that_is_not_text_is_a_reason_not_a_crash(tmp_path):
         str(tmp_path / "repo"), "main", "HEAD", out, key="pr-7", work_item="issue-1"
     )
     assert report.reasons == ["the page is missing"]
+
+
+def test_a_credential_in_a_setting_value_is_masked_in_its_table(tmp_path):
+    """The key names the secret, so the value alone does not look like one."""
+    secret = "Alpha1234567890Beta"
+    repo, base, _ = make_repo(
+        tmp_path,
+        {"conf.json": '{"db": {"password": "placeholder", "port": 1}}\n'},
+        {"conf.json": '{"db": {"password": "%s", "port": 2}}\n' % secret},
+    )
+    out = tmp_path / "out"
+    build(str(repo), base, "HEAD", out, key="pr-1")
+    page = (out / "walkthrough.html").read_text(encoding="utf-8")
+    assert secret not in page
+    (item,) = _data(page)["tabs"][0]["items"].values()
+    by_path = {v["path"]: v for v in item["values"]}
+    assert by_path["db.password"]["new"] == "<redacted:token>"
+    assert by_path["db.password"]["old"] == "placeholder"
+    assert by_path["db.port"]["new"] == "2"
+
+
+def test_an_entry_for_code_outside_a_declaration_joins_the_file_s_module(tmp_path):
+    """One file is one module on the page, whoever found its parts."""
+    base = {"a.py": "def f():\n    return 1\n\n\nif __name__ == '__main__':\n    f()\n"}
+    head = {
+        "a.py": "def f():\n    return 2\n\n\nif __name__ == '__main__':\n    print(f())\n"
+    }
+    repo, base_sha, _ = make_repo(tmp_path, base, head)
+    out = tmp_path / "out"
+    build(str(repo), base_sha, "HEAD", out, key="pr-1")
+    data = notes_mod.empty_notes()
+    data["entries"] = [
+        {
+            "path": "a.py",
+            "name": "main",
+            "kind": "section",
+            "startLine": 5,
+            "endLine": 6,
+        }
+    ]
+    (out / "pr-1.notes.json").write_text(json.dumps(data), encoding="utf-8")
+    build(str(repo), base_sha, "HEAD", out, key="pr-1")
+    (tab,) = _data((out / "walkthrough.html").read_text(encoding="utf-8"))["tabs"]
+    assert [(m["path"], m["items"]) for m in tab["modules"]] == [
+        ("a.py", ["a.py::f::function", "a.py::main::section"])
+    ]
+    assert tab["order"]["byModule"] == ["a.py"]
+    assert tab["order"]["byFlow"].count("a.py::main::section") == 1

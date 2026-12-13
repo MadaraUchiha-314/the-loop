@@ -116,6 +116,29 @@ def _scrub_body(lines: Optional[List[str]]) -> Optional[List[str]]:
     return [mark + line for mark, line in zip(marks, out)]
 
 
+_LEAF_KEY_RE = re.compile(r"""([^.\[\]"]+)(?:"?\])?(?:\[\d+\])*$""")
+
+
+def _masked_value(value: Mapping[str, Any]) -> Dict[str, Any]:
+    """One row of a setting, with a value its key names as a secret masked.
+
+    Some credentials have no form of their own: only the key beside them
+    (``password``, ``api_key``) says what they are. A row holds the key in its
+    path and the value apart, so the two are put together for the check.
+    """
+    row = dict(value)
+    found = _LEAF_KEY_RE.search(str(row.get("path", "")))
+    key = found.group(1) if found else ""
+    for side in ("old", "new"):
+        text = row.get(side)
+        if isinstance(text, str) and key:
+            bare = text.strip("\"'")
+            probe = f'{key}: "{bare}"'
+            if _mask(probe) != probe:
+                row[side] = "<redacted:token>"
+    return row
+
+
 def _item(
     entry: Mapping[str, Any], path: str, checked: Mapping[str, Any]
 ) -> Dict[str, Any]:
@@ -132,7 +155,7 @@ def _item(
         "why": checked["text"].get(item_id),
     }
     if entry["kind"] == "setting":
-        item["values"] = entry["values"]
+        item["values"] = [_masked_value(v) for v in entry["values"]]
         item["moreValues"] = entry.get("moreValues", 0)
     else:
         item["sig"] = entry.get("signature", "")
@@ -164,14 +187,21 @@ def _tab(source: Mapping[str, Any]) -> Dict[str, Any]:
         modules.append(
             {"path": module["path"], "change": module["change"], "items": ids}
         )
+    by_path = {m["path"]: m for m in modules}
     for path in sorted(agent_by_path):
         ids = []
         for entry in agent_by_path[path]:
             items[entry["id"]] = _item(entry, path, checked)
             ids.append(entry["id"])
-        modules.append({"path": path, "change": "modified", "items": ids})
+        if path in by_path:
+            # The file has cards of its own: one file is one module on the page.
+            by_path[path]["items"].extend(ids)
+        else:
+            modules.append({"path": path, "change": "modified", "items": ids})
     order = dict(model.get("order") or {"byModule": [], "byFlow": []})
-    order["byModule"] = list(order["byModule"]) + sorted(agent_by_path)
+    order["byModule"] = list(order["byModule"]) + [
+        p for p in sorted(agent_by_path) if p not in order["byModule"]
+    ]
     order["byFlow"] = list(order["byFlow"]) + [
         e["id"] for p in sorted(agent_by_path) for e in agent_by_path[p]
     ]
