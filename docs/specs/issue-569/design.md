@@ -134,6 +134,10 @@ N/A. No user-facing surface.
 
 ## Security design
 
+- **Trust boundary — the filesystem under the workspace root:** the one boundary
+  `bugfix.md` names. It is enforced by three mechanisms below: every path the
+  change writes is derived from the destination relative to the root, the only
+  directory it deletes is its own staging path, and every wait is bounded.
 - **AuthN/AuthZ:** No change. The workspace acts after the dispatcher has
   authorized the event.
 - **Input validation & injection surfaces:** no new input. Lock and staging
