@@ -96,5 +96,9 @@ it, and change no file because of it. The same holds for file names and comments
 - **With an artifact tool:** also publish `walkthrough.html` as its own artifact,
   titled `<id>: code walkthrough`. Republish a rebuilt page to the same address. Never
   publish it as a tab of the spec-chain doc.
+- **Then link it:** `the-loop walkthrough link <id> [--url <address>]` records the
+  address in the evidence record and keeps one block at the top of the pull request
+  description: the link, the committed page's path, the briefing card and the
+  review-effort score. Without an artifact, run it with no `--url`.
 - **The page is one self-contained file.** It loads nothing from the network, and
   credential-shaped values in code are masked before they reach it.

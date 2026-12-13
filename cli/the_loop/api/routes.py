@@ -366,6 +366,15 @@ class PullRequestReadyBody(BaseModel):
     instance: str = ""
 
 
+class WalkthroughBlockBody(BaseModel):
+    ref: str
+    # Exactly one block as the CLI renders it, markers included (issue-568).
+    # Core refuses anything else before it reads the pull request.
+    block: str
+    workItem: str = ""
+    instance: str = ""
+
+
 class PullRequestMergeBody(BaseModel):
     ref: str
     workItem: str = ""
@@ -1033,6 +1042,15 @@ def build_router(
     def mark_pull_request_ready(body: PullRequestReadyBody) -> Dict[str, Any]:
         return facade.mark_pull_request_ready(
             body.ref, body.workItem, instance=body.instance
+        )
+
+    @router.post(
+        f"{API_PREFIX}/pull-requests/walkthrough-block",
+        operation_id="setWalkthroughBlock",
+    )
+    def set_walkthrough_block(body: WalkthroughBlockBody) -> Dict[str, Any]:
+        return facade.set_walkthrough_block(
+            body.ref, body.block, body.workItem, instance=body.instance
         )
 
     @router.post(

@@ -712,6 +712,19 @@ class ManagerFacade:
             body={"ref": ref, "workItem": work_item},
         )
 
+    def set_walkthrough_block(
+        self, ref: str, block: str, work_item: str = "", instance: str = ""
+    ) -> Dict[str, Any]:
+        member = self._acting_member(ref, work_item, instance)
+        if self.fleet.is_local(member):
+            return self.core.set_walkthrough_block(ref, block, work_item)
+        return self._proxy(
+            member,
+            "POST",
+            "/api/v1/pull-requests/walkthrough-block",
+            body={"ref": ref, "block": block, "workItem": work_item},
+        )
+
     def merge_pull_request(
         self,
         ref: str,

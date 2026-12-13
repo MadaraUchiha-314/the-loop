@@ -615,6 +615,14 @@ class CoreFacade:
         self._self(instance)
         return core_github.mark_ready(ref, work_item, config=self.config)
 
+    def set_walkthrough_block(
+        self, ref: str, block: str, work_item: str = "", instance: str = ""
+    ) -> Dict[str, Any]:
+        self._self(instance)
+        return core_github.set_walkthrough_block(
+            ref, work_item, block, config=self.config
+        )
+
     def merge_pull_request(
         self,
         ref: str,

@@ -7,6 +7,7 @@ which tests exercise it (issue-568).
 ```bash
 the-loop walkthrough build  [<work-item>] [--pr N] [--prompt] [--json]
 the-loop walkthrough status [<work-item>] [--pr N] [--json]
+the-loop walkthrough link   <work-item>   [--pr N] [--url <https address>]
 the-loop walkthrough build  --range <base>..<head> --out <dir>
 ```
 
@@ -41,6 +42,28 @@ Compares the committed page with the pull request's current code. It writes noth
   explanation is missing or stale.
 - **A pull request that changes no code** is current, and has no tab.
 
+## `link`
+
+Records where the page was published, and tells the reviewer how to reach it.
+
+- **The evidence record.** `--url` is written to the pull request's row of
+  `evidence/code-walkthrough.md`. A later build keeps it. Commit the record.
+- **The pull request description.** One block goes to the top of the description,
+  between the markers `<!-- the-loop:code-walkthrough -->` and
+  `<!-- /the-loop:code-walkthrough -->`. It holds the artifact link when there is one,
+  the path of the committed page, how to open it, the briefing's card and its
+  review-effort score. A second run replaces the block in place. Nothing else in the
+  description changes.
+- **Without `--url`** the block names the committed page only. A session with no
+  artifact tool runs it this way.
+- **The link must be a plain `https` address**: no user name, no query, no fragment.
+  Anything else is refused before anything is written.
+- **A description that is not the-loop's to edit** (a marker without its pair, or two
+  pairs) is left alone. The verb exits `1` and says to post the block as a comment.
+
+`link` is the one action here that reaches GitHub. It goes through the service like the
+[`pr`](pr.md) verbs, and only for a pull request of a registered work item.
+
 ## Without a work item
 
 `--range <base>..<head> --out <dir>` builds the page for any two commits of any
@@ -56,6 +79,7 @@ repository. It writes only into `<dir>`.
 | `--out DIR` | Where to write, without a work item. |
 | `--repo PATH` | The repository to read. Default: the current one. |
 | `--prompt` | `build` only: print the instructions for the notes. |
+| `--url URL` | `link` only: the address of the published artifact. |
 | `--json` | Machine-readable result. |
 
 ## Exit codes
@@ -63,8 +87,8 @@ repository. It writes only into `<dir>`.
 | Code | Meaning |
 |------|---------|
 | `0` | Complete, or current. |
-| `1` | Explanations are missing or stale, or the page is not current. |
-| `2` | Refused: bad arguments, an unreadable repository, or notes the build rejects. |
+| `1` | Explanations are missing or stale, the page is not current, or `link` could not write the description. |
+| `2` | Refused: bad arguments, an unreadable repository, notes the build rejects, or a link that is not a plain `https` address. |
 
 ## What it reads
 

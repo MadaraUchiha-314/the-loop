@@ -1050,11 +1050,15 @@ class Router:
         # a reviewer's `quiz-taken` never costs the session a prompt.
         if event == "pull_request" and action == "edited":
             from ..quizbanner import only_banner_changed
+            from ..walkthrough.prblock import only_block_changed
 
+            # The code-walkthrough block (issue-568) is written the same way,
+            # by `the-loop walkthrough link`, and is recognised the same way.
             changes = payload.get("changes") or {}
-            if set(changes) == {"body"} and only_banner_changed(
-                (changes.get("body") or {}).get("from"),
-                (payload.get("pull_request") or {}).get("body"),
+            was = (changes.get("body") or {}).get("from")
+            now = (payload.get("pull_request") or {}).get("body")
+            if set(changes) == {"body"} and (
+                only_banner_changed(was, now) or only_block_changed(was, now)
             ):
                 eventlog.emit(
                     "routing.dropped",

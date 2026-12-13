@@ -217,6 +217,7 @@ _EVENT_NAMES: Tuple[str, ...] = (
     "work_item.pr_labelled",
     "work_item.pr_merged",
     "work_item.pr_ready",
+    "work_item.walkthrough_block",
     "work_item.ticket_closed",
     "work_item.thread_resolved",
     "work_item.merge_refused",

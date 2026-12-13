@@ -48,7 +48,12 @@ the procedure.
    Republish a rebuilt page to the same address. Without an artifact tool, the committed
    page is the page.
 
-6. **Hand over.** At the `code-walkthrough` node, run `the-loop graph complete <id>`.
+6. **Link it.** Run `the-loop walkthrough link <id> --url <the artifact's address>`, or
+   without `--url` when nothing was published. It records the link in
+   `evidence/code-walkthrough.md` and puts the walkthrough block at the top of the pull
+   request description. Commit the record.
+
+7. **Hand over.** At the `code-walkthrough` node, run `the-loop graph complete <id>`.
    Run alone, say where the page is.
 
 ## After every push
@@ -56,7 +61,8 @@ the procedure.
 The page describes the pull request's code. A push that changes code makes it stale.
 Run `the-loop walkthrough status <id>`: it changes nothing and exits `1` when a rebuild
 is needed. Then run steps 1 to 5 again. Only the explanations of changed code are asked
-for again.
+for again. The link stays on record: run step 6 again only when the briefing card or the
+address changed.
 
 You do not have to remember this. When your turn ends, `the-loop sessions stop-check`
 makes the same comparison in your checkout, rebuilds a stale page, and refuses the turn

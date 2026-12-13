@@ -233,7 +233,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* 14
   - *Requirements:* R6.4, R6.5, fail-closed
   - *Test:* T4 — `Scenario: A turn cannot end while the page is stale`, and the per-harness wrapper cases in `tests/test_stopcheck*.py` (red→green)
-- [ ] 18. Add `walkthrough link` and the description block
+- [x] 18. Add `walkthrough link` and the description block
   - Record the artifact link in `evidence/code-walkthrough.md`. Keep one block between
     markers at the top of the pull request description, after the quiz banner's
     precedent: the link when there is one, the page path, the commands to open it, the

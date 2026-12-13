@@ -134,6 +134,34 @@ def _row(
     }
 
 
+def write_record(
+    ctx: Context, page: Path, links: Optional[Mapping[str, str]] = None
+) -> Path:
+    """Write the evidence record from the files on disk.
+
+    ``links`` adds or replaces artifact links; those already on record stay.
+    """
+    rows = []
+    for source in build_mod.load_sources(ctx.out_dir, ctx.states):
+        checked = notes_mod.check(source["model"], source["notes"])
+        rows.append(
+            _row(
+                source["key"],
+                page,
+                ctx,
+                {
+                    "noCode": checked["noCode"],
+                    "missing": checked["missing"],
+                    "stale": checked["stale"],
+                    "codeDigest": source["model"].get("codeDigest", ""),
+                },
+            )
+        )
+    known = read_evidence_links(ctx.spec_dir)
+    known.update(links or {})
+    return write_evidence(ctx.spec_dir, ctx.work_item, rows, known)
+
+
 def build_one(
     ctx: Context, number: Optional[int], base: Optional[str] = None, head: str = "HEAD"
 ) -> build_mod.BuildResult:
@@ -155,25 +183,7 @@ def build_one(
         exclude=ctx.exclude,
         states=ctx.states,
     )
-    rows = []
-    for source in build_mod.load_sources(ctx.out_dir, ctx.states):
-        checked = notes_mod.check(source["model"], source["notes"])
-        rows.append(
-            _row(
-                source["key"],
-                result.page_path,
-                ctx,
-                {
-                    "noCode": checked["noCode"],
-                    "missing": checked["missing"],
-                    "stale": checked["stale"],
-                    "codeDigest": source["model"].get("codeDigest", ""),
-                },
-            )
-        )
-    evidence = write_evidence(
-        ctx.spec_dir, ctx.work_item, rows, read_evidence_links(ctx.spec_dir)
-    )
+    evidence = write_record(ctx, result.page_path)
     result.wrote.append(str(evidence))
     return result
 

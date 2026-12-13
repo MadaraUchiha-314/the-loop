@@ -36,6 +36,7 @@ class PullRequest:
     repository: str
     state: str
     foreign: bool  # not the repository the work item lives in
+    ref: str = ""  # as the state file records it, e.g. github:owner/repo#12
 
     @property
     def key(self) -> str:
@@ -82,6 +83,7 @@ def pull_requests(spec_dir: Path, git: Optional[Git] = None) -> List[PullRequest
                 repository=repository,
                 state=str(entry.get("state") or ""),
                 foreign=foreign,
+                ref=str(entry.get("ref") or ""),
             )
         )
     return sorted(found, key=lambda p: (p.number, p.repository))

@@ -450,6 +450,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/pull-requests/walkthrough-block:
+    post:
+      summary: Set Walkthrough Block
+      operationId: setWalkthroughBlock
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalkthroughBlockBody'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Setwalkthroughblock
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/pull-requests/merge:
     post:
       summary: Merge Pull Request
@@ -3356,6 +3381,27 @@ components:
       required:
       - ref
       title: PullRequestReadyBody
+    WalkthroughBlockBody:
+      properties:
+        ref:
+          type: string
+          title: Ref
+        block:
+          type: string
+          title: Block
+        workItem:
+          type: string
+          title: Workitem
+          default: ''
+        instance:
+          type: string
+          title: Instance
+          default: ''
+      type: object
+      required:
+      - ref
+      - block
+      title: WalkthroughBlockBody
     PullRequestMergeBody:
       properties:
         ref:

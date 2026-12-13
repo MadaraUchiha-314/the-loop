@@ -1,9 +1,13 @@
-"""``the-loop walkthrough build|status`` — the code walkthrough (issue-568).
+"""``the-loop walkthrough build|status|link`` — the code walkthrough (issue-568).
 
 ``build`` extracts the model of one pull request, checks the agent's notes
 against it and renders the work item's page. ``status`` says whether each
 pull request's page is current and writes nothing. Both read the checkout
 they are run in and need no credential and no network.
+
+``link`` records where the page was published and puts the walkthrough block
+at the top of the pull request description. It is the one action here that
+reaches GitHub, through the service like every other GitHub verb.
 
 Exit codes of ``build``: 0 the page is built and every explanation is current;
 1 the page is built and explanations are missing or stale; 2 the build was
@@ -16,12 +20,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Optional
 
 from .base import Command, register
+from .sessions_cmd import _cli_config, _render
 from .. import strings
+from ..client.routing import harness_routed, service_error
+from ..core import github_ops
+from ..walkthrough import prblock
 from ..walkthrough import build as build_mod
 from ..walkthrough import notes as notes_mod
 from ..walkthrough import render, verbs
@@ -55,6 +64,7 @@ class WalkthroughCommand(Command):
         helps = {
             "build": strings.t("cli.walkthrough.build.help"),
             "status": strings.t("cli.walkthrough.status.help"),
+            "link": strings.t("cli.walkthrough.link.help"),
         }
         for action, text in helps.items():
             p = sub.add_parser(action, help=text)
@@ -75,6 +85,8 @@ class WalkthroughCommand(Command):
                 action="store_true",
                 help=strings.t("cli.walkthrough.json.help"),
             )
+            if action == "link":
+                p.add_argument("--url", help=strings.t("cli.walkthrough.url.help"))
             if action == "build":
                 p.add_argument(
                     "--head",
@@ -93,6 +105,8 @@ class WalkthroughCommand(Command):
         try:
             if args.action == "status":
                 return self._status(args)
+            if args.action == "link":
+                return self._link(args)
             return self._build(args)
         except verbs.NoPullRequest as exc:
             print(
@@ -233,3 +247,66 @@ class WalkthroughCommand(Command):
             )
             return None
         return ctx
+
+    # ------------------------------------------------------------------- link
+
+    def _link(self, args: argparse.Namespace) -> int:
+        ctx = self._context(args)
+        if ctx is None:
+            return _EXIT_REFUSED
+        pr = ctx.choose(args.pr)
+        model = build_mod.load_json(ctx.out_dir / f"{pr.key}.model.json")
+        if model is None:
+            print(
+                strings.t(
+                    "cli.walkthrough.link.not-built",
+                    label=f"PR #{pr.number}",
+                    work_item=args.work_item,
+                    number=pr.number,
+                ),
+                file=sys.stderr,
+            )
+            return _EXIT_REFUSED
+        # Checked before anything is written: a refused link changes nothing.
+        url = prblock.clean_url(args.url) if args.url else ""
+        page = ctx.out_dir / build_mod.PAGE_NAME
+        evidence = verbs.write_record(ctx, page, {pr.key: url} if url else None)
+        url = url or verbs.read_evidence_links(ctx.spec_dir).get(pr.key, "")
+        notes = build_mod.load_json(ctx.out_dir / f"{pr.key}.notes.json") or {}
+        briefing = notes.get("briefing") if isinstance(notes, dict) else None
+        briefing = briefing if isinstance(briefing, dict) else {}
+        try:
+            shown = page.resolve().relative_to(ctx.root.resolve()).as_posix()
+        except ValueError:
+            shown = page.name
+        block = prblock.render(
+            number=pr.number,
+            page=shown,
+            url=url,
+            card=str(briefing.get("card") or ""),
+            effort=briefing.get("effort")
+            if isinstance(briefing.get("effort"), dict)
+            else None,
+        )
+        ref = pr.ref or (
+            f"github:{pr.repository}#{pr.number}" if pr.repository else str(pr.number)
+        )
+        work_item = os.environ.get("THE_LOOP_WORK_ITEM", "").strip()
+        print(strings.t("cli.walkthrough.link.recorded", evidence=evidence))
+        try:
+            result = harness_routed(
+                lambda c: c.post(
+                    "/pull-requests/walkthrough-block",
+                    {"ref": ref, "block": block, "workItem": work_item},
+                ),
+                lambda: github_ops.set_walkthrough_block(
+                    ref, work_item, block, _cli_config()
+                ),
+            )
+        except Exception as exc:  # noqa: BLE001 - mapped, or re-raised below
+            mapped = service_error(exc)
+            if mapped is None:
+                raise
+            print(mapped[0], file=sys.stderr)
+            return mapped[1]
+        return _render(result)

@@ -1,0 +1,1 @@
+Put the code-walkthrough block at the top of a pull request description. `block` is exactly one block as `the-loop walkthrough link` renders it, markers included; anything else is refused. Only for a pull request of a work item registered on this instance. Nothing else in the description changes.
