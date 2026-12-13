@@ -260,7 +260,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* 16, 17, 19
   - *Requirements:* R6.3, R6.6, R7.3, R8.3, abuse case 7
   - *Test:* T4 and T8 case 7 — `pytest tests/test_pdlc_e2e_integration.py` (red→green)
-- [ ] 21. Measure the build and the gate
+- [x] 21. Measure the build and the gate
   - A slow-marked test builds a synthetic change of 5,000 lines in a synthetic
     repository of 200,000 lines in under 60 seconds, and runs the gate check alone in
     under 2 seconds.

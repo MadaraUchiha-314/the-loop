@@ -400,18 +400,23 @@ class RepoIndex:
             by_name.setdefault(target.name, []).append(target)
         files = self.mentioning(by_name, family)
         # Every declaration of each name in the files that mention it: how many
-        # things could a use of that name mean?
-        rivals: Dict[str, List[Declaration]] = {}
+        # things could a use of that name mean? Kept by name and then by file,
+        # because each use asks only about its own file. One flat list per name
+        # made a build's time grow with the square of the repository (measured:
+        # 213 s for 200,000 lines).
+        rivals: Dict[str, Dict[str, List[Declaration]]] = {}
         for file in files:
             for decl in file.declarations:
                 if decl.name in by_name:
-                    rivals.setdefault(decl.name, []).append(decl)
+                    rivals.setdefault(decl.name, {}).setdefault(file.path, []).append(
+                        decl
+                    )
         result: Dict[str, List[Tuple[Reference, str]]] = {t.id: [] for t in targets}
         for file in files:
             for ref in file.references(set(by_name)):
                 for target in by_name[ref.name]:
                     certainty = self._certainty(
-                        file, ref, target, rivals.get(ref.name, [])
+                        file, ref, target, rivals.get(ref.name, {})
                     )
                     if certainty:
                         result[target.id].append((ref, certainty))
@@ -429,12 +434,17 @@ class RepoIndex:
         file: _File,
         ref: Reference,
         target: Declaration,
-        rivals: List[Declaration],
+        rivals: Dict[str, List[Declaration]],
     ) -> Optional[str]:
-        """``resolved``, ``approximate``, or ``None`` when the use is not the target's."""
-        if ref.owner is not None and ref.owner.id == target.id:
+        """``resolved``, ``approximate``, or ``None`` when the use is not the target's.
+
+        ``rivals`` maps a file to its declarations of the name used.
+        """
+        target_id = target.id
+        if ref.owner is not None and ref.owner.id == target_id:
             return None  # a declaration using its own name: recursion, not a user
-        others = [r for r in rivals if r.id != target.id]
+        # The other declarations of that name in the file that uses it.
+        here = [r for r in rivals.get(file.path, ()) if r.id != target_id]
         same_file = file.path == target.path
         stem = _module_stem(target.path)
         if target.kind == "method":
@@ -480,11 +490,11 @@ class RepoIndex:
                     and ref.owner.qualname.startswith(target.qualname.rsplit(".", 1)[0])
                     else None
                 )
-            local = [r for r in others if r.path == file.path and "." not in r.qualname]
+            local = [r for r in here if "." not in r.qualname]
             return "approximate" if local else "resolved"
         if "." in target.qualname:
             return None  # a nested declaration is not reachable by its bare name
-        if any(r.path == file.path for r in others):
+        if here:
             return None  # the file has its own declaration of that name
         if file.family in ("go", "java") and os.path.dirname(
             file.path
@@ -493,7 +503,11 @@ class RepoIndex:
         if target.name in file.imports:
             if self._imported_from(file, target.name, target.path):
                 return "resolved"
-            if any(self._imported_from(file, target.name, r.path) for r in others):
+            words = set(_WORD_RE.findall(file.imports[target.name]))
+            if any(
+                _module_stem(path) in words and any(r.id != target_id for r in declared)
+                for path, declared in rivals.items()
+            ):
                 return None  # imported from another module that declares the name
             if _names_the_place(file.imports[target.name], target.name, target.path):
                 return "approximate"  # imported from a package the target is in
