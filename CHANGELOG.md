@@ -1,3 +1,9 @@
+## v21.2.0 (2026-12-13)
+
+### Feat
+
+- **issue-568**: spec chain for the code walkthrough (#571)
+
 ## v21.1.0 (2026-12-08)
 
 ### Feat
