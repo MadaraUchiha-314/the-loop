@@ -32,6 +32,12 @@ from ..core import repo as core_repo
 
 logger = logging.getLogger("the-loop.critics")
 
+#: How long the client waits for a round when `--timeout` is not given. The
+#: critic's own limit is in the service's config, which the client does not
+#: read, so this only has to be longer than any sensible limit.
+_LONGEST_ROUND_SECONDS = 3600.0
+_ANSWER_MARGIN_SECONDS = 60.0
+
 _EXIT_OK = 0
 _EXIT_ROUND_FAILED = 1
 _EXIT_MISCONFIGURED = 2
@@ -232,6 +238,10 @@ class CriticCommand(Command):
                         "timeout": args.timeout,
                         "cwd": args.cwd or "",
                     },
+                    # The service answers when the round ends. An ordinary
+                    # request gives up long before a round's own limit does.
+                    timeout=(args.timeout or _LONGEST_ROUND_SECONDS)
+                    + _ANSWER_MARGIN_SECONDS,
                 ),
                 lambda: core_repo.critic_run(
                     root,
