@@ -1,8 +1,8 @@
 {
  "agentEntries": [],
  "base": "b362022c5027b079aa32280495ddfeb5df85585f",
- "codeDigest": "sha256:308c266fbbcee8d6aa178b781a0589986897bceeae5c4b9cf29520cfda8488e0",
- "head": "76fb0f7fb44730471aaa668f8e76f42e29b42197",
+ "codeDigest": "sha256:9f3f6401dc251cfa296a6b4bac7a5b7e17d55a47892bfbb91212cbf0fe3eddff",
+ "head": "0ecc288bf6f8913bff37af3c76c254744ac2c62d",
  "modules": [
   {
    "body": [
@@ -170,7 +170,12 @@
     "+    \"tree-sitter-java>=0.23\",",
     "+    \"tree-sitter-go>=0.23\",",
     " ]",
-    " "
+    " ",
+    "@@ -91,3 +101,4 @@",
+    "     \"routed: exercises the CLI→service transport path against a live service (issue-161)\",",
+    "     \"live_slack: posts to a real Slack workspace; skipped unless THE_LOOP_LIVE_SLACK=1 (issue-549 T4)\",",
+    "+    \"slow: a measurement that takes tens of seconds; runs only when selected with `-m slow` (issue-568 T7)\",",
+    " ]"
    ],
    "change": "modified",
    "declarations": [],
@@ -214,6 +219,22 @@
        "new": "tree-sitter>=0.25",
        "old": null,
        "path": "project.dependencies[9]"
+      }
+     ],
+     "visibility": "public"
+    },
+    {
+     "change": "modified",
+     "hash": "dcc0945079883733",
+     "id": "cli/pyproject.toml::tool::setting",
+     "kind": "setting",
+     "moreValues": 0,
+     "name": "tool",
+     "values": [
+      {
+       "new": "slow: a measurement that takes tens of seconds; runs only when selected with `-m slow` (issue-568 T7)",
+       "old": null,
+       "path": "tool.pytest.ini_options.markers[2]"
       }
      ],
      "visibility": "public"
@@ -12569,6 +12590,11 @@
        "name": "test_abuse_6_a_credential_shaped_value_is_masked_in_the_body_and_the_diff"
       },
       {
+       "file": "cli/tests/test_walkthrough_performance.py",
+       "line": 81,
+       "name": "test_walkthrough_performance_of_a_large_change"
+      },
+      {
        "file": "cli/tests/test_walkthrough_render.py",
        "line": 51,
        "name": "_build"
@@ -12999,6 +13025,11 @@
        "file": "cli/tests/test_slack_live.py",
        "line": 331,
        "name": "test_live_post_edit_react_and_delete"
+      },
+      {
+       "file": "cli/tests/test_walkthrough_performance.py",
+       "line": 89,
+       "name": "test_walkthrough_performance_of_a_large_change"
       }
      ],
      "testsMore": 0,
@@ -13115,7 +13146,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 523,
+       "line": 537,
        "name": "RepoIndex.callees_of"
       },
       {
@@ -13402,14 +13433,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 431,
+       "line": 436,
        "name": "RepoIndex._certainty"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 506,
+       "line": 520,
        "name": "RepoIndex.callees_of"
       },
       {
@@ -13430,7 +13461,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::_contains::function",
-       "line": 621,
+       "line": 635,
        "name": "_contains"
       },
       {
@@ -13484,7 +13515,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 538,
+       "line": 552,
        "name": "RepoIndex.callees_of"
       },
       {
@@ -15205,15 +15236,22 @@
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
+       "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
+       "line": 506,
+       "name": "RepoIndex._certainty"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._imported_from::method",
-       "line": 423,
+       "line": 428,
        "name": "RepoIndex._imported_from"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 596,
+       "line": 610,
        "name": "RepoIndex.callees_of"
       },
       {
@@ -15643,14 +15681,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 466,
+       "line": 476,
        "name": "RepoIndex._certainty"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 566,
+       "line": 580,
        "name": "RepoIndex.callees_of"
       }
      ],
@@ -15701,14 +15739,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 498,
+       "line": 512,
        "name": "RepoIndex._certainty"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 602,
+       "line": 616,
        "name": "RepoIndex.callees_of"
       }
      ],
@@ -15742,21 +15780,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 439,
+       "line": 449,
        "name": "RepoIndex._certainty"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._imported_from::method",
-       "line": 423,
+       "line": 428,
        "name": "RepoIndex._imported_from"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 551,
+       "line": 565,
        "name": "RepoIndex.callees_of"
       },
       {
@@ -15804,14 +15842,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 430,
+       "line": 435,
        "name": "RepoIndex._certainty"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 515,
+       "line": 529,
        "name": "RepoIndex.callees_of"
       },
       {
@@ -15950,14 +15988,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 429,
+       "line": 434,
        "name": "RepoIndex._certainty"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._imported_from::method",
-       "line": 420,
+       "line": 425,
        "name": "RepoIndex._imported_from"
       },
       {
@@ -16211,21 +16249,21 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 459,
+       "line": 469,
        "name": "RepoIndex._certainty"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._imported_from::method",
-       "line": 422,
+       "line": 427,
        "name": "RepoIndex._imported_from"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 517,
+       "line": 531,
        "name": "RepoIndex.callees_of"
       },
       {
@@ -16262,7 +16300,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 538,
+       "line": 552,
        "name": "RepoIndex.callees_of"
       }
      ],
@@ -16325,14 +16363,14 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 518,
+       "line": 532,
        "name": "RepoIndex.callees_of"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.users_of::method",
-       "line": 411,
+       "line": 416,
        "name": "RepoIndex.users_of"
       }
      ],
@@ -16612,18 +16650,23 @@
       "+            by_name.setdefault(target.name, []).append(target)",
       "+        files = self.mentioning(by_name, family)",
       "+        # Every declaration of each name in the files that mention it: how many",
-      "+        # things could a use of that name mean?",
-      "+        rivals: Dict[str, List[Declaration]] = {}",
+      "+        # things could a use of that name mean? Kept by name and then by file,",
+      "+        # because each use asks only about its own file. One flat list per name",
+      "+        # made a build's time grow with the square of the repository (measured:",
+      "+        # 213 s for 200,000 lines).",
+      "+        rivals: Dict[str, Dict[str, List[Declaration]]] = {}",
       "+        for file in files:",
       "+            for decl in file.declarations:",
       "+                if decl.name in by_name:",
-      "+                    rivals.setdefault(decl.name, []).append(decl)",
+      "+                    rivals.setdefault(decl.name, {}).setdefault(file.path, []).append(",
+      "+                        decl",
+      "+                    )",
       "+        result: Dict[str, List[Tuple[Reference, str]]] = {t.id: [] for t in targets}",
       "+        for file in files:",
       "+            for ref in file.references(set(by_name)):",
       "+                for target in by_name[ref.name]:",
       "+                    certainty = self._certainty(",
-      "+                        file, ref, target, rivals.get(ref.name, [])",
+      "+                        file, ref, target, rivals.get(ref.name, {})",
       "+                    )",
       "+                    if certainty:",
       "+                        result[target.id].append((ref, certainty))",
@@ -16641,12 +16684,17 @@
       "+        file: _File,",
       "+        ref: Reference,",
       "+        target: Declaration,",
-      "+        rivals: List[Declaration],",
+      "+        rivals: Dict[str, List[Declaration]],",
       "+    ) -> Optional[str]:",
-      "+        \"\"\"``resolved``, ``approximate``, or ``None`` when the use is not the target's.\"\"\"",
-      "+        if ref.owner is not None and ref.owner.id == target.id:",
+      "+        \"\"\"``resolved``, ``approximate``, or ``None`` when the use is not the target's.",
+      "+",
+      "+        ``rivals`` maps a file to its declarations of the name used.",
+      "+        \"\"\"",
+      "+        target_id = target.id",
+      "+        if ref.owner is not None and ref.owner.id == target_id:",
       "+            return None  # a declaration using its own name: recursion, not a user",
-      "+        others = [r for r in rivals if r.id != target.id]",
+      "+        # The other declarations of that name in the file that uses it.",
+      "+        here = [r for r in rivals.get(file.path, ()) if r.id != target_id]",
       "+        same_file = file.path == target.path",
       "+        stem = _module_stem(target.path)",
       "+        if target.kind == \"method\":",
@@ -16692,11 +16740,11 @@
       "+                    and ref.owner.qualname.startswith(target.qualname.rsplit(\".\", 1)[0])",
       "+                    else None",
       "+                )",
-      "+            local = [r for r in others if r.path == file.path and \".\" not in r.qualname]",
+      "+            local = [r for r in here if \".\" not in r.qualname]",
       "+            return \"approximate\" if local else \"resolved\"",
       "+        if \".\" in target.qualname:",
       "+            return None  # a nested declaration is not reachable by its bare name",
-      "+        if any(r.path == file.path for r in others):",
+      "+        if here:",
       "+            return None  # the file has its own declaration of that name",
       "+        if file.family in (\"go\", \"java\") and os.path.dirname(",
       "+            file.path",
@@ -16705,7 +16753,11 @@
       "+        if target.name in file.imports:",
       "+            if self._imported_from(file, target.name, target.path):",
       "+                return \"resolved\"",
-      "+            if any(self._imported_from(file, target.name, r.path) for r in others):",
+      "+            words = set(_WORD_RE.findall(file.imports[target.name]))",
+      "+            if any(",
+      "+                _module_stem(path) in words and any(r.id != target_id for r in declared)",
+      "+                for path, declared in rivals.items()",
+      "+            ):",
       "+                return None  # imported from another module that declares the name",
       "+            if _names_the_place(file.imports[target.name], target.name, target.path):",
       "+                return \"approximate\"  # imported from a package the target is in",
@@ -16830,7 +16882,7 @@
       "+        return result"
      ],
      "change": "added",
-     "endLine": 618,
+     "endLine": 632,
      "hash": "08492eff79f42db7",
      "id": "cli/the_loop/walkthrough/edges.py::RepoIndex::class",
      "kind": "class",
@@ -16951,7 +17003,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::_contains::function",
-       "line": 621,
+       "line": 635,
        "name": "_contains"
       },
       {
@@ -17137,28 +17189,28 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 429,
+       "line": 434,
        "name": "RepoIndex._certainty"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._imported_from::method",
-       "line": 420,
+       "line": 425,
        "name": "RepoIndex._imported_from"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 512,
+       "line": 526,
        "name": "RepoIndex.callees_of"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.users_of::method",
-       "line": 405,
+       "line": 408,
        "name": "RepoIndex.users_of"
       }
      ],
@@ -17202,7 +17254,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 531,
+       "line": 545,
        "name": "RepoIndex.callees_of"
       },
       {
@@ -17291,26 +17343,31 @@
       "+            by_name.setdefault(target.name, []).append(target)",
       "+        files = self.mentioning(by_name, family)",
       "+        # Every declaration of each name in the files that mention it: how many",
-      "+        # things could a use of that name mean?",
-      "+        rivals: Dict[str, List[Declaration]] = {}",
+      "+        # things could a use of that name mean? Kept by name and then by file,",
+      "+        # because each use asks only about its own file. One flat list per name",
+      "+        # made a build's time grow with the square of the repository (measured:",
+      "+        # 213 s for 200,000 lines).",
+      "+        rivals: Dict[str, Dict[str, List[Declaration]]] = {}",
       "+        for file in files:",
       "+            for decl in file.declarations:",
       "+                if decl.name in by_name:",
-      "+                    rivals.setdefault(decl.name, []).append(decl)",
+      "+                    rivals.setdefault(decl.name, {}).setdefault(file.path, []).append(",
+      "+                        decl",
+      "+                    )",
       "+        result: Dict[str, List[Tuple[Reference, str]]] = {t.id: [] for t in targets}",
       "+        for file in files:",
       "+            for ref in file.references(set(by_name)):",
       "+                for target in by_name[ref.name]:",
       "+                    certainty = self._certainty(",
-      "+                        file, ref, target, rivals.get(ref.name, [])",
+      "+                        file, ref, target, rivals.get(ref.name, {})",
       "+                    )",
       "+                    if certainty:",
       "+                        result[target.id].append((ref, certainty))",
       "+        return result"
      ],
      "change": "added",
-     "endLine": 418,
-     "hash": "75cdfdc9c35edc58",
+     "endLine": 423,
+     "hash": "33770d42ed81a79e",
      "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.users_of::method",
      "kind": "method",
      "members": [],
@@ -17349,7 +17406,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 427,
+       "line": 432,
        "name": "RepoIndex._certainty"
       }
      ],
@@ -17365,7 +17422,7 @@
       "+        )"
      ],
      "change": "added",
-     "endLine": 425,
+     "endLine": 430,
      "hash": "5bd74ca5e87b6f58",
      "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._imported_from::method",
      "kind": "method",
@@ -17373,7 +17430,7 @@
      "name": "_imported_from",
      "qualname": "RepoIndex._imported_from",
      "signature": "def _imported_from(self, file: _File, name: str, target_path: str) -> bool",
-     "startLine": 420,
+     "startLine": 425,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -17381,7 +17438,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 459,
+       "line": 469,
        "name": "RepoIndex._certainty"
       }
      ],
@@ -17404,12 +17461,17 @@
       "+        file: _File,",
       "+        ref: Reference,",
       "+        target: Declaration,",
-      "+        rivals: List[Declaration],",
+      "+        rivals: Dict[str, List[Declaration]],",
       "+    ) -> Optional[str]:",
-      "+        \"\"\"``resolved``, ``approximate``, or ``None`` when the use is not the target's.\"\"\"",
-      "+        if ref.owner is not None and ref.owner.id == target.id:",
+      "+        \"\"\"``resolved``, ``approximate``, or ``None`` when the use is not the target's.",
+      "+",
+      "+        ``rivals`` maps a file to its declarations of the name used.",
+      "+        \"\"\"",
+      "+        target_id = target.id",
+      "+        if ref.owner is not None and ref.owner.id == target_id:",
       "+            return None  # a declaration using its own name: recursion, not a user",
-      "+        others = [r for r in rivals if r.id != target.id]",
+      "+        # The other declarations of that name in the file that uses it.",
+      "+        here = [r for r in rivals.get(file.path, ()) if r.id != target_id]",
       "+        same_file = file.path == target.path",
       "+        stem = _module_stem(target.path)",
       "+        if target.kind == \"method\":",
@@ -17455,11 +17517,11 @@
       "+                    and ref.owner.qualname.startswith(target.qualname.rsplit(\".\", 1)[0])",
       "+                    else None",
       "+                )",
-      "+            local = [r for r in others if r.path == file.path and \".\" not in r.qualname]",
+      "+            local = [r for r in here if \".\" not in r.qualname]",
       "+            return \"approximate\" if local else \"resolved\"",
       "+        if \".\" in target.qualname:",
       "+            return None  # a nested declaration is not reachable by its bare name",
-      "+        if any(r.path == file.path for r in others):",
+      "+        if here:",
       "+            return None  # the file has its own declaration of that name",
       "+        if file.family in (\"go\", \"java\") and os.path.dirname(",
       "+            file.path",
@@ -17468,7 +17530,11 @@
       "+        if target.name in file.imports:",
       "+            if self._imported_from(file, target.name, target.path):",
       "+                return \"resolved\"",
-      "+            if any(self._imported_from(file, target.name, r.path) for r in others):",
+      "+            words = set(_WORD_RE.findall(file.imports[target.name]))",
+      "+            if any(",
+      "+                _module_stem(path) in words and any(r.id != target_id for r in declared)",
+      "+                for path, declared in rivals.items()",
+      "+            ):",
       "+                return None  # imported from another module that declares the name",
       "+            if _names_the_place(file.imports[target.name], target.name, target.path):",
       "+                return \"approximate\"  # imported from a package the target is in",
@@ -17476,15 +17542,15 @@
       "+        return None"
      ],
      "change": "added",
-     "endLine": 501,
-     "hash": "a9f57fb346d8b5b7",
+     "endLine": 515,
+     "hash": "9d70c82a2f29d2d5",
      "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
      "kind": "method",
      "members": [],
      "name": "_certainty",
      "qualname": "RepoIndex._certainty",
-     "signature": "def _certainty( self, file: _File, ref: Reference, target: Declaration, rivals: List[Declaration], ) -> Optional[str]",
-     "startLine": 427,
+     "signature": "def _certainty( self, file: _File, ref: Reference, target: Declaration, rivals: Dict[str, List[Declaration]], ) -> Optional[str]",
+     "startLine": 432,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -17492,7 +17558,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.users_of::method",
-       "line": 413,
+       "line": 418,
        "name": "RepoIndex.users_of"
       }
      ],
@@ -17523,7 +17589,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._imported_from::method",
-       "line": 420,
+       "line": 425,
        "name": "RepoIndex._imported_from"
       }
      ],
@@ -17647,7 +17713,7 @@
       "+        return result"
      ],
      "change": "added",
-     "endLine": 618,
+     "endLine": 632,
      "hash": "52ee390ac1e35879",
      "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
      "kind": "method",
@@ -17655,7 +17721,7 @@
      "name": "callees_of",
      "qualname": "RepoIndex.callees_of",
      "signature": "def callees_of( self, decl: Declaration, known: Dict[str, List[Declaration]] ) -> List[Tuple[Declaration, str]]",
-     "startLine": 505,
+     "startLine": 519,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -17722,7 +17788,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::_contains::function",
-       "line": 621,
+       "line": 635,
        "name": "_contains"
       }
      ],
@@ -17739,7 +17805,7 @@
       "+    )"
      ],
      "change": "added",
-     "endLine": 627,
+     "endLine": 641,
      "hash": "ba3886864a9e180a",
      "id": "cli/the_loop/walkthrough/edges.py::_contains::function",
      "kind": "function",
@@ -17747,7 +17813,7 @@
      "name": "_contains",
      "qualname": "_contains",
      "signature": "def _contains(outer: Declaration, inner: Declaration) -> bool",
-     "startLine": 621,
+     "startLine": 635,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -17755,7 +17821,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 615,
+       "line": 629,
        "name": "RepoIndex.callees_of"
       }
      ],
@@ -18527,7 +18593,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 505,
+       "line": 519,
        "name": "RepoIndex.callees_of"
       },
       {
@@ -27737,6 +27803,151 @@
    "settings": []
   },
   {
+   "change": "modified",
+   "declarations": [
+    {
+     "body": [
+      " const capabilitiesItems = [",
+      "   { text: \"Overview\", link: \"/capabilities/capabilities\" },",
+      "   { text: \"Spec workflow\", link: \"/capabilities/spec-workflow\" },",
+      "   { text: \"Review loop\", link: \"/capabilities/review-loop\" },",
+      "   { text: \"Capability docs\", link: \"/capabilities/capability-docs\" },",
+      "   { text: \"Distribution\", link: \"/capabilities/distribution\" },",
+      "   { text: \"CLI\", link: \"/capabilities/cli\" },",
+      "   { text: \"SDK\", link: \"/capabilities/sdk\" },",
+      "   { text: \"Webhook triggers\", link: \"/capabilities/webhook-triggers\" },",
+      "   { text: \"Interactive sessions\", link: \"/capabilities/interactive-sessions\" },",
+      "   { text: \"Standing sessions\", link: \"/capabilities/standing-sessions\" },",
+      "   { text: \"Observability\", link: \"/capabilities/observability\" },",
+      "   { text: \"Channels\", link: \"/capabilities/channels\" },",
+      "   { text: \"Testing & contracts\", link: \"/capabilities/testing-and-contracts\" },",
+      "   { text: \"Design artifacts\", link: \"/capabilities/design-artifacts\" },",
+      "   { text: \"Release & publishing\", link: \"/capabilities/release-publishing\" },",
+      "   { text: \"Documentation\", link: \"/capabilities/documentation\" },",
+      "   { text: \"Token economy\", link: \"/capabilities/token-economy\" },",
+      "   { text: \"Writing style\", link: \"/capabilities/writing-style\" },",
+      "   { text: \"Prompts & strings\", link: \"/capabilities/prompts-and-strings\" },",
+      "+  { text: \"Code walkthrough\", link: \"/capabilities/code-walkthrough\" },",
+      " ];"
+     ],
+     "change": "modified",
+     "endLine": 90,
+     "hash": "a59dca5b1235554b",
+     "id": "docs/.vitepress/config.mts::capabilitiesItems::constant",
+     "kind": "constant",
+     "members": [],
+     "name": "capabilitiesItems",
+     "qualname": "capabilitiesItems",
+     "signature": "const capabilitiesItems = [",
+     "startLine": 69,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "docs/.vitepress/config.mts",
+       "line": 216,
+       "name": "developerSidebar"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [],
+     "visibility": "internal"
+    },
+    {
+     "body": [
+      " const cliSidebar = [",
+      "   {",
+      "     text: \"the-loop CLI\",",
+      "     items: [",
+      "       { text: \"Overview\", link: \"/cli/\" },",
+      "       { text: \"Installation\", link: \"/cli/installation\" },",
+      "       { text: \"Getting started\", link: \"/cli/getting-started\" },",
+      "       { text: \"Concepts\", link: \"/cli/concepts\" },",
+      "       { text: \"State on disk\", link: \"/cli/state\" },",
+      "       { text: \"The control-plane service\", link: \"/cli/service\" },",
+      "       { text: \"Keeping it running\", link: \"/cli/supervision\" },",
+      "       { text: \"The webhook receiver\", link: \"/cli/receiver\" },",
+      "       { text: \"Running several instances\", link: \"/cli/instances\" },",
+      "     ],",
+      "   },",
+      "   {",
+      "     text: \"Commands\",",
+      "     items: [",
+      "       { text: \"Overview\", link: \"/cli/commands/\" },",
+      "       { text: \"start\", link: \"/cli/commands/start\" },",
+      "       { text: \"stop\", link: \"/cli/commands/stop\" },",
+      "       { text: \"status\", link: \"/cli/commands/status\" },",
+      "       { text: \"restart\", link: \"/cli/commands/restart\" },",
+      "       { text: \"sessions\", link: \"/cli/commands/sessions\" },",
+      "       { text: \"checkpoint\", link: \"/cli/commands/checkpoint\" },",
+      "       { text: \"standing\", link: \"/cli/commands/standing\" },",
+      "       { text: \"instances\", link: \"/cli/commands/instances\" },",
+      "       { text: \"ask\", link: \"/cli/commands/ask\" },",
+      "       { text: \"wait\", link: \"/cli/commands/wait\" },",
+      "+      { text: \"walkthrough\", link: \"/cli/commands/walkthrough\" },",
+      "       { text: \"comment\", link: \"/cli/commands/comment\" },",
+      "       { text: \"ticket\", link: \"/cli/commands/ticket\" },",
+      "       { text: \"handoff\", link: \"/cli/commands/handoff\" },",
+      "       { text: \"pr\", link: \"/cli/commands/pr\" },",
+      "       { text: \"add-collaborator\", link: \"/cli/commands/add-collaborator\" },",
+      "       { text: \"remove-collaborator\", link: \"/cli/commands/remove-collaborator\" },",
+      "       { text: \"channels\", link: \"/cli/commands/channels\" },",
+      "       { text: \"events\", link: \"/cli/commands/events\" },",
+      "       { text: \"check\", link: \"/cli/commands/check\" },",
+      "       { text: \"graph\", link: \"/cli/commands/graph\" },",
+      "       { text: \"hooks\", link: \"/cli/commands/hooks\" },",
+      "       { text: \"critic\", link: \"/cli/commands/critic\" },",
+      "       { text: \"diagnose\", link: \"/cli/commands/diagnose\" },",
+      "       { text: \"scenarios\", link: \"/cli/commands/scenarios\" },",
+      "       { text: \"instructions\", link: \"/cli/commands/instructions\" },",
+      "       { text: \"install\", link: \"/cli/commands/install\" },",
+      "       { text: \"upgrade\", link: \"/cli/commands/upgrade\" },",
+      "       { text: \"migrate-config\", link: \"/cli/commands/migrate-config\" },",
+      "       { text: \"models\", link: \"/cli/commands/models\" },",
+      "     ],",
+      "   },",
+      "   {",
+      "     text: \"Extending\",",
+      "     items: [",
+      "       { text: \"Adding a command\", link: \"/cli/extending\" },",
+      "       { text: \"Adding a hook\", link: \"/cli/hooks\" },",
+      "       { text: \"Hooking the lifecycle\", link: \"/cli/lifecycle-hooks\" },",
+      "       { text: \"Bringing your own graph\", link: \"/cli/graphs\" },",
+      "     ],",
+      "   },",
+      " ];"
+     ],
+     "change": "modified",
+     "endLine": 155,
+     "hash": "7dd524925f65062e",
+     "id": "docs/.vitepress/config.mts::cliSidebar::constant",
+     "kind": "constant",
+     "members": [],
+     "name": "cliSidebar",
+     "qualname": "cliSidebar",
+     "signature": "const cliSidebar = [",
+     "startLine": 95,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "docs/.vitepress/config.mts",
+       "line": 343,
+       "name": "config"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [],
+     "visibility": "internal"
+    }
+   ],
+   "language": "typescript",
+   "path": "docs/.vitepress/config.mts",
+   "settings": []
+  },
+  {
    "body": [
     "@@ -445,4 +445,29 @@",
     "                 type: object",
@@ -28216,8 +28427,11 @@
    "cli/the_loop/walkthrough/prblock.py::_MAX_CARD::constant",
    "cli/the_loop/walkthrough/prblock.py::_MAX_REASON::constant",
    "cli/the_loop/walkthrough/prblock.py::_URL_RE::constant",
+   "docs/.vitepress/config.mts::capabilitiesItems::constant",
+   "docs/.vitepress/config.mts::cliSidebar::constant",
    ".github/workflows/ci.yml::jobs::setting",
    "cli/pyproject.toml::project::setting",
+   "cli/pyproject.toml::tool::setting",
    "cli/the_loop/graph/pdlc-pr-loop.yaml::edges::setting",
    "cli/the_loop/graph/pdlc-pr-loop.yaml::nodes[code-walkthrough]::setting",
    "cli/the_loop/graph/pdlc-pr-loop.yaml::nodes[pr-approval]::setting",
@@ -28260,6 +28474,7 @@
    "cli/the_loop/walkthrough/parser.py",
    "cli/the_loop/webhook/router.py",
    "cli/the_loop/walkthrough/prblock.py",
+   "docs/.vitepress/config.mts",
    ".github/workflows/ci.yml",
    "cli/pyproject.toml",
    "cli/the_loop/graph/pdlc-pr-loop.yaml",
@@ -29353,6 +29568,31 @@
    "id": "cli/tests/test_walkthrough_parser.py::tests::test",
    "language": "python",
    "path": "cli/tests/test_walkthrough_parser.py"
+  },
+  {
+   "change": "added",
+   "covers": [
+    "cli/the_loop/walkthrough/build.py::build::function",
+    "cli/the_loop/walkthrough/build.py::status::function"
+   ],
+   "functions": [
+    {
+     "change": "added",
+     "name": "_only_when_selected"
+    },
+    {
+     "change": "added",
+     "name": "_module"
+    },
+    {
+     "change": "added",
+     "name": "test_walkthrough_performance_of_a_large_change"
+    }
+   ],
+   "hash": "3a4fb536dcc44f06",
+   "id": "cli/tests/test_walkthrough_performance.py::tests::test",
+   "language": "python",
+   "path": "cli/tests/test_walkthrough_performance.py"
   },
   {
    "change": "added",

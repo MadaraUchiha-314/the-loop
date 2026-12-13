@@ -33,6 +33,10 @@
    "hash": "1f0fd95addcfb8f2",
    "text": "tree-sitter and five grammars become required dependencies, so the parser is always there. Check the version floors and that each package ships wheels."
   },
+  "cli/pyproject.toml::tool::setting": {
+   "hash": "dcc0945079883733",
+   "text": "Adds the `slow` test marker for the walkthrough's performance measurement. The measurement runs only when selected with `-m slow`."
+  },
   "cli/tests/test_graph_skips.py::tests::test": {
    "hash": "465ab1c2158e70f1",
    "text": "Updates two pinned sets: the review-chain token now names the new node, and the pull-request loop has a second skippable node."
@@ -96,6 +100,10 @@
   "cli/tests/test_walkthrough_parser.py::tests::test": {
    "hash": "1baf98186e0ed7a9",
    "text": "Prove that every grammar loads and parses its sample, that malformed code still parses, and that the parser is a required dependency."
+  },
+  "cli/tests/test_walkthrough_performance.py::tests::test": {
+   "hash": "3a4fb536dcc44f06",
+   "text": "Measures a build and a gate check on a synthetic repository of 202,000 lines with a change of over 5,000 lines. Limits: 60 seconds and 2 seconds. Marked slow, so it runs only when selected."
   },
   "cli/tests/test_walkthrough_prblock.py::tests::test": {
    "hash": "15a60ba6f0fa8a58",
@@ -446,8 +454,8 @@
    "text": "Binds the index to one commit and starts with no file loaded."
   },
   "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method": {
-   "hash": "a9f57fb346d8b5b7",
-   "text": "The rule that turns a name match into a resolved edge, an approximate edge, or no edge. This is the heart of caller accuracy: read each branch against the edges tests."
+   "hash": "9d70c82a2f29d2d5",
+   "text": "Decides whether one use of a name is a use of the changed declaration: resolved, approximate, or not ours. It now looks only at the declarations of that name in the file that uses it. Check that the answers did not change: the edge tests cover each branch."
   },
   "cli/the_loop/walkthrough/edges.py::RepoIndex._imported_from::method": {
    "hash": "5bd74ca5e87b6f58",
@@ -478,8 +486,8 @@
    "text": "Adds files whose content is already in memory, so the changed files are not read from git twice."
   },
   "cli/the_loop/walkthrough/edges.py::RepoIndex.users_of::method": {
-   "hash": "75cdfdc9c35edc58",
-   "text": "For each changed declaration, finds its uses in the whole repository, each with a certainty. Check that constructors are skipped, because their users are the class's users."
+   "hash": "33770d42ed81a79e",
+   "text": "Finds every use of the changed names across the repository and gives each a certainty. The other declarations of each name are now kept by file. One flat list per name made a build of 200,000 lines take 213 seconds."
   },
   "cli/the_loop/walkthrough/edges.py::RepoIndex::class": {
    "hash": "08492eff79f42db7",
