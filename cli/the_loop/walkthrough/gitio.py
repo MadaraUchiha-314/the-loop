@@ -166,9 +166,15 @@ class Git:
                         found.add(name)
         return sorted(found)
 
+    def _diff_of(self, base: str, head: str, path: str) -> bytes:
+        # A file name is a name here, never a pattern: `a*.py` is one file.
+        return self.run(
+            "--literal-pathspecs", "diff", "-U0", "--no-renames", base, head, "--", path
+        )
+
     def hunks(self, base: str, head: str, path: str) -> List[Tuple[int, int, int, int]]:
         """Each hunk of ``path`` as old start, old count, new start, new count."""
-        raw = self.run("diff", "-U0", "--no-renames", base, head, "--", path)
+        raw = self._diff_of(base, head, path)
         return [
             (int(a), int(b) if b else 1, int(c), int(d) if d else 1)
             for a, b, c, d in _BOTH_RE.findall(raw)
@@ -176,7 +182,7 @@ class Git:
 
     def changed_ranges(self, base: str, head: str, path: str) -> List[Tuple[int, int]]:
         """Line ranges of ``path`` at ``head`` that the change touches."""
-        raw = self.run("diff", "-U0", "--no-renames", base, head, "--", path)
+        raw = self._diff_of(base, head, path)
         ranges = []
         for start, count in _HUNK_RE.findall(raw):
             n = int(count) if count else 1
