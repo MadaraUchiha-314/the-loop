@@ -141,7 +141,9 @@ def _shown(value: Any, quoted: bool) -> Optional[str]:
         return None
     if isinstance(value, str) and not quoted:
         return value
-    return _canonical(value)
+    if value is None or isinstance(value, (str, bool, int, float, dict, list)):
+        return _canonical(value)
+    return str(value)
 
 
 def _values(old: Any, new: Any, section: str) -> List[Dict[str, Optional[str]]]:
@@ -189,11 +191,19 @@ def _plain_keys(value: Any, budget: Optional[List[int]] = None) -> Any:
         }
     if isinstance(value, list):
         return [_plain_keys(v, budget) for v in value]
+    if isinstance(value, (set, frozenset)):
+        # A set has no order of its own, and Python's differs in every process.
+        return sorted((_plain_keys(v, budget) for v in value), key=_canonical)
     return value
 
 
+def _tagged(value: Any) -> Any:
+    # A date, a time or bytes is not the text that prints the same.
+    return {"!" + type(value).__name__: str(value)}
+
+
 def _canonical(value: Any) -> str:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, default=_tagged)
 
 
 def diff_settings(

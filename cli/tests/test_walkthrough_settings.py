@@ -195,3 +195,42 @@ def test_a_data_file_changed_only_in_a_comment_is_still_listed(tmp_path):
     assert [(o["path"], o["reason"]) for o in model["otherFiles"]] == [
         ("conf.yaml", "no setting changed")
     ]
+
+
+@pytest.mark.parametrize(
+    "path, old, new",
+    [
+        ("a.toml", "d = 2020-01-01\n", 'd = "2020-01-01"\n'),
+        ("a.toml", "t = 07:32:00\n", 't = "07:32:00"\n'),
+        ("a.yaml", "d: 2020-01-01\n", "d: '2020-01-01'\n"),
+    ],
+)
+def test_a_date_that_becomes_text_is_a_change(path, old, new):
+    found = settings.diff_settings(path, old.encode(), new.encode())
+    (value,) = found[0]["values"]
+    assert value["old"] != value["new"]
+    assert value["new"].startswith('"')
+
+
+def test_a_yaml_set_gives_the_same_model_in_every_process():
+    """A set has no order of its own; the model must not take the process's."""
+    import subprocess
+    import sys
+
+    code = (
+        "import json;from the_loop.walkthrough import settings;"
+        "print(json.dumps(settings.diff_settings('a.yaml',"
+        "b'd: !!set {alpha, beta, gamma, delta}\\n',"
+        "b'd: !!set {alpha, beta, gamma, delta, eps}\\n')))"
+    )
+    seen = {
+        subprocess.run(
+            [sys.executable, "-c", code],
+            env={"PYTHONHASHSEED": seed, "PYTHONPATH": ":".join(sys.path)},
+            capture_output=True,
+            check=True,
+        ).stdout
+        for seed in ("1", "2", "3")
+    }
+    assert len(seen) == 1
+    assert b"eps" in seen.pop()
