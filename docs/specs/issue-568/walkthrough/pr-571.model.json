@@ -1,8 +1,8 @@
 {
  "agentEntries": [],
  "base": "b362022c5027b079aa32280495ddfeb5df85585f",
- "codeDigest": "sha256:cffa6febd74875b4d49578042620731313ae6fee48a07ccf3830a2fbda4c8f9b",
- "head": "a861dc46388f971b7e1705e794dbd32ccdbcfff4",
+ "codeDigest": "sha256:1244a54e10d9f36945f3bb0a91a7b6eb74470272577a5860b766396cdca84579",
+ "head": "0dd8e1639e0921ea8139221495be5ee287cd51ce",
  "modules": [
   {
    "body": [
@@ -2726,6 +2726,468 @@
    ],
    "language": "python",
    "path": "cli/the_loop/api/routes.py",
+   "settings": []
+  },
+  {
+   "change": "modified",
+   "declarations": [
+    {
+     "body": [
+      "+_LONGEST_ROUND_SECONDS = 3600.0"
+     ],
+     "change": "added",
+     "endLine": 38,
+     "hash": "b74378d7c766085f",
+     "id": "cli/the_loop/commands/critic_cmd.py::_LONGEST_ROUND_SECONDS::constant",
+     "kind": "constant",
+     "members": [],
+     "name": "_LONGEST_ROUND_SECONDS",
+     "qualname": "_LONGEST_ROUND_SECONDS",
+     "signature": "_LONGEST_ROUND_SECONDS = 3600.0",
+     "startLine": 38,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/commands/critic_cmd.py",
+       "id": "cli/the_loop/commands/critic_cmd.py::CriticCommand._run::method",
+       "line": 243,
+       "name": "CriticCommand._run"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [],
+     "visibility": "internal"
+    },
+    {
+     "body": [
+      "+_ANSWER_MARGIN_SECONDS = 60.0"
+     ],
+     "change": "added",
+     "endLine": 39,
+     "hash": "33d3ae7666c8d7f2",
+     "id": "cli/the_loop/commands/critic_cmd.py::_ANSWER_MARGIN_SECONDS::constant",
+     "kind": "constant",
+     "members": [],
+     "name": "_ANSWER_MARGIN_SECONDS",
+     "qualname": "_ANSWER_MARGIN_SECONDS",
+     "signature": "_ANSWER_MARGIN_SECONDS = 60.0",
+     "startLine": 39,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/commands/critic_cmd.py",
+       "id": "cli/the_loop/commands/critic_cmd.py::CriticCommand._run::method",
+       "line": 244,
+       "name": "CriticCommand._run"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [],
+     "visibility": "internal"
+    },
+    {
+     "body": [
+      " @register",
+      " class CriticCommand(Command):",
+      "     name = \"critic\"",
+      "     help = strings.t(\"cli.critic.help\")",
+      " ",
+      "     def add_arguments(self, parser: argparse.ArgumentParser) -> None:",
+      "         actions = parser.add_subparsers(dest=\"action\", metavar=\"<action>\")",
+      "         actions.required = True",
+      " ",
+      "         lst = actions.add_parser(",
+      "             \"list\",",
+      "             help=strings.t(\"cli.critic.list.help\"),",
+      "         )",
+      "         lst.add_argument(",
+      "             \"--root\", default=\".\", help=strings.t(\"cli.critic.list.root.help\")",
+      "         )",
+      "         lst.add_argument(",
+      "             \"--format\",",
+      "             choices=(\"table\", \"json\"),",
+      "             default=\"table\",",
+      "             help=strings.t(\"cli.critic.list.format.help\"),",
+      "         )",
+      "         lst.set_defaults(_action=self._list)",
+      " ",
+      "         policy = actions.add_parser(",
+      "             \"policy\",",
+      "             help=strings.t(\"cli.critic.policy.help\"),",
+      "         )",
+      "         policy.add_argument(",
+      "             \"--root\", default=\".\", help=strings.t(\"cli.critic.policy.root.help\")",
+      "         )",
+      "         policy.add_argument(",
+      "             \"--format\",",
+      "             choices=(\"text\", \"json\"),",
+      "             default=\"text\",",
+      "             help=strings.t(\"cli.critic.policy.format.help\"),",
+      "         )",
+      "         policy.set_defaults(_action=self._policy)",
+      " ",
+      "         run = actions.add_parser(",
+      "             \"run\",",
+      "             help=strings.t(\"cli.critic.run.help\"),",
+      "             description=strings.t(\"cli.critic.run.description\"),",
+      "         )",
+      "         run.add_argument(\"critic\", help=strings.t(\"cli.critic.run.critic.help\"))",
+      "         run.add_argument(",
+      "             \"--root\", default=\".\", help=strings.t(\"cli.critic.run.root.help\")",
+      "         )",
+      "         prompt = run.add_mutually_exclusive_group(required=True)",
+      "         prompt.add_argument(\"--prompt\", help=strings.t(\"cli.critic.run.prompt.help\"))",
+      "         prompt.add_argument(",
+      "             \"--prompt-file\",",
+      "             help=strings.t(\"cli.critic.run.prompt-file.help\"),",
+      "         )",
+      "         run.add_argument(",
+      "             \"--cwd\",",
+      "             help=strings.t(\"cli.critic.run.cwd.help\"),",
+      "         )",
+      "         run.add_argument(",
+      "             \"--work-item\", default=\"\", help=strings.t(\"cli.critic.run.work-item.help\")",
+      "         )",
+      "         run.add_argument(",
+      "             \"--spec-dir\",",
+      "             help=strings.t(\"cli.critic.run.spec-dir.help\"),",
+      "         )",
+      "         run.add_argument(",
+      "             \"--timeout\",",
+      "             type=float,",
+      "             help=strings.t(\"cli.critic.run.timeout.help\"),",
+      "         )",
+      "         run.add_argument(",
+      "             \"--output-file\", help=strings.t(\"cli.critic.run.output-file.help\")",
+      "         )",
+      "         run.set_defaults(_action=self._run)",
+      " ",
+      "     def run(self, args: argparse.Namespace) -> int:",
+      "         return int(args._action(args) or 0)",
+      " ",
+      "     # ------------------------------------------------------------------ list",
+      " ",
+      "     def _list(self, args: argparse.Namespace) -> int:",
+      "         try:",
+      "             rows = routed(",
+      "                 lambda connection: connection.get(",
+      "                     \"/repo/critics\", params={\"repo\": str(Path(args.root))}",
+      "                 ),",
+      "                 lambda: core_repo.critics(str(Path(args.root))),",
+      "             )",
+      "         except Exception as exc:  # noqa: BLE001 — mapped below",
+      "             return self._fail(exc)",
+      "         if args.format == \"json\":",
+      "             print(json.dumps(rows, indent=2))",
+      "             return _EXIT_OK",
+      "         if not rows:",
+      "             # An empty critics list is a valid configuration (self-review only),",
+      "             # so this is information, not a failure.",
+      "             print(strings.t(\"cli.critic.list.no-critics-configured-add-critics\"))",
+      "             return _EXIT_OK",
+      "         print(_render_table(rows))",
+      "         return _EXIT_OK",
+      " ",
+      "     # ---------------------------------------------------------------- policy",
+      " ",
+      "     def _policy(self, args: argparse.Namespace) -> int:",
+      "         \"\"\"The operator's review-round policy, defaulted — what the skill reads",
+      "         before it runs a single review round (issue-352 moved it here).\"\"\"",
+      "         try:",
+      "             policy = routed(",
+      "                 lambda connection: connection.get(",
+      "                     \"/repo/critics/policy\", params={\"repo\": str(Path(args.root))}",
+      "                 ),",
+      "                 lambda: core_repo.review_policy(str(Path(args.root))),",
+      "             )",
+      "         except Exception as exc:  # noqa: BLE001 — mapped below",
+      "             return self._fail(exc)",
+      "         if args.format == \"json\":",
+      "             print(json.dumps(policy, indent=2))",
+      "             return _EXIT_OK",
+      "         for key, value in policy.items():",
+      "             print(f\"{key}: {json.dumps(value)}\")",
+      "         return _EXIT_OK",
+      " ",
+      "     # ------------------------------------------------------------------- run",
+      " ",
+      "     def _run(self, args: argparse.Namespace) -> int:",
+      "         \"\"\"Render one critic round, executed by :mod:`the_loop.core.repo`.",
+      " ",
+      "         The prompt travels as **text**: ``--prompt-file`` is read here, in the",
+      "         caller's working directory, because that is where the operator's path",
+      "         means what they typed. Its absolute path rides along so",
+      "         ``{promptFile}`` still interpolates to the file the operator named;",
+      "         with only an inline prompt, core mints a scratch file instead.",
+      "         \"\"\"",
+      "         root = str(Path(args.root))",
+      "         prompt_file = str(Path(args.prompt_file).resolve()) if args.prompt_file else \"\"",
+      "         try:",
+      "             prompt = Path(prompt_file).read_text() if prompt_file else args.prompt",
+      "         except OSError as exc:",
+      "             logger.error(\"could not read the prompt: %s\", exc)",
+      "             return _EXIT_MISCONFIGURED",
+      "         try:",
+      "             result = routed(",
+      "                 lambda connection: connection.post(",
+      "                     \"/repo/critics/run\",",
+      "                     {",
+      "                         \"repo\": root,",
+      "                         \"name\": args.critic,",
+      "                         \"prompt\": prompt,",
+      "                         \"promptFile\": prompt_file,",
+      "                         \"workItem\": args.work_item,",
+      "                         \"specDir\": args.spec_dir or \"\",",
+      "                         \"timeout\": args.timeout,",
+      "                         \"cwd\": args.cwd or \"\",",
+      "                     },",
+      "+                    # The service answers when the round ends. An ordinary",
+      "+                    # request gives up long before a round's own limit does.",
+      "+                    timeout=(args.timeout or _LONGEST_ROUND_SECONDS)",
+      "+                    + _ANSWER_MARGIN_SECONDS,",
+      "                 ),",
+      "                 lambda: core_repo.critic_run(",
+      "                     root,",
+      "                     args.critic,",
+      "                     prompt,",
+      "                     prompt_file,",
+      "                     work_item=args.work_item,",
+      "                     spec_dir=args.spec_dir or \"\",",
+      "                     timeout=args.timeout,",
+      "                     cwd=args.cwd or \"\",",
+      "                 ),",
+      "             )",
+      "         except Exception as exc:  # noqa: BLE001 — mapped below",
+      "             return self._fail(exc)",
+      " ",
+      "         envelope = json.dumps(result, indent=2)",
+      "         print(envelope)  # stdout is the envelope and nothing else",
+      "         if args.output_file:",
+      "             self._write_envelope(Path(args.output_file), envelope)",
+      "         if not result.get(\"ok\"):",
+      "             logger.error(\"critic round %r failed: %s\", args.critic, result.get(\"error\"))",
+      "             return _EXIT_ROUND_FAILED",
+      "         return _EXIT_OK",
+      " ",
+      "     @staticmethod",
+      "     def _fail(exc: Exception) -> int:",
+      "         \"\"\"Always ``_EXIT_MISCONFIGURED``: nothing ran, so there is no round.",
+      " ",
+      "         An unknown critic, a broken entry and an unreachable service differ in",
+      "         cause and not in consequence — the envelope a caller parses was never",
+      "         produced, and exit 2 has always been how this command says so.",
+      "         \"\"\"",
+      "         mapped = service_error(exc)",
+      "         logger.error(\"%s\", mapped[0].removeprefix(\"error: \") if mapped else exc)",
+      "         return _EXIT_MISCONFIGURED",
+      " ",
+      "     @staticmethod",
+      "     def _write_envelope(path: Path, envelope: str) -> None:",
+      "         \"\"\"Best-effort: the round already ran, so a write failure must not lose it.\"\"\"",
+      "         try:",
+      "             path.parent.mkdir(parents=True, exist_ok=True)",
+      "             path.write_text(envelope + \"\\n\")",
+      "         except OSError as exc:",
+      "             logger.warning(\"could not write the envelope to %s: %s\", path, exc)"
+     ],
+     "change": "modified",
+     "endLine": 288,
+     "hash": "062bac82da5657c0",
+     "id": "cli/the_loop/commands/critic_cmd.py::CriticCommand::class",
+     "kind": "class",
+     "members": [
+      "cli/the_loop/commands/critic_cmd.py::CriticCommand._run::method"
+     ],
+     "name": "CriticCommand",
+     "qualname": "CriticCommand",
+     "signature": "@register class CriticCommand(Command)",
+     "startLine": 87,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [],
+     "usedByMore": 0,
+     "uses": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/client/routing.py",
+       "line": 56,
+       "name": "routed"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/client/routing.py",
+       "line": 189,
+       "name": "service_error"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/commands/base.py",
+       "line": 14,
+       "name": "Command"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/commands/base.py",
+       "line": 35,
+       "name": "register"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/commands/critic_cmd.py",
+       "line": 33,
+       "name": "logger"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/commands/critic_cmd.py",
+       "id": "cli/the_loop/commands/critic_cmd.py::_LONGEST_ROUND_SECONDS::constant",
+       "line": 38,
+       "name": "_LONGEST_ROUND_SECONDS"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/commands/critic_cmd.py",
+       "id": "cli/the_loop/commands/critic_cmd.py::_ANSWER_MARGIN_SECONDS::constant",
+       "line": 39,
+       "name": "_ANSWER_MARGIN_SECONDS"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/commands/critic_cmd.py",
+       "line": 41,
+       "name": "_EXIT_OK"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/commands/critic_cmd.py",
+       "line": 42,
+       "name": "_EXIT_ROUND_FAILED"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/commands/critic_cmd.py",
+       "line": 43,
+       "name": "_EXIT_MISCONFIGURED"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/commands/critic_cmd.py",
+       "line": 55,
+       "name": "_render_table"
+      }
+     ],
+     "visibility": "public"
+    },
+    {
+     "body": [
+      " def _run(self, args: argparse.Namespace) -> int:",
+      "         \"\"\"Render one critic round, executed by :mod:`the_loop.core.repo`.",
+      " ",
+      "         The prompt travels as **text**: ``--prompt-file`` is read here, in the",
+      "         caller's working directory, because that is where the operator's path",
+      "         means what they typed. Its absolute path rides along so",
+      "         ``{promptFile}`` still interpolates to the file the operator named;",
+      "         with only an inline prompt, core mints a scratch file instead.",
+      "         \"\"\"",
+      "         root = str(Path(args.root))",
+      "         prompt_file = str(Path(args.prompt_file).resolve()) if args.prompt_file else \"\"",
+      "         try:",
+      "             prompt = Path(prompt_file).read_text() if prompt_file else args.prompt",
+      "         except OSError as exc:",
+      "             logger.error(\"could not read the prompt: %s\", exc)",
+      "             return _EXIT_MISCONFIGURED",
+      "         try:",
+      "             result = routed(",
+      "                 lambda connection: connection.post(",
+      "                     \"/repo/critics/run\",",
+      "                     {",
+      "                         \"repo\": root,",
+      "                         \"name\": args.critic,",
+      "                         \"prompt\": prompt,",
+      "                         \"promptFile\": prompt_file,",
+      "                         \"workItem\": args.work_item,",
+      "                         \"specDir\": args.spec_dir or \"\",",
+      "                         \"timeout\": args.timeout,",
+      "                         \"cwd\": args.cwd or \"\",",
+      "                     },",
+      "+                    # The service answers when the round ends. An ordinary",
+      "+                    # request gives up long before a round's own limit does.",
+      "+                    timeout=(args.timeout or _LONGEST_ROUND_SECONDS)",
+      "+                    + _ANSWER_MARGIN_SECONDS,",
+      "                 ),",
+      "                 lambda: core_repo.critic_run(",
+      "                     root,",
+      "                     args.critic,",
+      "                     prompt,",
+      "                     prompt_file,",
+      "                     work_item=args.work_item,",
+      "                     spec_dir=args.spec_dir or \"\",",
+      "                     timeout=args.timeout,",
+      "                     cwd=args.cwd or \"\",",
+      "                 ),",
+      "             )",
+      "         except Exception as exc:  # noqa: BLE001 — mapped below",
+      "             return self._fail(exc)",
+      " ",
+      "         envelope = json.dumps(result, indent=2)",
+      "         print(envelope)  # stdout is the envelope and nothing else",
+      "         if args.output_file:",
+      "             self._write_envelope(Path(args.output_file), envelope)",
+      "         if not result.get(\"ok\"):",
+      "             logger.error(\"critic round %r failed: %s\", args.critic, result.get(\"error\"))",
+      "             return _EXIT_ROUND_FAILED",
+      "         return _EXIT_OK"
+     ],
+     "change": "modified",
+     "endLine": 267,
+     "hash": "4ae13ed6787af7c4",
+     "id": "cli/the_loop/commands/critic_cmd.py::CriticCommand._run::method",
+     "kind": "method",
+     "members": [],
+     "name": "_run",
+     "qualname": "CriticCommand._run",
+     "signature": "def _run(self, args: argparse.Namespace) -> int",
+     "startLine": 211,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/commands/critic_cmd.py",
+       "line": 160,
+       "name": "CriticCommand.add_arguments"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/client/routing.py",
+       "line": 56,
+       "name": "routed"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/commands/critic_cmd.py",
+       "line": 269,
+       "name": "CriticCommand._fail"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/commands/critic_cmd.py",
+       "line": 281,
+       "name": "CriticCommand._write_envelope"
+      }
+     ],
+     "visibility": "internal"
+    }
+   ],
+   "language": "python",
+   "path": "cli/the_loop/commands/critic_cmd.py",
    "settings": []
   },
   {
@@ -12226,7 +12688,7 @@
       },
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 157,
+       "line": 158,
        "name": "test_a_pull_request_with_no_code_change_gets_no_tab"
       },
       {
@@ -12397,12 +12859,12 @@
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 143,
+       "line": 144,
        "name": "test_a_change_over_the_size_limit_drops_bodies_largest_first"
       },
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 121,
+       "line": 122,
        "name": "test_the_golden_model_and_page_are_identical_on_every_platform"
       }
      ],
@@ -12610,17 +13072,27 @@
       },
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 51,
+       "line": 52,
        "name": "_build"
       },
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 107,
+       "line": 268,
+       "name": "test_a_credential_in_a_setting_value_is_masked_in_its_table"
+      },
+      {
+       "file": "cli/tests/test_walkthrough_render.py",
+       "line": 286,
+       "name": "test_an_entry_for_code_outside_a_declaration_joins_the_file_s_module"
+      },
+      {
+       "file": "cli/tests/test_walkthrough_render.py",
+       "line": 108,
        "name": "test_two_builds_give_identical_bytes"
       },
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 164,
+       "line": 165,
        "name": "test_two_pull_requests_give_two_tabs_and_the_calls_between_them"
       },
       {
@@ -12745,7 +13217,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 289,
+       "line": 319,
        "name": "render_page"
       }
      ],
@@ -13056,12 +13528,12 @@
       },
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 252,
+       "line": 253,
        "name": "test_a_committed_page_that_is_not_text_is_a_reason_not_a_crash"
       },
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 231,
+       "line": 232,
        "name": "test_the_page_does_not_depend_on_the_environment"
       }
      ],
@@ -13144,7 +13616,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 289,
+       "line": 319,
        "name": "render_page"
       }
      ],
@@ -13179,7 +13651,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 563,
+       "line": 598,
        "name": "RepoIndex.callees_of"
       },
       {
@@ -13374,7 +13846,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 253,
+       "line": 270,
        "name": "diff_settings"
       }
      ],
@@ -13472,22 +13944,36 @@
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
+       "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.__init__::method",
+       "line": 376,
+       "name": "RepoIndex.__init__"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 464,
+       "line": 498,
        "name": "RepoIndex._certainty"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 548,
+       "line": 582,
        "name": "RepoIndex.callees_of"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
+       "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.package::method",
+       "line": 378,
+       "name": "RepoIndex.package"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.users_of::method",
-       "line": 419,
+       "line": 453,
        "name": "RepoIndex.users_of"
       },
       {
@@ -13508,7 +13994,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::_contains::function",
-       "line": 661,
+       "line": 690,
        "name": "_contains"
       },
       {
@@ -13569,7 +14055,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 578,
+       "line": 613,
        "name": "RepoIndex.callees_of"
       },
       {
@@ -15166,7 +15652,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.load::method",
-       "line": 385,
+       "line": 419,
        "name": "RepoIndex.load"
       }
      ],
@@ -15426,21 +15912,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 534,
+       "line": 568,
        "name": "RepoIndex._certainty"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._imported_from::method",
-       "line": 456,
+       "line": 490,
        "name": "RepoIndex._imported_from"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 636,
+       "line": 671,
        "name": "RepoIndex.callees_of"
       },
       {
@@ -15870,14 +16356,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 504,
+       "line": 538,
        "name": "RepoIndex._certainty"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 606,
+       "line": 641,
        "name": "RepoIndex.callees_of"
       }
      ],
@@ -15928,14 +16414,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 540,
+       "line": 574,
        "name": "RepoIndex._certainty"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 642,
+       "line": 677,
        "name": "RepoIndex.callees_of"
       }
      ],
@@ -15969,28 +16455,28 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 477,
+       "line": 511,
        "name": "RepoIndex._certainty"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._imported_from::method",
-       "line": 456,
+       "line": 490,
        "name": "RepoIndex._imported_from"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 591,
+       "line": 626,
        "name": "RepoIndex.callees_of"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.can_see::method",
-       "line": 416,
+       "line": 450,
        "name": "RepoIndex.can_see"
       }
      ],
@@ -16031,21 +16517,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 463,
+       "line": 497,
        "name": "RepoIndex._certainty"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 557,
+       "line": 591,
        "name": "RepoIndex.callees_of"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.users_of::method",
-       "line": 420,
+       "line": 454,
        "name": "RepoIndex.users_of"
       },
       {
@@ -16220,56 +16706,63 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.__init__::method",
-       "line": 370,
+       "line": 374,
        "name": "RepoIndex.__init__"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 462,
+       "line": 496,
        "name": "RepoIndex._certainty"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._imported_from::method",
-       "line": 453,
+       "line": 487,
        "name": "RepoIndex._imported_from"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.can_see::method",
-       "line": 408,
+       "line": 442,
        "name": "RepoIndex.can_see"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.file::method",
-       "line": 393,
+       "line": 427,
        "name": "RepoIndex.file"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.load::method",
-       "line": 377,
+       "line": 411,
        "name": "RepoIndex.load"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.mentioning::method",
-       "line": 397,
+       "line": 431,
        "name": "RepoIndex.mentioning"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
+       "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.package::method",
+       "line": 378,
+       "name": "RepoIndex.package"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.preload::method",
-       "line": 375,
+       "line": 409,
        "name": "RepoIndex.preload"
       }
      ],
@@ -16490,28 +16983,28 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 497,
+       "line": 531,
        "name": "RepoIndex._certainty"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._imported_from::method",
-       "line": 455,
+       "line": 489,
        "name": "RepoIndex._imported_from"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 559,
+       "line": 594,
        "name": "RepoIndex.callees_of"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.can_see::method",
-       "line": 415,
+       "line": 449,
        "name": "RepoIndex.can_see"
       }
      ],
@@ -16541,7 +17034,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 578,
+       "line": 613,
        "name": "RepoIndex.callees_of"
       }
      ],
@@ -16577,7 +17070,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.users_of::method",
-       "line": 444,
+       "line": 478,
        "name": "RepoIndex.users_of"
       },
       {
@@ -16637,7 +17130,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 560,
+       "line": 595,
        "name": "RepoIndex.callees_of"
       }
      ],
@@ -16919,6 +17412,35 @@
     },
     {
      "body": [
+      "+_MAX_PACKAGE_FILES = 200"
+     ],
+     "change": "added",
+     "endLine": 365,
+     "hash": "3a847a7326d88a8d",
+     "id": "cli/the_loop/walkthrough/edges.py::_MAX_PACKAGE_FILES::constant",
+     "kind": "constant",
+     "members": [],
+     "name": "_MAX_PACKAGE_FILES",
+     "qualname": "_MAX_PACKAGE_FILES",
+     "signature": "_MAX_PACKAGE_FILES = 200",
+     "startLine": 365,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/edges.py",
+       "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.package::method",
+       "line": 395,
+       "name": "RepoIndex.package"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [],
+     "visibility": "internal"
+    },
+    {
+     "body": [
       "+class RepoIndex:",
       "+    \"\"\"The files of one commit, parsed on demand and kept.\"\"\"",
       "+",
@@ -16926,6 +17448,36 @@
       "+        self.git = git",
       "+        self.commit = commit",
       "+        self._files: Dict[str, Optional[_File]] = {}",
+      "+        self._by_dir: Optional[Dict[str, List[str]]] = None",
+      "+        self._packages: Dict[Tuple[str, str], Dict[str, List[Declaration]]] = {}",
+      "+",
+      "+    def package(self, file: _File) -> Dict[str, List[Declaration]]:",
+      "+        \"\"\"Top-level declarations of the other files of ``file``'s directory.",
+      "+",
+      "+        In Go and Java a directory is a package: its files use each other's",
+      "+        names with no import. A directory of more than ``_MAX_PACKAGE_FILES``",
+      "+        files is not read.",
+      "+        \"\"\"",
+      "+        folder = os.path.dirname(file.path)",
+      "+        key = (folder, file.family)",
+      "+        if key not in self._packages:",
+      "+            if self._by_dir is None:",
+      "+                self._by_dir = {}",
+      "+                for path in self.git.tree_paths(self.commit):",
+      "+                    self._by_dir.setdefault(os.path.dirname(path), []).append(path)",
+      "+            extensions = parser.supported_extensions(file.family)",
+      "+            paths = [p for p in self._by_dir.get(folder, []) if p.endswith(extensions)]",
+      "+            names: Dict[str, List[Declaration]] = {}",
+      "+            if len(paths) <= _MAX_PACKAGE_FILES:",
+      "+                for other in self.load(sorted(paths)):",
+      "+                    for decl in other.declarations:",
+      "+                        if \".\" not in decl.qualname:",
+      "+                            names.setdefault(decl.name, []).append(decl)",
+      "+            self._packages[key] = names",
+      "+        return {",
+      "+            name: [d for d in found if d.path != file.path]",
+      "+            for name, found in self._packages[key].items()",
+      "+        }",
       "+",
       "+    def preload(self, sources: Dict[str, bytes]) -> None:",
       "+        for path, source in sources.items():",
@@ -17114,7 +17666,8 @@
       "+            return []",
       "+        names: Dict[str, Reference] = {}",
       "+        local = {d.name for d in file.declarations}",
-      "+        wanted = local | set(file.imports) | set(known)",
+      "+        package = self.package(file) if file.family in (\"go\", \"java\") else {}",
+      "+        wanted = local | set(file.imports) | set(known) | set(package)",
       "+        for ref in file.inside(decl, wanted):",
       "+            if ref.owner is None:",
       "+                continue",
@@ -17202,13 +17755,7 @@
       "+                    ):",
       "+                        options = [(defs[0], \"approximate\")]",
       "+                elif file.family in (\"go\", \"java\"):",
-      "+                    options = [",
-      "+                        (d, \"resolved\")",
-      "+                        for d in known.get(name, [])[:3]",
-      "+                        if d.id != decl.id",
-      "+                        and \".\" not in d.qualname",
-      "+                        and os.path.dirname(d.path) == os.path.dirname(file.path)",
-      "+                    ]",
+      "+                    options = [(d, \"resolved\") for d in package.get(name, [])[:3]]",
       "+            for target, certainty in options:",
       "+                if target.id not in seen and not _contains(decl, target):",
       "+                    seen.add(target.id)",
@@ -17216,7 +17763,7 @@
       "+        return result"
      ],
      "change": "added",
-     "endLine": 658,
+     "endLine": 687,
      "hash": "08492eff79f42db7",
      "id": "cli/the_loop/walkthrough/edges.py::RepoIndex::class",
      "kind": "class",
@@ -17229,13 +17776,14 @@
       "cli/the_loop/walkthrough/edges.py::RepoIndex.file::method",
       "cli/the_loop/walkthrough/edges.py::RepoIndex.load::method",
       "cli/the_loop/walkthrough/edges.py::RepoIndex.mentioning::method",
+      "cli/the_loop/walkthrough/edges.py::RepoIndex.package::method",
       "cli/the_loop/walkthrough/edges.py::RepoIndex.preload::method",
       "cli/the_loop/walkthrough/edges.py::RepoIndex.users_of::method"
      ],
      "name": "RepoIndex",
      "qualname": "RepoIndex",
      "signature": "class RepoIndex",
-     "startLine": 364,
+     "startLine": 368,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -17343,8 +17891,15 @@
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
+       "id": "cli/the_loop/walkthrough/edges.py::_MAX_PACKAGE_FILES::constant",
+       "line": 365,
+       "name": "_MAX_PACKAGE_FILES"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::_contains::function",
-       "line": 661,
+       "line": 690,
        "name": "_contains"
       },
       {
@@ -17360,6 +17915,13 @@
        "id": "cli/the_loop/walkthrough/gitio.py::Git.blobs::method",
        "line": 117,
        "name": "Git.blobs"
+      },
+      {
+       "certainty": "approximate",
+       "file": "cli/the_loop/walkthrough/gitio.py",
+       "id": "cli/the_loop/walkthrough/gitio.py::Git.tree_paths::method",
+       "line": 144,
+       "name": "Git.tree_paths"
       },
       {
        "certainty": "approximate",
@@ -17383,23 +17945,102 @@
       "+def __init__(self, git: Git, commit: str):",
       "+        self.git = git",
       "+        self.commit = commit",
-      "+        self._files: Dict[str, Optional[_File]] = {}"
+      "+        self._files: Dict[str, Optional[_File]] = {}",
+      "+        self._by_dir: Optional[Dict[str, List[str]]] = None",
+      "+        self._packages: Dict[Tuple[str, str], Dict[str, List[Declaration]]] = {}"
      ],
      "change": "added",
-     "endLine": 370,
-     "hash": "69cad306827a2e91",
+     "endLine": 376,
+     "hash": "bd66d13fda30d0c8",
      "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.__init__::method",
      "kind": "method",
      "members": [],
      "name": "__init__",
      "qualname": "RepoIndex.__init__",
      "signature": "def __init__(self, git: Git, commit: str)",
-     "startLine": 367,
+     "startLine": 371,
      "tests": [],
      "testsMore": 0,
      "usedBy": [],
      "usedByMore": 0,
      "uses": [],
+     "visibility": "public"
+    },
+    {
+     "body": [
+      "+def package(self, file: _File) -> Dict[str, List[Declaration]]:",
+      "+        \"\"\"Top-level declarations of the other files of ``file``'s directory.",
+      "+",
+      "+        In Go and Java a directory is a package: its files use each other's",
+      "+        names with no import. A directory of more than ``_MAX_PACKAGE_FILES``",
+      "+        files is not read.",
+      "+        \"\"\"",
+      "+        folder = os.path.dirname(file.path)",
+      "+        key = (folder, file.family)",
+      "+        if key not in self._packages:",
+      "+            if self._by_dir is None:",
+      "+                self._by_dir = {}",
+      "+                for path in self.git.tree_paths(self.commit):",
+      "+                    self._by_dir.setdefault(os.path.dirname(path), []).append(path)",
+      "+            extensions = parser.supported_extensions(file.family)",
+      "+            paths = [p for p in self._by_dir.get(folder, []) if p.endswith(extensions)]",
+      "+            names: Dict[str, List[Declaration]] = {}",
+      "+            if len(paths) <= _MAX_PACKAGE_FILES:",
+      "+                for other in self.load(sorted(paths)):",
+      "+                    for decl in other.declarations:",
+      "+                        if \".\" not in decl.qualname:",
+      "+                            names.setdefault(decl.name, []).append(decl)",
+      "+            self._packages[key] = names",
+      "+        return {",
+      "+            name: [d for d in found if d.path != file.path]",
+      "+            for name, found in self._packages[key].items()",
+      "+        }"
+     ],
+     "change": "added",
+     "endLine": 404,
+     "hash": "b3e9e707dbde7f7b",
+     "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.package::method",
+     "kind": "method",
+     "members": [],
+     "name": "package",
+     "qualname": "RepoIndex.package",
+     "signature": "def package(self, file: _File) -> Dict[str, List[Declaration]]",
+     "startLine": 378,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/edges.py",
+       "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
+       "line": 593,
+       "name": "RepoIndex.callees_of"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/edges.py",
+       "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.load::method",
+       "line": 411,
+       "name": "RepoIndex.load"
+      },
+      {
+       "certainty": "approximate",
+       "file": "cli/the_loop/walkthrough/gitio.py",
+       "id": "cli/the_loop/walkthrough/gitio.py::Git.tree_paths::method",
+       "line": 144,
+       "name": "Git.tree_paths"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/parser.py",
+       "id": "cli/the_loop/walkthrough/parser.py::supported_extensions::function",
+       "line": 44,
+       "name": "supported_extensions"
+      }
+     ],
      "visibility": "public"
     },
     {
@@ -17410,7 +18051,7 @@
       "+                self._files[path] = _File(path, source)"
      ],
      "change": "added",
-     "endLine": 375,
+     "endLine": 409,
      "hash": "30fb71daa243a78b",
      "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.preload::method",
      "kind": "method",
@@ -17418,7 +18059,7 @@
      "name": "preload",
      "qualname": "RepoIndex.preload",
      "signature": "def preload(self, sources: Dict[str, bytes]) -> None",
-     "startLine": 372,
+     "startLine": 406,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -17461,7 +18102,7 @@
       "+        return [f for f in (self._files.get(p) for p in paths) if f is not None]"
      ],
      "change": "added",
-     "endLine": 391,
+     "endLine": 425,
      "hash": "47b29a66e7736eb7",
      "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.load::method",
      "kind": "method",
@@ -17469,7 +18110,7 @@
      "name": "load",
      "qualname": "RepoIndex.load",
      "signature": "def load(self, paths: Iterable[str]) -> List[_File]",
-     "startLine": 377,
+     "startLine": 411,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -17477,15 +18118,22 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.file::method",
-       "line": 394,
+       "line": 428,
        "name": "RepoIndex.file"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.mentioning::method",
-       "line": 404,
+       "line": 438,
        "name": "RepoIndex.mentioning"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/edges.py",
+       "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.package::method",
+       "line": 396,
+       "name": "RepoIndex.package"
       }
      ],
      "usedByMore": 0,
@@ -17514,7 +18162,7 @@
       "+        return found[0] if found else None"
      ],
      "change": "added",
-     "endLine": 395,
+     "endLine": 429,
      "hash": "0625c92f6c2f6bf8",
      "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.file::method",
      "kind": "method",
@@ -17522,7 +18170,7 @@
      "name": "file",
      "qualname": "RepoIndex.file",
      "signature": "def file(self, path: str) -> Optional[_File]",
-     "startLine": 393,
+     "startLine": 427,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -17530,28 +18178,35 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 462,
+       "line": 496,
        "name": "RepoIndex._certainty"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._imported_from::method",
-       "line": 453,
+       "line": 487,
        "name": "RepoIndex._imported_from"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 554,
+       "line": 588,
        "name": "RepoIndex.callees_of"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
+       "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.package::method",
+       "line": 378,
+       "name": "RepoIndex.package"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.users_of::method",
-       "line": 436,
+       "line": 470,
        "name": "RepoIndex.users_of"
       }
      ],
@@ -17561,7 +18216,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.load::method",
-       "line": 377,
+       "line": 411,
        "name": "RepoIndex.load"
       }
      ],
@@ -17579,7 +18234,7 @@
       "+        return self.load(paths)"
      ],
      "change": "added",
-     "endLine": 404,
+     "endLine": 438,
      "hash": "99f23fca3cd91726",
      "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.mentioning::method",
      "kind": "method",
@@ -17587,7 +18242,7 @@
      "name": "mentioning",
      "qualname": "RepoIndex.mentioning",
      "signature": "def mentioning(self, names: Iterable[str], family: str) -> List[_File]",
-     "startLine": 397,
+     "startLine": 431,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -17595,14 +18250,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 571,
+       "line": 606,
        "name": "RepoIndex.callees_of"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.users_of::method",
-       "line": 429,
+       "line": 463,
        "name": "RepoIndex.users_of"
       }
      ],
@@ -17612,7 +18267,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.load::method",
-       "line": 377,
+       "line": 411,
        "name": "RepoIndex.load"
       },
       {
@@ -17645,7 +18300,7 @@
       "+        return name in imports or _module_stem(target_path) in imports"
      ],
      "change": "added",
-     "endLine": 416,
+     "endLine": 450,
      "hash": "3d98ce40d6b2756c",
      "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.can_see::method",
      "kind": "method",
@@ -17653,7 +18308,7 @@
      "name": "can_see",
      "qualname": "RepoIndex.can_see",
      "signature": "def can_see(self, user: _File, target_path: str, name: str) -> bool",
-     "startLine": 408,
+     "startLine": 442,
      "tests": [],
      "testsMore": 0,
      "usedBy": [],
@@ -17707,7 +18362,7 @@
       "+        return result"
      ],
      "change": "added",
-     "endLine": 451,
+     "endLine": 485,
      "hash": "33770d42ed81a79e",
      "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.users_of::method",
      "kind": "method",
@@ -17715,7 +18370,7 @@
      "name": "users_of",
      "qualname": "RepoIndex.users_of",
      "signature": "def users_of( self, targets: Sequence[Declaration], family: str ) -> Dict[str, List[Tuple[Reference, str]]]",
-     "startLine": 418,
+     "startLine": 452,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -17740,14 +18395,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.mentioning::method",
-       "line": 397,
+       "line": 431,
        "name": "RepoIndex.mentioning"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 460,
+       "line": 494,
        "name": "RepoIndex._certainty"
       }
      ],
@@ -17763,7 +18418,7 @@
       "+        )"
      ],
      "change": "added",
-     "endLine": 458,
+     "endLine": 492,
      "hash": "5bd74ca5e87b6f58",
      "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._imported_from::method",
      "kind": "method",
@@ -17771,7 +18426,7 @@
      "name": "_imported_from",
      "qualname": "RepoIndex._imported_from",
      "signature": "def _imported_from(self, file: _File, name: str, target_path: str) -> bool",
-     "startLine": 453,
+     "startLine": 487,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -17779,7 +18434,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
-       "line": 497,
+       "line": 531,
        "name": "RepoIndex._certainty"
       }
      ],
@@ -17883,7 +18538,7 @@
       "+        return None"
      ],
      "change": "added",
-     "endLine": 543,
+     "endLine": 577,
      "hash": "9d70c82a2f29d2d5",
      "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method",
      "kind": "method",
@@ -17891,7 +18546,7 @@
      "name": "_certainty",
      "qualname": "RepoIndex._certainty",
      "signature": "def _certainty( self, file: _File, ref: Reference, target: Declaration, rivals: Dict[str, List[Declaration]], ) -> Optional[str]",
-     "startLine": 460,
+     "startLine": 494,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -17899,7 +18554,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.users_of::method",
-       "line": 446,
+       "line": 480,
        "name": "RepoIndex.users_of"
       }
      ],
@@ -17930,7 +18585,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex._imported_from::method",
-       "line": 453,
+       "line": 487,
        "name": "RepoIndex._imported_from"
       }
      ],
@@ -17950,7 +18605,8 @@
       "+            return []",
       "+        names: Dict[str, Reference] = {}",
       "+        local = {d.name for d in file.declarations}",
-      "+        wanted = local | set(file.imports) | set(known)",
+      "+        package = self.package(file) if file.family in (\"go\", \"java\") else {}",
+      "+        wanted = local | set(file.imports) | set(known) | set(package)",
       "+        for ref in file.inside(decl, wanted):",
       "+            if ref.owner is None:",
       "+                continue",
@@ -18038,13 +18694,7 @@
       "+                    ):",
       "+                        options = [(defs[0], \"approximate\")]",
       "+                elif file.family in (\"go\", \"java\"):",
-      "+                    options = [",
-      "+                        (d, \"resolved\")",
-      "+                        for d in known.get(name, [])[:3]",
-      "+                        if d.id != decl.id",
-      "+                        and \".\" not in d.qualname",
-      "+                        and os.path.dirname(d.path) == os.path.dirname(file.path)",
-      "+                    ]",
+      "+                    options = [(d, \"resolved\") for d in package.get(name, [])[:3]]",
       "+            for target, certainty in options:",
       "+                if target.id not in seen and not _contains(decl, target):",
       "+                    seen.add(target.id)",
@@ -18052,15 +18702,15 @@
       "+        return result"
      ],
      "change": "added",
-     "endLine": 658,
-     "hash": "dcc6000cb89c75d3",
+     "endLine": 687,
+     "hash": "bac03a25a56f0c33",
      "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
      "kind": "method",
      "members": [],
      "name": "callees_of",
      "qualname": "RepoIndex.callees_of",
      "signature": "def callees_of( self, decl: Declaration, known: Dict[str, List[Declaration]] ) -> List[Tuple[Declaration, str]]",
-     "startLine": 547,
+     "startLine": 581,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -18112,22 +18762,29 @@
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
+       "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.package::method",
+       "line": 378,
+       "name": "RepoIndex.package"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.file::method",
-       "line": 393,
+       "line": 427,
        "name": "RepoIndex.file"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.mentioning::method",
-       "line": 397,
+       "line": 431,
        "name": "RepoIndex.mentioning"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::_contains::function",
-       "line": 661,
+       "line": 690,
        "name": "_contains"
       }
      ],
@@ -18144,7 +18801,7 @@
       "+    )"
      ],
      "change": "added",
-     "endLine": 667,
+     "endLine": 696,
      "hash": "ba3886864a9e180a",
      "id": "cli/the_loop/walkthrough/edges.py::_contains::function",
      "kind": "function",
@@ -18152,7 +18809,7 @@
      "name": "_contains",
      "qualname": "_contains",
      "signature": "def _contains(outer: Declaration, inner: Declaration) -> bool",
-     "startLine": 661,
+     "startLine": 690,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -18160,7 +18817,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 655,
+       "line": 684,
        "name": "RepoIndex.callees_of"
       }
      ],
@@ -19087,28 +19744,28 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex::class",
-       "line": 364,
+       "line": 368,
        "name": "RepoIndex"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.preload::method",
-       "line": 372,
+       "line": 406,
        "name": "RepoIndex.preload"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.users_of::method",
-       "line": 418,
+       "line": 452,
        "name": "RepoIndex.users_of"
       },
       {
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
-       "line": 547,
+       "line": 581,
        "name": "RepoIndex.callees_of"
       },
       {
@@ -19241,7 +19898,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 209,
+       "line": 226,
        "name": "diff_settings"
       }
      ],
@@ -19804,7 +20461,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.__init__::method",
-       "line": 367,
+       "line": 371,
        "name": "RepoIndex.__init__"
       },
       {
@@ -20325,7 +20982,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.load::method",
-       "line": 380,
+       "line": 414,
        "name": "RepoIndex.load"
       },
       {
@@ -20411,7 +21068,15 @@
      "startLine": 144,
      "tests": [],
      "testsMore": 0,
-     "usedBy": [],
+     "usedBy": [
+      {
+       "certainty": "approximate",
+       "file": "cli/the_loop/walkthrough/edges.py",
+       "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.package::method",
+       "line": 390,
+       "name": "RepoIndex.package"
+      }
+     ],
      "usedByMore": 0,
      "uses": [
       {
@@ -20470,7 +21135,7 @@
        "certainty": "approximate",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.mentioning::method",
-       "line": 401,
+       "line": 435,
        "name": "RepoIndex.mentioning"
       }
      ],
@@ -20906,8 +21571,13 @@
       },
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 244,
+       "line": 245,
        "name": "test_a_committed_page_that_is_not_text_is_a_reason_not_a_crash"
+      },
+      {
+       "file": "cli/tests/test_walkthrough_render.py",
+       "line": 287,
+       "name": "test_an_entry_for_code_outside_a_declaration_joins_the_file_s_module"
       },
       {
        "file": "cli/tests/test_walkthrough_turnend.py",
@@ -21285,7 +21955,7 @@
       },
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 248,
+       "line": 249,
        "name": "test_a_committed_page_that_is_not_text_is_a_reason_not_a_crash"
       },
       {
@@ -21468,7 +22138,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_tab::function",
-       "line": 150,
+       "line": 173,
        "name": "_tab"
       },
       {
@@ -21797,8 +22467,15 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/edges.py",
        "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.mentioning::method",
-       "line": 402,
+       "line": 436,
        "name": "RepoIndex.mentioning"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/edges.py",
+       "id": "cli/the_loop/walkthrough/edges.py::RepoIndex.package::method",
+       "line": 392,
+       "name": "RepoIndex.package"
       }
      ],
      "usedByMore": 0,
@@ -22606,22 +23283,22 @@
       },
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 144,
+       "line": 145,
        "name": "test_a_change_over_the_size_limit_drops_bodies_largest_first"
       },
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 207,
+       "line": 208,
        "name": "test_a_template_that_loads_from_the_network_fails_the_build"
       },
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 122,
+       "line": 123,
        "name": "test_the_golden_model_and_page_are_identical_on_every_platform"
       },
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 213,
+       "line": 214,
        "name": "test_the_shipped_template_passes_its_own_check"
       }
      ],
@@ -22913,7 +23590,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 304,
+       "line": 334,
        "name": "render_page"
       }
      ],
@@ -22942,7 +23619,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 294,
+       "line": 324,
        "name": "render_page"
       }
      ],
@@ -22978,7 +23655,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 311,
+       "line": 341,
        "name": "render_page"
       }
      ],
@@ -23007,7 +23684,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 304,
+       "line": 334,
        "name": "render_page"
       }
      ],
@@ -23122,7 +23799,7 @@
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 208,
+       "line": 209,
        "name": "test_a_template_that_loads_from_the_network_fails_the_build"
       }
      ],
@@ -23176,12 +23853,12 @@
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 207,
+       "line": 208,
        "name": "test_a_template_that_loads_from_the_network_fails_the_build"
       },
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 213,
+       "line": 214,
        "name": "test_the_shipped_template_passes_its_own_check"
       },
       {
@@ -23196,7 +23873,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 301,
+       "line": 331,
        "name": "render_page"
       }
      ],
@@ -23234,7 +23911,7 @@
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 213,
+       "line": 214,
        "name": "test_the_shipped_template_passes_its_own_check"
       },
       {
@@ -23249,7 +23926,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 302,
+       "line": 332,
        "name": "render_page"
       }
      ],
@@ -23303,7 +23980,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 307,
+       "line": 337,
        "name": "render_page"
       }
      ],
@@ -23335,6 +24012,13 @@
      "tests": [],
      "testsMore": 0,
      "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/render.py",
+       "id": "cli/the_loop/walkthrough/render.py::_masked_value::function",
+       "line": 137,
+       "name": "_masked_value"
+      },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
@@ -23390,7 +24074,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 303,
+       "line": 333,
        "name": "render_page"
       }
      ],
@@ -23436,15 +24120,98 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_item::function",
-       "line": 142,
+       "line": 165,
        "name": "_item"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_tab::function",
-       "line": 161,
+       "line": 184,
        "name": "_tab"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/render.py",
+       "id": "cli/the_loop/walkthrough/render.py::_mask::function",
+       "line": 87,
+       "name": "_mask"
+      }
+     ],
+     "visibility": "internal"
+    },
+    {
+     "body": [
+      "+_LEAF_KEY_RE = re.compile(r\"\"\"([^.\\[\\]\"]+)(?:\"?\\])?(?:\\[\\d+\\])*$\"\"\")"
+     ],
+     "change": "added",
+     "endLine": 119,
+     "hash": "2af185f9aaddc228",
+     "id": "cli/the_loop/walkthrough/render.py::_LEAF_KEY_RE::constant",
+     "kind": "constant",
+     "members": [],
+     "name": "_LEAF_KEY_RE",
+     "qualname": "_LEAF_KEY_RE",
+     "signature": "_LEAF_KEY_RE = re.compile(r\"\"\"([^.\\[\\]\"]+)(?:\"?\\])?(?:\\[\\d+\\])*$\"\"\")",
+     "startLine": 119,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/render.py",
+       "id": "cli/the_loop/walkthrough/render.py::_masked_value::function",
+       "line": 130,
+       "name": "_masked_value"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [],
+     "visibility": "internal"
+    },
+    {
+     "body": [
+      "+def _masked_value(value: Mapping[str, Any]) -> Dict[str, Any]:",
+      "+    \"\"\"One row of a setting, with a value its key names as a secret masked.",
+      "+",
+      "+    Some credentials have no form of their own: only the key beside them",
+      "+    (``password``, ``api_key``) says what they are. A row holds the key in its",
+      "+    path and the value apart, so the two are put together for the check.",
+      "+    \"\"\"",
+      "+    row = dict(value)",
+      "+    found = _LEAF_KEY_RE.search(str(row.get(\"path\", \"\")))",
+      "+    key = found.group(1) if found else \"\"",
+      "+    for side in (\"old\", \"new\"):",
+      "+        text = row.get(side)",
+      "+        if isinstance(text, str) and key:",
+      "+            bare = text.strip(\"\\\"'\")",
+      "+            probe = f'{key}: \"{bare}\"'",
+      "+            if _mask(probe) != probe:",
+      "+                row[side] = \"<redacted:token>\"",
+      "+    return row"
+     ],
+     "change": "added",
+     "endLine": 139,
+     "hash": "8fa78862762f847c",
+     "id": "cli/the_loop/walkthrough/render.py::_masked_value::function",
+     "kind": "function",
+     "members": [],
+     "name": "_masked_value",
+     "qualname": "_masked_value",
+     "signature": "def _masked_value(value: Mapping[str, Any]) -> Dict[str, Any]",
+     "startLine": 122,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/render.py",
+       "id": "cli/the_loop/walkthrough/render.py::_item::function",
+       "line": 158,
+       "name": "_item"
       }
      ],
      "usedByMore": 0,
@@ -23477,7 +24244,7 @@
       "+        \"why\": checked[\"text\"].get(item_id),",
       "+    }",
       "+    if entry[\"kind\"] == \"setting\":",
-      "+        item[\"values\"] = entry[\"values\"]",
+      "+        item[\"values\"] = [_masked_value(v) for v in entry[\"values\"]]",
       "+        item[\"moreValues\"] = entry.get(\"moreValues\", 0)",
       "+    else:",
       "+        item[\"sig\"] = entry.get(\"signature\", \"\")",
@@ -23490,15 +24257,15 @@
       "+    return item"
      ],
      "change": "added",
-     "endLine": 145,
-     "hash": "736f1d441ef345d0",
+     "endLine": 168,
+     "hash": "e1dbf145d8f71a48",
      "id": "cli/the_loop/walkthrough/render.py::_item::function",
      "kind": "function",
      "members": [],
      "name": "_item",
      "qualname": "_item",
      "signature": "def _item( entry: Mapping[str, Any], path: str, checked: Mapping[str, Any] ) -> Dict[str, Any]",
-     "startLine": 119,
+     "startLine": 142,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -23506,7 +24273,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_tab::function",
-       "line": 159,
+       "line": 182,
        "name": "_tab"
       }
      ],
@@ -23518,6 +24285,13 @@
        "id": "cli/the_loop/walkthrough/render.py::_scrub_body::function",
        "line": 107,
        "name": "_scrub_body"
+      },
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/render.py",
+       "id": "cli/the_loop/walkthrough/render.py::_masked_value::function",
+       "line": 122,
+       "name": "_masked_value"
       }
      ],
      "visibility": "internal"
@@ -23543,14 +24317,21 @@
       "+        modules.append(",
       "+            {\"path\": module[\"path\"], \"change\": module[\"change\"], \"items\": ids}",
       "+        )",
+      "+    by_path = {m[\"path\"]: m for m in modules}",
       "+    for path in sorted(agent_by_path):",
       "+        ids = []",
       "+        for entry in agent_by_path[path]:",
       "+            items[entry[\"id\"]] = _item(entry, path, checked)",
       "+            ids.append(entry[\"id\"])",
-      "+        modules.append({\"path\": path, \"change\": \"modified\", \"items\": ids})",
+      "+        if path in by_path:",
+      "+            # The file has cards of its own: one file is one module on the page.",
+      "+            by_path[path][\"items\"].extend(ids)",
+      "+        else:",
+      "+            modules.append({\"path\": path, \"change\": \"modified\", \"items\": ids})",
       "+    order = dict(model.get(\"order\") or {\"byModule\": [], \"byFlow\": []})",
-      "+    order[\"byModule\"] = list(order[\"byModule\"]) + sorted(agent_by_path)",
+      "+    order[\"byModule\"] = list(order[\"byModule\"]) + [",
+      "+        p for p in sorted(agent_by_path) if p not in order[\"byModule\"]",
+      "+    ]",
       "+    order[\"byFlow\"] = list(order[\"byFlow\"]) + [",
       "+        e[\"id\"] for p in sorted(agent_by_path) for e in agent_by_path[p]",
       "+    ]",
@@ -23610,15 +24391,15 @@
       "+    }"
      ],
      "change": "added",
-     "endLine": 231,
-     "hash": "3b3ef9a49b722daf",
+     "endLine": 261,
+     "hash": "ca7d5e2722429118",
      "id": "cli/the_loop/walkthrough/render.py::_tab::function",
      "kind": "function",
      "members": [],
      "name": "_tab",
      "qualname": "_tab",
      "signature": "def _tab(source: Mapping[str, Any]) -> Dict[str, Any]",
-     "startLine": 148,
+     "startLine": 171,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -23626,7 +24407,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::page_data::function",
-       "line": 263,
+       "line": 293,
        "name": "page_data"
       }
      ],
@@ -23643,7 +24424,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_item::function",
-       "line": 119,
+       "line": 142,
        "name": "_item"
       }
      ],
@@ -23673,7 +24454,7 @@
       "+    return [{\"from\": a, \"to\": b} for a, b in sorted(found)]"
      ],
      "change": "added",
-     "endLine": 253,
+     "endLine": 283,
      "hash": "96e7013f6316cade",
      "id": "cli/the_loop/walkthrough/render.py::_cross::function",
      "kind": "function",
@@ -23681,7 +24462,7 @@
      "name": "_cross",
      "qualname": "_cross",
      "signature": "def _cross(tabs: Sequence[Mapping[str, Any]]) -> List[Dict[str, str]]",
-     "startLine": 234,
+     "startLine": 264,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -23689,7 +24470,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::page_data::function",
-       "line": 269,
+       "line": 299,
        "name": "page_data"
       }
      ],
@@ -23704,7 +24485,7 @@
       "+    return bool(model[\"modules\"] or model[\"tests\"] or model[\"otherFiles\"])"
      ],
      "change": "added",
-     "endLine": 258,
+     "endLine": 288,
      "hash": "191ec3efa36e8a25",
      "id": "cli/the_loop/walkthrough/render.py::_has_code::function",
      "kind": "function",
@@ -23712,7 +24493,7 @@
      "name": "_has_code",
      "qualname": "_has_code",
      "signature": "def _has_code(source: Mapping[str, Any]) -> bool",
-     "startLine": 256,
+     "startLine": 286,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -23720,7 +24501,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::page_data::function",
-       "line": 263,
+       "line": 293,
        "name": "page_data"
       }
      ],
@@ -23742,7 +24523,7 @@
       "+    }"
      ],
      "change": "added",
-     "endLine": 270,
+     "endLine": 300,
      "hash": "1b993e0a9ac39967",
      "id": "cli/the_loop/walkthrough/render.py::page_data::function",
      "kind": "function",
@@ -23750,7 +24531,7 @@
      "name": "page_data",
      "qualname": "page_data",
      "signature": "def page_data(work_item: str, sources: Sequence[Mapping[str, Any]]) -> Dict[str, Any]",
-     "startLine": 261,
+     "startLine": 291,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -23758,7 +24539,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 303,
+       "line": 333,
        "name": "render_page"
       }
      ],
@@ -23768,21 +24549,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_tab::function",
-       "line": 148,
+       "line": 171,
        "name": "_tab"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_cross::function",
-       "line": 234,
+       "line": 264,
        "name": "_cross"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_has_code::function",
-       "line": 256,
+       "line": 286,
        "name": "_has_code"
       }
      ],
@@ -23806,7 +24587,7 @@
       "+        item[\"bodyDropped\"] = True"
      ],
      "change": "added",
-     "endLine": 286,
+     "endLine": 316,
      "hash": "dfc493b8310ed18e",
      "id": "cli/the_loop/walkthrough/render.py::_drop_bodies::function",
      "kind": "function",
@@ -23814,7 +24595,7 @@
      "name": "_drop_bodies",
      "qualname": "_drop_bodies",
      "signature": "def _drop_bodies(data: Dict[str, Any], limit: int, size) -> None",
-     "startLine": 273,
+     "startLine": 303,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -23822,7 +24603,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::render_page::function",
-       "line": 310,
+       "line": 340,
        "name": "render_page"
       }
      ],
@@ -23857,7 +24638,7 @@
       "+    return shell.replace(_SLOT, embed(data))"
      ],
      "change": "added",
-     "endLine": 311,
+     "endLine": 341,
      "hash": "ae8afe280de84282",
      "id": "cli/the_loop/walkthrough/render.py::render_page::function",
      "kind": "function",
@@ -23865,21 +24646,21 @@
      "name": "render_page",
      "qualname": "render_page",
      "signature": "def render_page( work_item: str, sources: Sequence[Mapping[str, Any]], *, template: Optional[str] = None, max_bytes: int = MAX_PAGE_BYTES, ) -> str",
-     "startLine": 289,
+     "startLine": 319,
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 144,
+       "line": 145,
        "name": "test_a_change_over_the_size_limit_drops_bodies_largest_first"
       },
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 209,
+       "line": 210,
        "name": "test_a_template_that_loads_from_the_network_fails_the_build"
       },
       {
        "file": "cli/tests/test_walkthrough_render.py",
-       "line": 122,
+       "line": 123,
        "name": "test_the_golden_model_and_page_are_identical_on_every_platform"
       }
      ],
@@ -23934,14 +24715,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::page_data::function",
-       "line": 261,
+       "line": 291,
        "name": "page_data"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/render.py",
        "id": "cli/the_loop/walkthrough/render.py::_drop_bodies::function",
-       "line": 273,
+       "line": 303,
        "name": "_drop_bodies"
       }
      ],
@@ -23982,7 +24763,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 254,
+       "line": 271,
        "name": "diff_settings"
       }
      ],
@@ -24112,7 +24893,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 231,
+       "line": 248,
        "name": "diff_settings"
       }
      ],
@@ -24148,7 +24929,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_values::function",
-       "line": 152,
+       "line": 163,
        "name": "_values"
       }
      ],
@@ -24177,7 +24958,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_values::function",
-       "line": 152,
+       "line": 163,
        "name": "_values"
       }
      ],
@@ -24242,7 +25023,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_plain_keys::function",
-       "line": 181,
+       "line": 198,
        "name": "_plain_keys"
       }
      ],
@@ -24271,21 +25052,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_shown::function",
-       "line": 140,
+       "line": 151,
        "name": "_shown"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_values::function",
-       "line": 153,
+       "line": 167,
        "name": "_values"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 229,
+       "line": 246,
        "name": "diff_settings"
       }
      ],
@@ -24340,7 +25121,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_plain_keys::function",
-       "line": 184,
+       "line": 201,
        "name": "_plain_keys"
       }
      ],
@@ -24377,7 +25158,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 216,
+       "line": 233,
        "name": "diff_settings"
       }
      ],
@@ -24462,7 +25243,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 221,
+       "line": 238,
        "name": "diff_settings"
       }
      ],
@@ -24479,7 +25260,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_plain_keys::function",
-       "line": 171,
+       "line": 188,
        "name": "_plain_keys"
       }
      ],
@@ -24573,7 +25354,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 225,
+       "line": 242,
        "name": "diff_settings"
       }
      ],
@@ -24591,25 +25372,25 @@
     },
     {
      "body": [
-      "+def _leaves(value: Any, path: str, out: Dict[str, Any]) -> None:",
-      "+    if isinstance(value, dict) and value:",
-      "+        for key in value:",
-      "+            _leaves(value[key], f\"{path}.{key}\" if path else str(key), out)",
-      "+    elif isinstance(value, list) and value:",
-      "+        for i, item in enumerate(value):",
-      "+            _leaves(item, f\"{path}[{i}]\", out)",
-      "+    else:",
-      "+        out[path] = value"
+      "+def _joined(path: str, key: str) -> str:",
+      "+    \"\"\"The path of ``key`` under ``path``.",
+      "+",
+      "+    A key that holds a dot or a bracket is written in brackets, so that the key",
+      "+    ``a.b`` and the key ``b`` under ``a`` do not get one path.",
+      "+    \"\"\"",
+      "+    if not key or any(c in key for c in \".[]\"):",
+      "+        return f\"{path}[{json.dumps(key, ensure_ascii=False)}]\"",
+      "+    return f\"{path}.{key}\" if path else key"
      ],
      "change": "added",
      "endLine": 135,
-     "hash": "f0b66461a38ee5ab",
-     "id": "cli/the_loop/walkthrough/settings.py::_leaves::function",
+     "hash": "779a3c175e84df99",
+     "id": "cli/the_loop/walkthrough/settings.py::_joined::function",
      "kind": "function",
      "members": [],
-     "name": "_leaves",
-     "qualname": "_leaves",
-     "signature": "def _leaves(value: Any, path: str, out: Dict[str, Any]) -> None",
+     "name": "_joined",
+     "qualname": "_joined",
+     "signature": "def _joined(path: str, key: str) -> str",
      "startLine": 127,
      "tests": [],
      "testsMore": 0,
@@ -24617,13 +25398,58 @@
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
-       "id": "cli/the_loop/walkthrough/settings.py::_values::function",
-       "line": 154,
-       "name": "_values"
+       "id": "cli/the_loop/walkthrough/settings.py::_leaves::function",
+       "line": 141,
+       "name": "_leaves"
       }
      ],
      "usedByMore": 0,
      "uses": [],
+     "visibility": "internal"
+    },
+    {
+     "body": [
+      "+def _leaves(value: Any, path: str, out: Dict[str, Any]) -> None:",
+      "+    if isinstance(value, dict) and value:",
+      "+        for key in value:",
+      "+            _leaves(value[key], _joined(path, str(key)), out)",
+      "+    elif isinstance(value, list) and value:",
+      "+        for i, item in enumerate(value):",
+      "+            _leaves(item, f\"{path}[{i}]\", out)",
+      "+    else:",
+      "+        out[path] = value"
+     ],
+     "change": "added",
+     "endLine": 146,
+     "hash": "6acf7d50d5bac355",
+     "id": "cli/the_loop/walkthrough/settings.py::_leaves::function",
+     "kind": "function",
+     "members": [],
+     "name": "_leaves",
+     "qualname": "_leaves",
+     "signature": "def _leaves(value: Any, path: str, out: Dict[str, Any]) -> None",
+     "startLine": 138,
+     "tests": [],
+     "testsMore": 0,
+     "usedBy": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/settings.py",
+       "id": "cli/the_loop/walkthrough/settings.py::_values::function",
+       "line": 171,
+       "name": "_values"
+      }
+     ],
+     "usedByMore": 0,
+     "uses": [
+      {
+       "certainty": "resolved",
+       "file": "cli/the_loop/walkthrough/settings.py",
+       "id": "cli/the_loop/walkthrough/settings.py::_joined::function",
+       "line": 127,
+       "name": "_joined"
+      }
+     ],
      "visibility": "internal"
     },
     {
@@ -24639,7 +25465,7 @@
       "+    return str(value)"
      ],
      "change": "added",
-     "endLine": 146,
+     "endLine": 157,
      "hash": "a62bad3f5119e5ed",
      "id": "cli/the_loop/walkthrough/settings.py::_shown::function",
      "kind": "function",
@@ -24647,7 +25473,7 @@
      "name": "_shown",
      "qualname": "_shown",
      "signature": "def _shown(value: Any, quoted: bool) -> Optional[str]",
-     "startLine": 138,
+     "startLine": 149,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -24655,7 +25481,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_values::function",
-       "line": 164,
+       "line": 181,
        "name": "_values"
       }
      ],
@@ -24665,7 +25491,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_canonical::function",
-       "line": 205,
+       "line": 222,
        "name": "_canonical"
       }
      ],
@@ -24677,10 +25503,16 @@
       "+    before: Dict[str, Any] = {}",
       "+    after: Dict[str, Any] = {}",
       "+    prefix = \"\" if section in (_FLAT_SECTION, _WHOLE_FILE) else section",
-      "+    if old is not _MISSING:",
-      "+        _leaves(old, prefix, before)",
-      "+    if new is not _MISSING:",
-      "+        _leaves(new, prefix, after)",
+      "+    if section == _FLAT_SECTION:",
+      "+        # A flat catalogue has plain values only, so its keys cannot collide",
+      "+        # and are shown as written, dots included.",
+      "+        before = dict(old) if old is not _MISSING else {}",
+      "+        after = dict(new) if new is not _MISSING else {}",
+      "+    else:",
+      "+        if old is not _MISSING:",
+      "+            _leaves(old, prefix, before)",
+      "+        if new is not _MISSING:",
+      "+            _leaves(new, prefix, after)",
       "+    changes = []",
       "+    for path in sorted(set(before) | set(after)):",
       "+        a, b = before.get(path, _MISSING), after.get(path, _MISSING)",
@@ -24695,15 +25527,15 @@
       "+    return changes"
      ],
      "change": "added",
-     "endLine": 168,
-     "hash": "84255a7f229a3bd1",
+     "endLine": 185,
+     "hash": "f1d03cf4dabf0c60",
      "id": "cli/the_loop/walkthrough/settings.py::_values::function",
      "kind": "function",
      "members": [],
      "name": "_values",
      "qualname": "_values",
      "signature": "def _values(old: Any, new: Any, section: str) -> List[Dict[str, Optional[str]]]",
-     "startLine": 149,
+     "startLine": 160,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -24711,7 +25543,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 243,
+       "line": 260,
        "name": "diff_settings"
       }
      ],
@@ -24721,21 +25553,21 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_leaves::function",
-       "line": 127,
+       "line": 138,
        "name": "_leaves"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_shown::function",
-       "line": 138,
+       "line": 149,
        "name": "_shown"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_canonical::function",
-       "line": 205,
+       "line": 222,
        "name": "_canonical"
       }
      ],
@@ -24772,7 +25604,7 @@
       "+    return value"
      ],
      "change": "added",
-     "endLine": 197,
+     "endLine": 214,
      "hash": "d438d1395d0c7f58",
      "id": "cli/the_loop/walkthrough/settings.py::_plain_keys::function",
      "kind": "function",
@@ -24780,7 +25612,7 @@
      "name": "_plain_keys",
      "qualname": "_plain_keys",
      "signature": "def _plain_keys(value: Any, budget: Optional[List[int]] = None) -> Any",
-     "startLine": 171,
+     "startLine": 188,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -24811,7 +25643,7 @@
       "+    return {\"!\" + type(value).__name__: str(value)}"
      ],
      "change": "added",
-     "endLine": 202,
+     "endLine": 219,
      "hash": "a3de312b6ee97bab",
      "id": "cli/the_loop/walkthrough/settings.py::_tagged::function",
      "kind": "function",
@@ -24819,7 +25651,7 @@
      "name": "_tagged",
      "qualname": "_tagged",
      "signature": "def _tagged(value: Any) -> Any",
-     "startLine": 200,
+     "startLine": 217,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -24827,7 +25659,7 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_canonical::function",
-       "line": 206,
+       "line": 223,
        "name": "_canonical"
       }
      ],
@@ -24841,7 +25673,7 @@
       "+    return json.dumps(value, ensure_ascii=False, sort_keys=True, default=_tagged)"
      ],
      "change": "added",
-     "endLine": 206,
+     "endLine": 223,
      "hash": "ec191ba1695950c0",
      "id": "cli/the_loop/walkthrough/settings.py::_canonical::function",
      "kind": "function",
@@ -24849,7 +25681,7 @@
      "name": "_canonical",
      "qualname": "_canonical",
      "signature": "def _canonical(value: Any) -> str",
-     "startLine": 205,
+     "startLine": 222,
      "tests": [],
      "testsMore": 0,
      "usedBy": [
@@ -24857,28 +25689,28 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_plain_keys::function",
-       "line": 196,
+       "line": 213,
        "name": "_plain_keys"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_shown::function",
-       "line": 145,
+       "line": 156,
        "name": "_shown"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_values::function",
-       "line": 161,
+       "line": 178,
        "name": "_values"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
-       "line": 238,
+       "line": 255,
        "name": "diff_settings"
       }
      ],
@@ -24940,7 +25772,7 @@
       "+    return settings"
      ],
      "change": "added",
-     "endLine": 258,
+     "endLine": 275,
      "hash": "3506bea0c4f3cda7",
      "id": "cli/the_loop/walkthrough/settings.py::diff_settings::function",
      "kind": "function",
@@ -24948,7 +25780,7 @@
      "name": "diff_settings",
      "qualname": "diff_settings",
      "signature": "def diff_settings( path: str, base: Optional[bytes], head: Optional[bytes] ) -> List[Dict[str, Any]]",
-     "startLine": 209,
+     "startLine": 226,
      "tests": [
       {
        "file": "cli/tests/test_walkthrough_settings.py",
@@ -24964,6 +25796,11 @@
        "file": "cli/tests/test_walkthrough_settings.py",
        "line": 78,
        "name": "test_a_flat_catalogue_is_one_section"
+      },
+      {
+       "file": "cli/tests/test_walkthrough_settings.py",
+       "line": 242,
+       "name": "test_a_key_that_holds_a_dot_does_not_collide_with_a_nested_key"
       },
       {
        "file": "cli/tests/test_walkthrough_settings.py",
@@ -25065,14 +25902,14 @@
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_values::function",
-       "line": 149,
+       "line": 160,
        "name": "_values"
       },
       {
        "certainty": "resolved",
        "file": "cli/the_loop/walkthrough/settings.py",
        "id": "cli/the_loop/walkthrough/settings.py::_canonical::function",
-       "line": 205,
+       "line": 222,
        "name": "_canonical"
       }
      ],
@@ -29386,6 +30223,8 @@
    "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method",
    "cli/the_loop/walkthrough/edges.py::_File.defined::method",
    "cli/the_loop/walkthrough/edges.py::_File.inside::method",
+   "cli/the_loop/walkthrough/edges.py::RepoIndex.package::method",
+   "cli/the_loop/walkthrough/gitio.py::Git.tree_paths::method",
    "cli/the_loop/walkthrough/edges.py::RepoIndex.file::method",
    "cli/the_loop/walkthrough/edges.py::_contains::function",
    "cli/the_loop/walkthrough/extract.py::is_code_path::function",
@@ -29412,6 +30251,7 @@
    "cli/the_loop/walkthrough/settings.py::_item_key::function",
    "cli/the_loop/walkthrough/settings.py::_values::function",
    "cli/the_loop/walkthrough/settings.py::_leaves::function",
+   "cli/the_loop/walkthrough/settings.py::_joined::function",
    "cli/the_loop/walkthrough/settings.py::_shown::function",
    "cli/the_loop/walkthrough/settings.py::_canonical::function",
    "cli/the_loop/walkthrough/gitio.py::Git.merge_base::method",
@@ -29426,6 +30266,7 @@
    "cli/the_loop/walkthrough/render.py::_tab::function",
    "cli/the_loop/walkthrough/render.py::_scrub_body::function",
    "cli/the_loop/walkthrough/render.py::_item::function",
+   "cli/the_loop/walkthrough/render.py::_masked_value::function",
    "cli/the_loop/walkthrough/render.py::_cross::function",
    "cli/the_loop/walkthrough/render.py::_has_code::function",
    "cli/the_loop/walkthrough/render.py::_drop_bodies::function",
@@ -29433,7 +30274,6 @@
    "cli/the_loop/walkthrough/edges.py::_File.__init__::method",
    "cli/the_loop/walkthrough/edges.py::RepoIndex.can_see::method",
    "cli/the_loop/walkthrough/gitio.py::Git.blob::method",
-   "cli/the_loop/walkthrough/gitio.py::Git.tree_paths::method",
    "cli/the_loop/walkthrough/declarations.py::Declaration.hash::method",
    "cli/the_loop/walkthrough/declarations.py::_python::function",
    "cli/the_loop/walkthrough/declarations.py::_Collector.text::method",
@@ -29450,6 +30290,10 @@
    "cli/the_loop/walkthrough/prblock.py::only_block_changed::function",
    "cli/the_loop/walkthrough/prblock.py::_split::function",
    "cli/the_loop/api/routes.py::WalkthroughBlockBody::class",
+   "cli/the_loop/commands/critic_cmd.py::_LONGEST_ROUND_SECONDS::constant",
+   "cli/the_loop/commands/critic_cmd.py::_ANSWER_MARGIN_SECONDS::constant",
+   "cli/the_loop/commands/critic_cmd.py::CriticCommand::class",
+   "cli/the_loop/commands/critic_cmd.py::CriticCommand._run::method",
    "cli/the_loop/commands/sessions_cmd.py::SessionsCommand::class",
    "cli/the_loop/commands/walkthrough_cmd.py::_EXIT_OK::constant",
    "cli/the_loop/commands/walkthrough_cmd.py::_EXIT_INCOMPLETE::constant",
@@ -29515,6 +30359,7 @@
    "cli/the_loop/walkthrough/edges.py::Reference::class",
    "cli/the_loop/walkthrough/edges.py::_File::class",
    "cli/the_loop/walkthrough/edges.py::_File.imports::method",
+   "cli/the_loop/walkthrough/edges.py::_MAX_PACKAGE_FILES::constant",
    "cli/the_loop/walkthrough/edges.py::RepoIndex::class",
    "cli/the_loop/walkthrough/edges.py::RepoIndex.__init__::method",
    "cli/the_loop/walkthrough/gitio.py::_BOTH_RE::constant",
@@ -29532,6 +30377,7 @@
    "cli/the_loop/walkthrough/render.py::_ALLOWED::constant",
    "cli/the_loop/walkthrough/render.py::_LOADERS_RE::constant",
    "cli/the_loop/walkthrough/render.py::TemplateRefused::class",
+   "cli/the_loop/walkthrough/render.py::_LEAF_KEY_RE::constant",
    "cli/the_loop/redact.py::_PRIVATE_KEY_RE::constant",
    "cli/the_loop/redact.py::_KNOWN_TOKEN_RE::constant",
    "cli/the_loop/redact.py::_NAMED_SECRET_RE::constant",
@@ -29594,6 +30440,7 @@
   "byModule": [
    "cli/the_loop/api/mcp.py",
    "cli/the_loop/api/routes.py",
+   "cli/the_loop/commands/critic_cmd.py",
    "cli/the_loop/commands/sessions_cmd.py",
    "cli/the_loop/commands/walkthrough_cmd.py",
    "cli/the_loop/core/github_ops.py",
@@ -29959,6 +30806,20 @@
  "schema": 1,
  "templateVersion": 1,
  "tests": [
+  {
+   "change": "modified",
+   "covers": [],
+   "functions": [
+    {
+     "change": "added",
+     "name": "test_run_waits_for_the_service_as_long_as_a_round_may_take"
+    }
+   ],
+   "hash": "16b921dbb9682049",
+   "id": "cli/tests/test_critics.py::tests::test",
+   "language": "python",
+   "path": "cli/tests/test_critics.py"
+  },
   {
    "change": "modified",
    "covers": [
@@ -30386,9 +31247,13 @@
     {
      "change": "added",
      "name": "test_a_name_imported_from_another_package_is_not_ours"
+    },
+    {
+     "change": "added",
+     "name": "test_a_go_call_to_an_unchanged_function_of_the_same_package_is_a_callee"
     }
    ],
-   "hash": "fd3d7706f4373704",
+   "hash": "2206b314c93ec0e6",
    "id": "cli/tests/test_walkthrough_edges.py::tests::test",
    "language": "python",
    "path": "cli/tests/test_walkthrough_edges.py"
@@ -30979,9 +31844,17 @@
     {
      "change": "added",
      "name": "test_a_committed_page_that_is_not_text_is_a_reason_not_a_crash"
+    },
+    {
+     "change": "added",
+     "name": "test_a_credential_in_a_setting_value_is_masked_in_its_table"
+    },
+    {
+     "change": "added",
+     "name": "test_an_entry_for_code_outside_a_declaration_joins_the_file_s_module"
     }
    ],
-   "hash": "698942ed25988174",
+   "hash": "3dae1a2f1cf3c226",
    "id": "cli/tests/test_walkthrough_render.py::tests::test",
    "language": "python",
    "path": "cli/tests/test_walkthrough_render.py"
@@ -31070,9 +31943,13 @@
     {
      "change": "added",
      "name": "test_a_yaml_set_gives_the_same_model_in_every_process"
+    },
+    {
+     "change": "added",
+     "name": "test_a_key_that_holds_a_dot_does_not_collide_with_a_nested_key"
     }
    ],
-   "hash": "ef892bd3f78513e1",
+   "hash": "5946f42b43f1ba1a",
    "id": "cli/tests/test_walkthrough_settings.py::tests::test",
    "language": "python",
    "path": "cli/tests/test_walkthrough_settings.py"

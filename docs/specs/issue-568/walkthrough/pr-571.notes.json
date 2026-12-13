@@ -37,6 +37,10 @@
    "hash": "90ad4a728e6ab189",
    "text": "Adds the `slow` test marker for the walkthrough's performance measurement. The measurement runs only when selected with `-m slow`."
   },
+  "cli/tests/test_critics.py::tests::test": {
+   "hash": "16b921dbb9682049",
+   "text": "Proves the critic command. New: the run verb asks the service with a wait longer than the round's limit, with and without --timeout."
+  },
   "cli/tests/test_graph_skips.py::tests::test": {
    "hash": "465ab1c2158e70f1",
    "text": "Updates two pinned sets: the review-chain token now names the new node, and the pull-request loop has a second skippable node."
@@ -74,8 +78,8 @@
    "text": "Proves each kind of declaration is listed with its visibility in five languages, and that a comment after a function header is not part of its signature."
   },
   "cli/tests/test_walkthrough_edges.py::tests::test": {
-   "hash": "fd3d7706f4373704",
-   "text": "Proves callers, callees, tests and both guided orders on small repositories in four languages, and that look-alike names in other files and packages are not reported as callers."
+   "hash": "2206b314c93ec0e6",
+   "text": "Proves callers, callees, tests and both guided orders on small repositories in four languages, and that look-alike names in other files and packages are not reported as callers. New: a Go call to an unchanged function in another file of the same package is a callee, and a function of the same name in another package is not."
   },
   "cli/tests/test_walkthrough_graph.py::tests::test": {
    "hash": "fbcf2cb67716d408",
@@ -110,12 +114,12 @@
    "text": "Proves the block's exact text, the limits on what can reach a description, where the block goes, and that core refuses an unowned pull request and text that is not one block. New: a marker split around another marker cannot be rebuilt."
   },
   "cli/tests/test_walkthrough_render.py::tests::test": {
-   "hash": "698942ed25988174",
-   "text": "Prove the page: its data, identical bytes on every build and platform, no stale text shown, bodies dropped over the size limit, and a network-loading template refused. New: the page does not depend on the machine's environment, and a committed page that is not text is a reason."
+   "hash": "3dae1a2f1cf3c226",
+   "text": "Prove the page: its data, identical bytes on every build and platform, no stale text shown, bodies dropped over the size limit, and a network-loading template refused. New: the page does not depend on the machine's environment, and a committed page that is not text is a reason. From the critic round: a password in a setting value is masked in its table, and an entry for code outside a declaration joins its file's module."
   },
   "cli/tests/test_walkthrough_settings.py::tests::test": {
-   "hash": "ef892bd3f78513e1",
-   "text": "Proves the setting rules in YAML, JSON and TOML. Cases from the two review rounds: a value or a date that changes only its type is a change, a file changed only in a comment is listed, a YAML file whose aliases multiply is refused, and a YAML set gives the same model under three hash seeds."
+   "hash": "5946f42b43f1ba1a",
+   "text": "Proves the setting rules in YAML, JSON and TOML. Cases from the two review rounds: a value or a date that changes only its type is a change, a file changed only in a comment is listed, a YAML file whose aliases multiply is refused, and a YAML set gives the same model under three hash seeds. From the critic round: a key that holds a dot does not collide with a nested key."
   },
   "cli/tests/test_walkthrough_turnend.py::tests::test": {
    "hash": "bc8e86887e1bad02",
@@ -152,6 +156,14 @@
   "cli/the_loop/api/routes.py::build_router::function": {
    "hash": "7bed8f864337f01c",
    "text": "Builds every route. The change adds POST /pull-requests/walkthrough-block; the OpenAPI file carries the same entry and a parity test compares them."
+  },
+  "cli/the_loop/commands/critic_cmd.py::CriticCommand._run::method": {
+   "hash": "4ae13ed6787af7c4",
+   "text": "Runs one critic round through the service. New: the client waits as long as the round may take, the --timeout value plus a margin or one hour. Before, it gave up after 120 seconds and the round's result was lost."
+  },
+  "cli/the_loop/commands/critic_cmd.py::CriticCommand::class": {
+   "hash": "062bac82da5657c0",
+   "text": "The `critic` command. Only its `run` verb changes here, and the change is outside the walkthrough: it was needed to run this pull request's own critic round."
   },
   "cli/the_loop/commands/sessions_cmd.py::SessionsCommand._stop_check::method": {
    "hash": "d87e904b865685bd",
@@ -458,8 +470,8 @@
    "text": "One use of a name in one file: where it is, which declaration it sits in, and whether it is a call or a member access."
   },
   "cli/the_loop/walkthrough/edges.py::RepoIndex.__init__::method": {
-   "hash": "69cad306827a2e91",
-   "text": "Binds the index to one commit and starts with no file loaded."
+   "hash": "bd66d13fda30d0c8",
+   "text": "Sets up the index of one commit. New: two caches for the files of each directory and the declarations of each package."
   },
   "cli/the_loop/walkthrough/edges.py::RepoIndex._certainty::method": {
    "hash": "9d70c82a2f29d2d5",
@@ -470,8 +482,8 @@
    "text": "Says whether a file imports a name in a statement that also names the target's module. This is the evidence for a resolved edge."
   },
   "cli/the_loop/walkthrough/edges.py::RepoIndex.callees_of::method": {
-   "hash": "dcc6000cb89c75d3",
-   "text": "Finds what a changed declaration calls, one level deep. New: it asks the file for the uses inside the declaration instead of filtering every use in the file. Check that calls to a parent through super() and names imported from other packages are left out."
+   "hash": "bac03a25a56f0c33",
+   "text": "Finds what a changed declaration calls, one level deep. New: in Go and Java a call to a name of the same package is resolved in the directory's other files, changed or not. Check that calls to a parent through super() and names imported from other packages are left out."
   },
   "cli/the_loop/walkthrough/edges.py::RepoIndex.can_see::method": {
    "hash": "3d98ce40d6b2756c",
@@ -488,6 +500,10 @@
   "cli/the_loop/walkthrough/edges.py::RepoIndex.mentioning::method": {
    "hash": "99f23fca3cd91726",
    "text": "The files of one language family that contain any of the names, found with `git grep`. This is what makes the caller search cover the whole repository."
+  },
+  "cli/the_loop/walkthrough/edges.py::RepoIndex.package::method": {
+   "hash": "b3e9e707dbde7f7b",
+   "text": "Returns the top-level declarations of the other files in a file's directory. In Go and Java a directory is a package, and its files use each other's names with no import. A directory of more than 200 files is not read."
   },
   "cli/the_loop/walkthrough/edges.py::RepoIndex.preload::method": {
    "hash": "30fb71daa243a78b",
@@ -830,12 +846,16 @@
    "text": "Says whether a pull request changed any code. Without code it gets no tab."
   },
   "cli/the_loop/walkthrough/render.py::_item::function": {
-   "hash": "736f1d441ef345d0",
-   "text": "Builds the page record of one declaration or setting. Check that an explanation is shown only when its state is current."
+   "hash": "e1dbf145d8f71a48",
+   "text": "Turns one declaration or setting of the model into the page's item. New: every row of a setting goes through the key-aware masking."
   },
   "cli/the_loop/walkthrough/render.py::_mask::function": {
    "hash": "0f1ce6d536ca89b1",
    "text": "Masks values that have the form of a credential. It passes an empty environment on purpose: the shared masking also hides the values of the machine's own variables, which made the page differ from machine to machine and so fail the gate. Security: check that masking by form is enough for a committed page."
+  },
+  "cli/the_loop/walkthrough/render.py::_masked_value::function": {
+   "hash": "8fa78862762f847c",
+   "text": "Masks one row of a setting when its key names a secret, such as password or api_key. Such a value has no form of its own, and the row keeps key and value apart, so they are put together for the check. Security: check the key taken from the path, and that both old and new are covered."
   },
   "cli/the_loop/walkthrough/render.py::_scrub::function": {
    "hash": "4e93c038c93b3211",
@@ -846,8 +866,8 @@
    "text": "Masks credentials in a code body as one text, so a key that spans several lines is caught. New: it uses the form-only masking. Check that each line keeps its diff mark."
   },
   "cli/the_loop/walkthrough/render.py::_tab::function": {
-   "hash": "3b3ef9a49b722daf",
-   "text": "Builds the tab of one pull request: modules, items, tests, other files and the briefing. Check that agent-written entries are marked as such."
+   "hash": "ca7d5e2722429118",
+   "text": "Builds one pull request's tab: items, modules, tests, other files, the order and the briefing. New: an agent-written entry for a file that already has cards joins that file's module, and the file is named once in the order."
   },
   "cli/the_loop/walkthrough/render.py::check_template::function": {
    "hash": "26d9e51942d26a5e",
@@ -885,9 +905,13 @@
    "hash": "7a123bfb867b0579",
    "text": "Finds a key such as `name` or `id` that names every item of a list, so each item can be its own setting."
   },
+  "cli/the_loop/walkthrough/settings.py::_joined::function": {
+   "hash": "779a3c175e84df99",
+   "text": "Builds the path of a key under its parent. A key that holds a dot or a bracket is written in brackets, so the key a.b and the key b under a do not get one path."
+  },
   "cli/the_loop/walkthrough/settings.py::_leaves::function": {
-   "hash": "f0b66461a38ee5ab",
-   "text": "Flattens a nested value into dotted paths. New: it keeps each value with its type; before, it turned them to text, so 1 and '1' looked equal."
+   "hash": "6acf7d50d5bac355",
+   "text": "Flattens a nested value into paths, each with its value and its type. New: paths are built by the function that keeps dotted keys apart."
   },
   "cli/the_loop/walkthrough/settings.py::_load::function": {
    "hash": "a0f2010411f54465",
@@ -910,8 +934,8 @@
    "text": "Gives a value JSON cannot hold, such as a date, a form that names its type. So a date and the text that prints the same compare as different."
   },
   "cli/the_loop/walkthrough/settings.py::_values::function": {
-   "hash": "84255a7f229a3bd1",
-   "text": "Flattens the difference between two versions of a section into rows of path, old value and new value. New: values are compared with their type, so a change from 1 to '1' is a row."
+   "hash": "f1d03cf4dabf0c60",
+   "text": "Flattens the difference between two versions of a section into rows of path, old value and new value. Values are compared with their type. New: a flat catalogue's keys are used as written, because it has no nesting to collide with."
   },
   "cli/the_loop/walkthrough/settings.py::diff_settings::function": {
    "hash": "3506bea0c4f3cda7",
