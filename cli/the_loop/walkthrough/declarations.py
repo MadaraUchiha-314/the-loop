@@ -96,9 +96,17 @@ class _Collector:
         self._seen[key] = self._seen.get(key, 0) + 1
         text = self.text(node)
         if body is not None and body.start_byte > node.start_byte:
-            head = self.source[node.start_byte : body.start_byte].decode(
-                "utf-8", "replace"
+            # A comment between the header and the body is not the signature.
+            end = min(
+                [body.start_byte]
+                + [
+                    child.start_byte
+                    for child in node.children
+                    if child.type.endswith("comment")
+                    and child.start_byte < body.start_byte
+                ]
             )
+            head = self.source[node.start_byte : end].decode("utf-8", "replace")
         else:
             head = text.split("\n", 1)[0]
         signature = _SPACE_RE.sub(" ", head).strip().rstrip("{:").rstrip()

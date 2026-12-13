@@ -119,3 +119,8 @@ def test_the_hash_follows_the_text():
     b = extract("m.py", b"\n\ndef f():\n    return 1\n")[0]
     c = extract("m.py", b"def f():\n    return 2\n")[0]
     assert a.hash == b.hash != c.hash
+
+
+def test_a_comment_after_the_header_is_not_part_of_the_signature():
+    (found,) = extract("m.py", b"def f(a):  # why\n    # more\n    return a\n")
+    assert found.signature == "def f(a)"

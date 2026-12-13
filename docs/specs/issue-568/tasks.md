@@ -162,7 +162,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* 10
   - *Requirements:* R1.8, R5.4 as replaced, R6.7, R6.8, R9.1, R9.2, R9.5
   - *Test:* T2 — `pytest tests/test_walkthrough_integration.py`: the scenarios for cards, a setting card, the same bytes, a stale explanation, two tabs and an overview, no code change, status, and the standalone command (red→green)
-- [ ] 12. Check the page in a browser
+- [x] 12. Check the page in a browser
   - `docs/specs/issue-568/evidence/ui/check.mjs` with Playwright and axe-core, after
     the precedent of issue-557. It drives the page built from the fixture: every state
     of the evidence plan, light, dark and 390 px.

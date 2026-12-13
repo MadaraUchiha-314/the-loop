@@ -40,7 +40,7 @@ h1{font-size:17px;margin:0 0 2px}
 .pos{margin-left:auto;display:flex;gap:8px;align-items:center;font-size:14px}
 .pos button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:4px 12px}
 .pos button:disabled{opacity:.4;cursor:default}
-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,42%);gap:20px;padding:20px;max-width:1280px;margin:0 auto}
+main{overflow-x:clip;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,42%);gap:20px;padding:20px;max-width:1280px;margin:0 auto}
 main.one{grid-template-columns:minmax(0,1fr)}
 @media (max-width:820px){main{grid-template-columns:minmax(0,1fr);padding:12px}.diagram{order:-1;position:static!important}.pos{margin-left:0;width:100%}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:14px}
@@ -172,7 +172,7 @@ function bodyBlock(c,d){if(!d.body&&!d.bodyDropped)return;
   const mixed=d.body.some(l=>l[0]==='-')&&d.body.some(l=>l[0]!=='-');const v=mixed?(S.view[d.id]||'diff'):'diff';
   if(mixed){const seg=el('span','seg gap');
     ['diff','new'].forEach(m=>{const b=el('button',null,m==='diff'?'Diff':'New code');b.setAttribute('aria-pressed',String(v===m));b.onclick=()=>{S.view[d.id]=m;draw(true)};seg.append(b)});c.append(seg)}
-  const code=el('div','code');code.setAttribute('tabindex','0');
+  const code=el('div','code');code.setAttribute('tabindex','0');code.setAttribute('role','group');code.setAttribute('aria-label','Body');
   d.body.forEach(l=>{if(v==='new'&&l[0]==='-')return;const mark=l[0];
     code.append(el('div',v==='diff'?(mark==='+'?'a':mark==='-'?'d':''):'',v==='new'?l.slice(1):l))});
   c.append(code)}
@@ -185,7 +185,7 @@ function declCard(d,animate,crumb){const c=el('section','card'+(animate?' enter'
   if(d.kind==='setting'){const t=el('table','vals');const h=el('tr');['Value','Before','After'].forEach(x=>h.append(el('th',null,x)));t.append(h);
     d.values.forEach(v=>{const r=el('tr');r.append(el('td',null,v.path),el('td',v.old==null?'':'o',v.old==null?'—':v.old),el('td',v.new==null?'':'n',v.new==null?'—':v.new));t.append(r)});
     c.append(t);if(d.moreValues)c.append(el('p','plain','and '+d.moreValues+' more changed values'))}
-  else c.append(el('div','sig',d.sig));
+  else{const g=el('div','sig',d.sig);g.setAttribute('tabindex','0');g.setAttribute('role','group');g.setAttribute('aria-label','Signature');c.append(g)}
   c.append(notice(d));
   if(d.kind!=='setting'){const rel=el('div','rel');const callable=d.kind==='function'||d.kind==='method';
     rel.append(relList(callable?'Called by':'Used by',d.usedBy||[],d.usedByMore,d.change==='removed'?'nothing uses it any more':'nothing found'));
@@ -233,14 +233,14 @@ function drawGraph(title,nodes,edges,opt){const box=el('aside','diagram');box.ap
   if(!nodes.length){box.append(el('p','plain','Nothing to draw for this stop.'));return box}
   const rows=layered(nodes.map(n=>n.key),edges),W=540,NW=164,NH=26,H=rows.length*64+10,pos={};
   rows.forEach((r,i)=>r.forEach((k,j)=>{pos[k]={x:(W/r.length)*(j+.5),y:i*64+20}}));
-  const svg=svgEl('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':title});
+  const svg=svgEl('svg',{viewBox:'0 0 '+W+' '+H,role:'group','aria-label':title});
   edges.forEach(e=>{const a=pos[e.a],b=pos[e.b];if(!a||!b||e.a===e.b)return;const down=b.y>=a.y;
     const p=svgEl('path',{d:'M'+a.x+' '+(a.y+(down?NH/2:-NH/2))+' C'+a.x+' '+(a.y+(down?40:-40))+' '+b.x+' '+(b.y-(down?40:-40))+' '+b.x+' '+(b.y-(down?NH/2:-NH/2))});
     p.setAttribute('class','edge'+(e.approx?' approx':'')+(e.on?' path':opt.focus?' dim':''));svg.append(p)});
-  nodes.forEach(n=>{const p=pos[n.key];const g=svgEl('g',{tabindex:'0',role:'button','aria-label':n.label});
+  nodes.forEach(n=>{const p=pos[n.key];const cut=n.label.length>22?n.label.slice(0,21)+'…':n.label;const g=svgEl('g',{tabindex:'0',role:'button','aria-label':cut===n.label?cut:cut+' ('+n.label+')'});
     g.setAttribute('class','node'+(n.on?' on':n.path?' path':opt.focus?' dim':''));
     g.append(svgEl('rect',{x:p.x-NW/2,y:p.y-NH/2,width:NW,height:NH,rx:6}));
-    const t=svgEl('text',{x:p.x,y:p.y+4,'text-anchor':'middle'});t.textContent=n.label.length>22?n.label.slice(0,21)+'…':n.label;g.append(t);
+    const t=svgEl('text',{x:p.x,y:p.y+4,'text-anchor':'middle'});t.textContent=cut;g.append(t);
     if(n.go){g.onclick=n.go;g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();n.go()}}}svg.append(g)});
   box.append(svg,el('div','legend',opt.legend));return box}
 function moduleGraph(focusPath){const ms=modules();const of={};ms.forEach(x=>x.all.forEach(d=>{of[d.id]=x.m.path}));
@@ -294,7 +294,7 @@ $('m-guided').onclick=()=>{S.mode='guided';draw()};$('m-explore').onclick=()=>{S
 $('o-module').onclick=()=>{S.order='module';S.stop=0;draw()};$('o-flow').onclick=()=>{S.order='flow';S.stop=0;draw()};
 $('internal').onchange=e=>{S.internal=e.target.checked;draw(true)};
 $('prev').onclick=()=>{if(S.stop>0){S.stop--;draw()}};$('next').onclick=()=>{if(S.stop<stops().length-1){S.stop++;draw()}};
-document.addEventListener('keydown',e=>{if(S.tab<0||S.mode!=='guided'||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.classList.contains('code'))return;
+document.addEventListener('keydown',e=>{if(S.tab<0||S.mode!=='guided'||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.classList.contains('code')||e.target.classList.contains('sig'))return;
   if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('prev').click()});
 draw();
 })();
