@@ -61,10 +61,11 @@ spawn directory is trusted.
 (seen on 2.1.345) treats a linked git worktree, and a subdirectory, as part of
 its repository: the exact-key check that gates the dialog reads the key of the
 **main worktree**, not the spawn directory's. So ``hasTrustDialogAccepted`` is
-also written on the main worktree git names for the spawn directory. It is the
-one directory the dialog itself names, never a wider ancestor; ``/`` and the
-home directory are refused, and when git gives no answer nothing extra is
-written. For a plain clone the two are the same directory and nothing changes.
+also written on the main worktree of the spawn directory's repository, read
+from the checkout's ``.git``. It is the one directory the dialog itself names,
+never a wider ancestor; ``/`` and the home directory are refused, and when no
+repository root is found nothing extra is written. For a plain clone the two
+are the same directory and nothing changes.
 
 Spec: docs/specs/issue-90/design.md (decision-037), revised by
 docs/specs/issue-136/design.md (decision-052) and
@@ -76,7 +77,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import subprocess
 import tempfile
 import threading
 from dataclasses import dataclass, field
@@ -225,38 +225,37 @@ def is_too_broad(root: str, home: Optional[str] = None) -> bool:
     return bool(home_dir) and resolved == Path(_normalised(home_dir))
 
 
-# The lookup runs before every spawn; a checkout that makes git hang must not.
-_GIT_TIMEOUT_SECONDS = 5.0
+def repository_root(cwd: str, *, linked_only: bool = False) -> str:
+    """The main worktree of the git repository holding ``cwd``, else "".
 
-
-def repository_root(cwd: str, git: str = "git") -> Optional[str]:
-    """The main worktree of the git repository holding ``cwd``, or None.
-
-    The first entry of ``git worktree list`` is the main worktree by definition,
-    for a linked worktree, a subdirectory and a separate git directory alike.
-    None for anything else — not a repository, a bare one (which key the
-    harness reads there is unknown, so nothing is guessed), git missing, an
-    error, a timeout. Never raises: the caller then trusts what it did before.
+    Read from ``.git`` — a directory, or a linked worktree's *file*
+    (``gitdir: <main>/.git/worktrees/<n>``) — rather than asked of git, so
+    preparing an environment never runs a binary. A checkout that is its own
+    root (an ordinary clone, a submodule, a worktree of a bare repository)
+    answers with itself. ``linked_only`` answers for a linked worktree alone,
+    and "" for those. Never raises.
     """
-    # A daemon started from a git hook inherits GIT_DIR & co, which would answer
-    # for that repository instead of the one holding ``cwd``.
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    try:
-        proc = subprocess.run(
-            [git, "-C", cwd, "worktree", "list", "--porcelain"],
-            capture_output=True,
-            text=True,
-            timeout=_GIT_TIMEOUT_SECONDS,
-            env=env,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if proc.returncode != 0:
-        return None
-    main = proc.stdout.split("\n\n", 1)[0].splitlines()
-    if not main or not main[0].startswith("worktree ") or "bare" in main[1:]:
-        return None
-    return main[0][len("worktree ") :] or None
+    probe = Path(os.path.realpath(cwd))
+    for directory in (probe, *probe.parents):
+        gitfile = directory / ".git"
+        if gitfile.is_dir():
+            return "" if linked_only else str(directory)
+        if gitfile.is_file():
+            try:
+                content = gitfile.read_text(encoding="utf-8").strip()
+            except (OSError, ValueError):
+                return ""
+            if not content.startswith("gitdir:"):
+                return ""
+            gitdir = Path(content[len("gitdir:") :].strip())
+            if not gitdir.is_absolute():
+                gitdir = (directory / gitdir).resolve()
+            parts = gitdir.parts
+            for i in range(len(parts) - 1):
+                if parts[i] == ".git" and parts[i + 1] == "worktrees":
+                    return os.path.normpath(str(Path(*parts[:i])) or os.sep)
+            return "" if linked_only else str(directory)
+    return ""
 
 
 def args_request_bypass(args) -> bool:
@@ -431,14 +430,15 @@ class ClaudeTrustStore:
     def repository_keys(self, cwd: str) -> List[str]:
         """The ``projects`` keys of ``cwd``'s repository root (issue-570).
 
-        Git names the main worktree by its real path. When ``cwd`` reaches the
-        same directory through a symlink, that name is a key too — the same
+        The root is known by its real path. When ``cwd`` reaches the same
+        directory through a symlink, that name is a key too — the same
         directory twice, like :meth:`project_keys`, never a wider one. Empty
-        when git gives no answer, or when the root is ``/`` or the home
-        directory: trusting those would blanket-trust the machine.
+        when ``cwd`` is in no repository or the root is not a directory, and
+        when the root is ``/`` or the home directory: trusting those would
+        blanket-trust the machine.
         """
         root = repository_root(cwd)
-        if not root:
+        if not root or not os.path.isdir(root):
             return []
         real = os.path.realpath(root)
         keys = self.project_keys(root) + [

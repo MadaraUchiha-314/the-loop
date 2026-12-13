@@ -33,9 +33,10 @@ prove that everything written today is still written.
   - _Requirements:_ 1.1, 5.1
   - _Test:_ T1-red
 - [x] 2. The trust store looks up the repository root and trusts it
-  - `cli/the_loop/trust.py`: a lookup that returns the main worktree of the repository
-    holding a directory (first entry of `git worktree list --porcelain`, run in that
-    directory with a timeout), or nothing. `ClaudeTrustStore.trust` appends that
+  - `cli/the_loop/trust.py`: `repository_root`, the main worktree of the repository
+    holding a directory, read from its `.git` entry. It is the Codex adapter's
+    `_worktree_main_root` moved here and extended to answer for a subdirectory;
+    `codex_agent.py` calls it in its linked-worktree-only form. `ClaudeTrustStore.trust` appends that
     directory's `project_keys` to the trust keys when they are not already there.
   - The applied note names the repository root: a new string
     `trust.applied.repository-scope` in `cli/the_loop/strings/en.json`.
@@ -47,10 +48,10 @@ prove that everything written today is still written.
   - _Test:_ T1 — `tests/test_trust_repository_root.py` (red→green); T12 — `tests/test_trust.py` unchanged
 - [x] 3. Guard the new key
   - A repository root that `is_too_broad` refuses is dropped with a warning. A bare
-    repository, a non-repository, a missing git binary, a git error and a timeout all
-    give "no answer".
-  - Negative tests named `test_guard_…`: the home directory as repository root; git
-    missing; git failing; a non-repository; a bare repository; the exact key set of a
+    repository, a non-repository, an unreadable or malformed `.git` entry and a root that is
+    not a directory all give "no answer".
+  - Negative tests named `test_guard_…`: the home directory as repository root; broken
+    git metadata (three shapes); no subprocess; a non-repository; a bare repository; the exact key set of a
     worktree write.
   - _Depends on:_ 2
   - _Requirements:_ 3.1–3.3, 5.4, the abuse cases of `design.md` §Security design

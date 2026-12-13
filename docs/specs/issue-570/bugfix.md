@@ -156,7 +156,8 @@ as today.
 system SHALL NOT write its key AND SHALL log a warning that names it.
 
 3.2 IF the repository root cannot be resolved (the spawn directory is not in a git
-repository, git is missing, or git fails) THEN the system SHALL write the keys it writes
+repository, or its git metadata is unreadable, malformed or names a directory that does
+not exist) THEN the system SHALL write the keys it writes
 today AND SHALL NOT fail the spawn.
 
 3.3 The system SHALL write `hasTrustDialogAccepted` on the repository root only. It SHALL

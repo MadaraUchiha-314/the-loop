@@ -28,14 +28,16 @@ asked for was written.
 
 ## Decision
 
-- **The trust store asks git** for the main worktree of the spawn directory and adds its
-  key to the same write. The lookup is in the store, so every caller of the trust step
+- **The trust store reads the checkout's `.git` entry** to find the main worktree of the
+  spawn directory, and adds its key to the same write. It runs no program: the lookup is
+  the one the Codex adapter already had, moved into the trust module and shared. The lookup is in the store, so every caller of the trust step
   gets it, standing sessions included.
 - **Under every scope.** `scope: directory` no longer means "one entry per work item".
   It means "not the workspace root". The repository root is the directory the dialog
   itself names, and no narrower key removes the dialog.
 - **Guarded.** A repository root that is `/` or the home directory is refused with a
-  warning. No answer from git (not a repository, a bare one, an error, a timeout) writes
+  warning. No answer (not a repository, a bare one, unreadable or malformed metadata, a root
+  that is not a directory) writes
   nothing extra and does not fail the spawn.
 - **Trust flag only.** `hasCompletedProjectOnboarding` stays on the spawn directory.
 - **Everything decision-052 writes is still written**, for older Claude Code builds.
@@ -46,11 +48,12 @@ asked for was written.
 |---|---|
 | The dispatcher passes the workspace's shared-clone path | Covers dispatcher spawns under the worktree strategy only; not standing sessions or subdirectories |
 | A third `scope` value that leaves the repository root out | It would only select the state in which a worktree spawn cannot start unattended; `enabled: false` already turns the step off |
+| Run `git worktree list` to find the root | Preparing an environment runs no program in this codebase; it would add a timeout, a git dependency and inherited `GIT_*` variables to guard |
 | Trust the bare repository of a bare-repository worktree | Which key Claude Code reads there is not known; nothing is trusted on a guess |
 
 ## Consequences
 
 - Under `scope: directory`, trusting one work item's worktree trusts the shared clone,
   and through it the other worktrees of that repository.
-- Each spawn runs one short, read-only git command.
+- Each spawn reads a few small files more.
 - When Claude Code changes which key it reads again, this step has to follow it.

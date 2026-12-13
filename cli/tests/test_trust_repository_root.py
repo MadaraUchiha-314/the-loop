@@ -1,7 +1,8 @@
 """Unit tests: the trust step also trusts the repository root (issue-570).
 
 Claude Code reads the trust key of a worktree's **repository root** (the main
-worktree), so the store has to write it. Every test makes real git repositories
+worktree), so the store has to write it. The root is read from the checkout's
+``.git``, never asked of a binary. Every test makes real git repositories
 under ``tmp_path`` and drives a fake HOME, like ``test_trust.py``.
 
 Requirement: docs/specs/issue-570/bugfix.md
@@ -226,43 +227,24 @@ def test_guard_a_directory_outside_any_repository_is_unchanged(tmp_path, fake_ho
     workdir = tmp_path / "plain"
     workdir.mkdir()
 
-    assert trust_module.repository_root(str(workdir)) is None
+    assert trust_module.repository_root(str(workdir)) == ""
     assert store_for(fake_home).trust(str(workdir)).ok
     assert list(projects_of(fake_home)) == [str(workdir)]
 
 
-def test_guard_a_missing_git_binary_is_unchanged(layout, fake_home, monkeypatch):
-    """3.2"""
+@pytest.mark.parametrize(
+    "content",
+    ["not a gitdir line\n", "gitdir: {tmp}/gone/.git/worktrees/slug\n", b"\xff\xfe"],
+    ids=["malformed", "main-worktree-gone", "undecodable"],
+)
+def test_guard_broken_git_metadata_is_unchanged(layout, tmp_path, fake_home, content):
+    """3.2 — a `.git` file that names nothing usable trusts nothing extra."""
     _, _, worktree = layout
+    if isinstance(content, bytes):
+        (worktree / ".git").write_bytes(content)
+    else:
+        (worktree / ".git").write_text(content.format(tmp=tmp_path))
 
-    def no_git(*args, **kwargs):
-        raise FileNotFoundError("git")
-
-    monkeypatch.setattr(trust_module.subprocess, "run", no_git)
-
-    assert store_for(fake_home).trust(str(worktree)).ok
-    assert list(projects_of(fake_home)) == [str(worktree)]
-
-
-def test_guard_a_hanging_git_is_unchanged(layout, fake_home, monkeypatch):
-    """3.2"""
-    _, _, worktree = layout
-
-    def hang(*args, **kwargs):
-        raise subprocess.TimeoutExpired(cmd="git", timeout=5)
-
-    monkeypatch.setattr(trust_module.subprocess, "run", hang)
-
-    assert store_for(fake_home).trust(str(worktree)).ok
-    assert list(projects_of(fake_home)) == [str(worktree)]
-
-
-def test_guard_a_failing_git_is_unchanged(layout, fake_home):
-    """3.2 — a checkout whose git metadata is broken."""
-    _, _, worktree = layout
-    (worktree / ".git").write_text("gitdir: /nonexistent\n")
-
-    assert trust_module.repository_root(str(worktree)) is None
     assert store_for(fake_home).trust(str(worktree)).ok
     assert list(projects_of(fake_home)) == [str(worktree)]
 
@@ -275,18 +257,20 @@ def test_guard_a_bare_repository_worktree_gets_no_extra_key(tmp_path, fake_home)
     worktree = tmp_path / "wt"
     git("worktree", "add", "-q", str(worktree), "-b", "wt", cwd=bare)
 
-    assert trust_module.repository_root(str(worktree)) is None
     assert store_for(fake_home).trust(str(worktree)).ok
     assert list(projects_of(fake_home)) == [str(worktree)]
 
 
-def test_guard_inherited_git_environment_does_not_steer_the_lookup(
-    layout, tmp_path, fake_home, monkeypatch
-):
-    """A daemon started from a git hook inherits GIT_DIR; the lookup ignores it."""
+def test_guard_no_binary_is_run_to_find_the_root(layout, fake_home, monkeypatch):
+    """Preparing an environment never runs a binary (the Codex adapter's rule)."""
+    import subprocess as sp
+
     _, clone, worktree = layout
-    other = make_repo(tmp_path / "other")
-    monkeypatch.setenv("GIT_DIR", str(other / ".git"))
-    monkeypatch.setenv("GIT_WORK_TREE", str(other))
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("the trust step ran a subprocess")
+
+    monkeypatch.setattr(sp, "run", refuse)
+    monkeypatch.setattr(sp, "Popen", refuse)
 
     assert trust_module.repository_root(str(worktree)) == str(clone)

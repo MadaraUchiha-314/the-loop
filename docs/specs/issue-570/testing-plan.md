@@ -38,8 +38,8 @@ the new key and no dialog with it.
 | T4 | End-to-end | n/a — covered by T11, which uses the real harness binary; a live daemon adds nothing to the trust write | | |
 | T5 | UI / visual | n/a — no screen of the-loop's own | | |
 | T6 | Snapshot | n/a — the one changed text (the audit note) is asserted in T1 | | |
-| T7 | Performance / load | n/a — one short git query per spawn; a spawn already runs several git and tmux commands | | |
-| T8 | Security / abuse case | yes | The guards: the home directory as repository root is refused; no key beyond the three allowed; git missing, git failing, a non-repository and a bare repository each write today's keys and succeed | `cd cli && uv run python -m pytest -v tests/test_trust_repository_root.py -k "guard"` |
+| T7 | Performance / load | n/a — a few file reads per spawn and no program run; a spawn already runs several git and tmux commands | | |
+| T8 | Security / abuse case | yes | The guards: the home directory as repository root is refused; no key beyond the three allowed; broken git metadata, a non-repository and a bare repository each write today's keys and succeed; no subprocess is started | `cd cli && uv run python -m pytest -v tests/test_trust_repository_root.py -k "guard"` |
 | T9 | Accessibility | n/a — no user-facing surface of the-loop's own | | |
 | T10 | Migration / upgrade | n/a — no stored format of the-loop's changes; entries written by older versions stay valid | | |
 | T11 | Manual exploratory | yes | Real Claude Code in a worktree: the dialog shows with today's keys, and does not show after the fixed trust step (criterion 5.5) | procedure below |
@@ -60,7 +60,9 @@ the new key and no dialog with it.
 | T1 | 4.2 | the applied note names the spawn directory and the repository root |
 | T2 | 1.1, 1.5 | `Scenario: a worktree spawn trusts the shared clone` |
 | T8 | 3.1, 5.4 | guard: the home directory as repository root gets no key |
-| T8 | 3.2, 5.4 | guard: git missing, git failing, a non-repository and a bare repository leave today's keys and an ok result |
+| T8 | 3.2, 5.4 | guard: a malformed, an undecodable and a stale `.git` entry, a non-repository and a bare repository leave today's keys and an ok result |
+| T8 | design §Security | guard: finding the root starts no subprocess |
+| T12 | — | the Codex adapter's trust tests pass unchanged (it now shares the lookup) |
 | T8 | 3.3 | guard: a worktree write holds exactly the allowed keys, and none for the clone's parent |
 | T11 | 5.5 | manual: dialog before, no dialog after |
 | T12 | 2.3, 4.1, 1.5 | the existing trust, standing-session and checkpoint suites pass (disabled trust writes nothing; the callers are untouched) |
