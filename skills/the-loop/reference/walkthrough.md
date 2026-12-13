@@ -57,7 +57,9 @@ the same bytes, which is what lets a gate tell a current page from a stale one.
 - **`entries`** adds structure for a file the CLI cannot extract, when it matters to
   the review: `path`, `name`, `kind`, `signature`, `startLine`, `endLine`. The lines
   must be changed lines of that file. The page marks such a card as written by the
-  agent.
+  agent. A file listed for "code changed outside any declaration" may take an entry
+  for those lines too. An entry cannot reuse the id of a card or cover a declaration
+  that has one.
 
 **The build refuses the whole file** when an explanation names an `id` the change does
 not contain, or an entry points outside the diff. Fix the notes.

@@ -72,6 +72,9 @@ flowchart LR
   method does not ask for the words about the whole class again.
 - IF a note explains something the change does not contain THEN the build SHALL refuse
   the whole notes file and name every such entry.
+- An agent-written entry SHALL cover only code the CLI gave no card: a file it cannot
+  extract, or the listed lines of a file that are outside every declaration. An entry
+  with the id of a card, or over the lines of a declaration that has a card, is refused.
 - The notes carry the reviewer briefing: the card, the review-effort score, key
   decisions, evidence links and open questions. The card and the score are required.
 - `the-loop walkthrough build <id> --prompt` prints exactly what is still owed, with the

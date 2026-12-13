@@ -79,7 +79,7 @@ Run **one** named critic round.
 | `--cwd` | the critic's `cwd`, else `--root` | Directory to run in. |
 | `--work-item` | `""` | Work item id, e.g. `issue-117` — fills `{workItem}`. |
 | `--spec-dir` | `<specDir>/<work item>` | Fills `{specDir}`. |
-| `--timeout` | the critic's `timeoutSeconds` | Override for this round. |
+| `--timeout` | the critic's `timeoutSeconds` | Override for this round. The verb waits for the service this long plus a minute, or one hour when the flag is absent. |
 | `--output-file` | — | Also write the JSON envelope to this path. |
 
 `--prompt` and `--prompt-file` are mutually exclusive, and one is required.

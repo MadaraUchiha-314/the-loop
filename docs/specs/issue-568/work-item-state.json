@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-568",
-  "currentNode": "evidence",
+  "currentNode": "capability-docs",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -165,8 +165,16 @@
     },
     "evidence": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-13T08:58:40+00:00",
+      "exitedAt": "2026-12-13T09:01:00+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "capability-docs": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-13T09:01:00+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -441,6 +449,10 @@
     },
     "security-review": {
       "at": "2026-12-13T08:58:40+00:00",
+      "by": "cli"
+    },
+    "evidence": {
+      "at": "2026-12-13T09:01:00+00:00",
       "by": "cli"
     }
   },
