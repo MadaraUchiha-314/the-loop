@@ -11,7 +11,7 @@ from __future__ import annotations
 import difflib
 import hashlib
 import os
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from . import parser, settings
 from .declarations import (
@@ -105,6 +105,37 @@ def _user_entry(ref, certainty: str, changed_ids: Set[str]) -> Dict[str, Any]:
     if owner is not None and owner.id in changed_ids:
         entry["id"] = owner.id
     return entry
+
+
+def _explained_hash(decl: Declaration, siblings: Iterable[Declaration]) -> str:
+    """The hash an explanation of ``decl`` is tied to.
+
+    A class is explained once, and each of its members has its own card and its
+    own explanation. So the hash of a container covers its own lines only: its
+    header, its doc comment and whatever in its body is not a declaration.
+    Otherwise every push that touches one method would ask for the words about
+    the whole class again.
+    """
+    if decl.kind not in CONTAINER_KINDS:
+        return decl.hash
+    inside = sorted(
+        (d.start_line, d.end_line)
+        for d in siblings
+        if d is not decl
+        and d.start_line >= decl.start_line
+        and d.end_line <= decl.end_line
+        and (d.start_line, d.end_line) != (decl.start_line, decl.end_line)
+    )
+    if not inside:
+        return decl.hash
+    lines = decl.text.split("\n")
+    kept = [
+        line
+        for number, line in enumerate(lines, decl.start_line)
+        # Blank lines only separate members: a new method must not change the hash.
+        if line.strip() and not any(start <= number <= end for start, end in inside)
+    ]
+    return body_hash("\n".join(kept))
 
 
 def extract_model(
@@ -259,7 +290,9 @@ def extract_model(
                 "change": change,
                 "visibility": decl.visibility,
                 "signature": decl.signature,
-                "hash": decl.hash,
+                "hash": _explained_hash(
+                    decl, before.values() if change == "removed" else after_list
+                ),
                 "startLine": decl.start_line,
                 "endLine": decl.end_line,
                 "body": _diff_lines(

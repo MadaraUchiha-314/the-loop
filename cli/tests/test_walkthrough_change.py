@@ -145,3 +145,55 @@ def test_the_model_is_the_same_bytes_twice(tmp_path):
         extract_model(Git(str(repo)), base, head)
     )
     assert git(repo, "status", "--porcelain") == ""
+
+
+# -- a container's explanation follows its own text, not its members' ------------
+
+_CLASS = (
+    "class Cart:\n"
+    '    """Holds lines."""\n'
+    "\n"
+    "    limit = 3\n"
+    "\n"
+    "    def total(self):\n"
+    "        return {total}\n"
+    "\n"
+    "    def count(self):\n"
+    "        return 0\n"
+)
+
+
+def _class_hash(tmp_path, base: str, head: str) -> str:
+    tmp_path.mkdir()
+    model = model_of(tmp_path, {"cart.py": base}, {"cart.py": head})
+    return decls(model)["Cart"]["hash"]
+
+
+def test_a_changed_method_does_not_change_its_class_hash(tmp_path):
+    """Else every push that touches one method asks for the class's words again."""
+    base = _CLASS.format(total=1)
+    one = _class_hash(tmp_path / "a", base, _CLASS.format(total=2))
+    two = _class_hash(tmp_path / "b", base, _CLASS.format(total=3))
+    added = _class_hash(
+        tmp_path / "c", base, base + "\n    def clear(self):\n        pass\n"
+    )
+    assert one == two == added
+
+
+def test_a_change_in_the_class_itself_changes_its_hash(tmp_path):
+    base = _CLASS.format(total=1)
+    method = _class_hash(tmp_path / "a", base, _CLASS.format(total=2))
+    doc = _class_hash(tmp_path / "b", base, base.replace("Holds lines", "Holds rows"))
+    attr = _class_hash(tmp_path / "c", base, base.replace("limit = 3", "limit = 4"))
+    assert len({method, doc, attr}) == 3
+
+
+def test_a_declaration_without_members_is_hashed_whole(tmp_path):
+    from the_loop.walkthrough.declarations import body_hash
+
+    model = model_of(
+        tmp_path,
+        {"m.py": "def f():\n    return 1\n"},
+        {"m.py": "def f():\n    return 2\n"},
+    )
+    assert decls(model)["f"]["hash"] == body_hash("def f():\n    return 2")
