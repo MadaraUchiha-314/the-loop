@@ -65,4 +65,8 @@ workItem: "issue-568"
 
 - **Human sign-off:** requested from `MadaraUchiha-314` on
   [pull request #571](https://github.com/MadaraUchiha-314/the-loop/pull/571) on
-  2026-12-13. Not yet given.
+  2026-12-13. `MadaraUchiha-314` approved the pull request and wrote "good to merge" on
+  2026-12-13, in
+  [this comment](https://github.com/MadaraUchiha-314/the-loop/pull/571#issuecomment-7678533691),
+  after every status comment since the request said the sign-off was open. The
+  approval does not name the three accepted limits one by one.

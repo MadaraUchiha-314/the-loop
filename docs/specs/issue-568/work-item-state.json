@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-568",
-  "currentNode": "human-approval",
+  "currentNode": "complete",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -197,8 +197,16 @@
     },
     "human-approval": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "approved",
       "enteredAt": "2026-12-13T09:03:05+00:00",
+      "exitedAt": "2026-12-13T19:13:50+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "complete": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-13T19:13:50+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -433,11 +441,7 @@
     }
   },
   "forced": [],
-  "parked": {
-    "node": "human-approval",
-    "reason": "`classify-feedback` did not pass:\n- feedback so far is not decisive; the gate stays open",
-    "since": "2026-12-13T18:13:42+00:00"
-  },
+  "parked": null,
   "completions": {
     "brainstorming": {
       "at": "2026-12-11T07:39:32+00:00",
@@ -543,6 +547,6 @@
     }
   ],
   "loop": "pdlc-work-item-loop",
-  "phase": "needs-review",
+  "phase": "complete",
   "claudeDoc": true
 }
