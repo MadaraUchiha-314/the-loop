@@ -42,7 +42,7 @@ def repo(tmp_path):
 def _explain(repo):
     out = repo / SPEC / "walkthrough"
     data = notes_mod.empty_notes()
-    data["briefing"] = {"card": "What changed."}
+    data["briefing"] = {"card": "What changed.", "effort": {"score": 2}}
     data["explanations"] = {
         i: {"hash": h, "text": "why"}
         for i, h in notes_mod.required(read_model(out / "pr-7.model.json"))
@@ -85,6 +85,15 @@ def test_a_current_page_allows_and_is_not_rebuilt(repo, monkeypatch):
 
 
 def test_new_code_rebuilds_the_page_and_names_the_explanations_owed(repo):
+    """
+    Feature: a code walkthrough that describes the pull request's current code
+    Requirement: docs/specs/issue-568/requirements.md#R6.4, #R6.5
+    Scenario: A turn cannot end while the page is stale
+        Given a committed, current walkthrough
+        When code is committed and the turn is about to end
+        Then the page is rebuilt in the checkout
+        And the turn is refused with the explanations to write
+    """
     _build(repo)
     commit(repo, {"app.py": "def f():\n    return 3\n"}, "more")
     answer = turnend.check(repo, REF)

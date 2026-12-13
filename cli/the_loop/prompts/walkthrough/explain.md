@@ -28,6 +28,9 @@ Write the file `{notes_path}`. It is JSON with this shape:
 
 Rules:
 
+- The `briefing` is the reviewer briefing of this pull request: no other one is
+  written. Its `card` and its `effort.score` are required, and the pull request
+  description shows them.
 - Keep every explanation that is already in the file and is not listed below.
 - Write one explanation for each item listed below, under its exact `id`, with
   its exact `hash`. An explanation for an `id` that is not in the change makes

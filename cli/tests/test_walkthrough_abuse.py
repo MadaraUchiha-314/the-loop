@@ -36,7 +36,10 @@ def test_abuse_2_data_cannot_end_its_script_block(tmp_path):
 
 def test_abuse_1_hostile_text_in_a_note_and_a_file_name_stays_data(tmp_path):
     notes = {
-        "briefing": {"card": "<img src=x onerror=alert(1)>"},
+        "briefing": {
+            "card": "<img src=x onerror=alert(1)>",
+            "effort": {"score": 2},
+        },
         "explanations": {},
         "title": "</title><script>alert(2)</script>",
     }

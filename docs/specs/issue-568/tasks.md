@@ -242,7 +242,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* 11
   - *Requirements:* R4.3, R7.3, R7.5, R8.3
   - *Test:* T2 — `Scenario: The link verb puts the card, the score and the link at the top of the description` (red→green)
-- [ ] 19. Fold the briefing into the walkthrough
+- [x] 19. Fold the briefing into the walkthrough
   - At `reviewer-briefing`, a work item with a walkthrough posts only the block of task
     18. The guided tour and the change map are not written. A work item without one
     writes today's briefing.
@@ -251,7 +251,7 @@ code lives in a new package, `cli/the_loop/walkthrough/`. Its tests are named
   - *Depends on:* 15, 18
   - *Requirements:* R4.2–R4.4
   - *Test:* T4 — `Scenario: A work item that unticks the walkthrough keeps today's briefing` (red→green)
-- [ ] 20. Walk both loops end to end
+- [x] 20. Walk both loops end to end
   - The remaining scenarios in the scenario runner: a push after the walkthrough fails
     the briefing gate until the page is rebuilt; committing the page does not make it
     stale; a session with no artifact tool passes on the committed page.

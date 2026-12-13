@@ -486,6 +486,10 @@ self/critic-review counts, evidence, resumability and DAG orchestration.
   diagrams. This is a required item of the ready-to-ship gate
   (fixed, not configurable), so **mandatory user-education is triggered, not optional** —
   you cannot request review without it. See `reference/collaboration.md`.
+  **When the work item ran the code walkthrough, the page is the briefing** (issue-568):
+  write the briefing in the walkthrough's notes file and run `the-loop walkthrough link
+  <id>`, which puts only the card, the review-effort score and the link in the
+  description. Write no guided tour and no change map. See `reference/walkthrough.md`.
 - **Honor the user's custom instructions.** Read every doc registered in
   `customInstructions.docs` (in order) when starting work on an item, and follow it —
   these are the operator's conventions (developing/testing/coding styles, house rules)

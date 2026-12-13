@@ -54,6 +54,9 @@ def test_an_internal_constant_needs_no_explanation(built):
     ] == ("optional")
 
 
+BRIEFING = {"card": "What changed.", "effort": {"score": 2, "reason": "Small."}}
+
+
 def _complete(out):
     model = read_model(out / "pr-1.model.json")
     return {
@@ -64,14 +67,14 @@ def _complete(out):
 
 def test_matching_hashes_make_the_build_complete(built):
     _, _, out, _ = built
-    _write_notes(out, briefing={"card": "What changed."}, explanations=_complete(out))
+    _write_notes(out, briefing=BRIEFING, explanations=_complete(out))
     result = _rebuild(built)
     assert result.complete and result.missing == [] and result.stale == []
 
 
 def test_a_changed_body_makes_its_explanation_stale(built):
     repo, _, out, _ = built
-    _write_notes(out, briefing={"card": "What changed."}, explanations=_complete(out))
+    _write_notes(out, briefing=BRIEFING, explanations=_complete(out))
     commit(repo, {"app.py": HEAD["app.py"].replace("return 2", "return 3")}, "again")
     result = _rebuild(built)
     assert result.stale == ["app.py::f::function"]
@@ -211,3 +214,35 @@ def test_every_explanation_without_a_subject_is_named_at_once():
         notes.Refused, match="a.py::f::function, b.py::g::function. Remove"
     ):
         notes.check(model, {"explanations": extra})
+
+
+@pytest.mark.parametrize(
+    "briefing",
+    [
+        {},
+        {"card": "  "},
+        {"card": "What changed."},
+        {"card": "What changed.", "effort": {"reason": "no score"}},
+        {"card": "What changed.", "effort": {"score": 9}},
+        {"card": "What changed.", "effort": {"score": True}},
+        {"effort": {"score": 2}},
+    ],
+)
+def test_a_briefing_without_its_card_or_its_score_is_missing(briefing):
+    """R4.3: the description shows the card and the score, so both must exist."""
+    model = {
+        "modules": [],
+        "tests": [],
+        "otherFiles": [{"path": "a.txt", "change": "modified", "reason": "x"}],
+    }
+    assert notes.check(model, {"briefing": briefing})["missing"] == ["briefing"]
+
+
+def test_a_card_and_a_score_make_the_briefing_current():
+    model = {
+        "modules": [],
+        "tests": [],
+        "otherFiles": [{"path": "a.txt", "change": "modified", "reason": "x"}],
+    }
+    briefing = {"card": "What changed.", "effort": {"score": 2}}
+    assert notes.check(model, {"briefing": briefing})["missing"] == []

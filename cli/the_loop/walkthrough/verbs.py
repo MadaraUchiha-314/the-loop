@@ -331,9 +331,7 @@ def explain_prompt(
         names = [f"{f['change']}: {f['name']}" for f in test["functions"]]
         add(test["id"], test["hash"], "test file", test["path"], test["change"], names)
     if notes_mod.BRIEFING_ID in needed:
-        blocks.insert(
-            0, "the briefing is missing: write `title`, `delivers` and `briefing`"
-        )
+        blocks.insert(0, prompts.render("walkthrough/briefing-missing", inline=True))
     other = [
         f"- {o['path']} ({o['change']}; {o['reason']}; changed lines "
         + (", ".join(f"{a}-{b}" for a, b in o["ranges"]) or "none")

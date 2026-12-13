@@ -597,7 +597,7 @@ class ScenarioRun:
         model = load_json(scope.out_dir / f"{key}.model.json")
         assert model is not None
         notes = notes_mod.empty_notes()
-        notes["briefing"] = {"card": "What changed, and why."}
+        notes["briefing"] = {"card": "What changed, and why.", "effort": {"score": 2}}
         notes["explanations"] = {
             item: {"hash": digest, "text": "What this is for."}
             for item, digest in notes_mod.required(model)

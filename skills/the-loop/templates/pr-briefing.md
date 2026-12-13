@@ -9,6 +9,22 @@
      follows the change; the test is whether a sentence can come out without
      losing information. A gated section stays even when it is empty. -->
 
+<!-- STOP HERE when the work item ran the code walkthrough (issue-568): the page is the
+     briefing. Do not write this document. Instead:
+
+     1. Put the briefing in the walkthrough's notes file, `briefing`: the card, the
+        review-effort score and its reason, the key decisions, links to the evidence
+        records and the open questions. The page shows them on the first stop of the
+        pull request's tab. The card and the score are required.
+     2. Run `the-loop walkthrough build <id>` until it exits 0, then commit and push.
+     3. Run `the-loop walkthrough link <id> [--url <artifact address>]`. It puts one
+        block at the top of the description: the link, the committed page's path, the
+        card and the score. Write no guided tour and no change map: the page's stops
+        and its diagram replace them.
+
+     Keep the rest of the description as it is (the quiz banner block included). Use
+     the template below only for a work item that did not run the walkthrough. -->
+
 # <PR title> — reviewer briefing
 
 ## The short version

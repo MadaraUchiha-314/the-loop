@@ -41,7 +41,7 @@ def _build(repo, number=7, explain=True):
     assert main(argv) == 1
     if explain:
         data = notes_mod.empty_notes()
-        data["briefing"] = {"card": "What changed."}
+        data["briefing"] = {"card": "What changed.", "effort": {"score": 2}}
         data["explanations"] = {
             i: {"hash": h, "text": "why"}
             for i, h in notes_mod.required(read_model(out / f"{key}.model.json"))

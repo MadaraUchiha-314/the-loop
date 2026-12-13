@@ -100,6 +100,15 @@ def _evidence(repo):
 
 
 def test_the_link_is_recorded_and_the_block_is_sent(repo, service, capsys):
+    """
+    Feature: the code walkthrough is linked from the pull request description
+    Requirement: docs/specs/issue-568/requirements.md#R7.5, #R4.3
+    Scenario: The link verb puts the card, the score and the link at the top of the description
+        Given a built walkthrough whose briefing has a card and a score
+        When `the-loop walkthrough link` runs with the artifact's address
+        Then the address is in the evidence record
+        And the block sent for the description holds the link, the card and the score
+    """
     _build(repo)
     assert _link(repo, "--url", URL) == 0
     assert f"| `{PAGE}` | {URL} |" in _evidence(repo)
