@@ -5,12 +5,14 @@
 //   node docs/specs/issue-568/evidence/ui/check.mjs /tmp/wt/walkthrough.html [outDir]
 //
 // Drives the page the CLI built from the fixture through every state of the
-// evidence plan, in light and dark, and guided mode at 390 px. Checks: each
-// state shows what it should, the hostile string in a body, a file name, a
-// signature, an explanation and the briefing is visible as text and runs
-// nothing, the page makes no request with the network blocked, no page error,
-// no serious or critical axe violation, the keyboard reaches every control,
-// arrow keys move the stop, and reduced motion removes the animation.
+// evidence plan, in light and dark, and guided mode at 390 px. Checks: one stop
+// per source file with its whole diff open, line numbers and syntax colours;
+// each note sits at the line its declaration starts on; settings share one
+// stop and tests share one stop; the hostile string in a diff, a file name, an
+// explanation and the briefing is visible as text and runs nothing; the page
+// makes no request with the network blocked, no page error, no serious or
+// critical axe violation, the keyboard reaches every control, arrow keys move
+// the stop, and reduced motion removes the animation.
 // Screenshots land in outDir (default: this directory). Exit code 1 on failure.
 // MODULES=<dir with node_modules> and CHROMIUM=<binary> override the defaults.
 import { readFileSync } from 'node:fs';
@@ -76,84 +78,108 @@ for (const scheme of ['light', 'dark']) {
   await axe(page, `${scheme} overview`);
   await shot('overview');
 
-  // Guided, by module: briefing, module stop, each kind of card.
+  // Guided: the briefing, then one stop per source file.
   await tabTo(page, 'PR #7');
   const briefing = await text(page, '#main');
   check(briefing.includes('Reviewer briefing') && briefing.includes('Review effort 2 / 5'), `${scheme}: the first stop is the briefing with its effort score`);
   check(briefing.includes('<img src=x onerror='), `${scheme}: hostile briefing text is visible as text`);
   check(/1 stale/.test(briefing), `${scheme}: the briefing counts the stale explanation`);
+  check((await page.locator('.diagram .node').count()) === 3, `${scheme}: the briefing stop maps the three source files`);
+  check((await page.locator('.diagram .edge').count()) >= 1, `${scheme}: the map draws the call between files`);
+  check((await where(page)) === 'Stop 1 of 7', `${scheme}: seven stops — briefing, three source files, settings, tests, other files (${await where(page)})`);
+  await axe(page, `${scheme} briefing`);
   await shot('briefing');
-  await page.locator('#next').click();
-  const moduleStop = await text(page, '.card');
-  check(/module/.test(moduleStop) && /changed in this module/.test(moduleStop), `${scheme}: a module stop opens each module`);
-  await axe(page, `${scheme} module stop`);
-  await shot('module-stop');
 
-  // "By module" finishes a module before the next one starts.
-  const files = [];
-  await tabTo(page, 'PR #7');
-  for (let i = 0; i < 60 && !(await page.locator('#next').isDisabled()); i++) {
+  // Every source file is one stop, and no stop is a single declaration.
+  const names = [];
+  for (let i = 0; i < 10 && !(await page.locator('#next').isDisabled()); i++) {
     await page.locator('#next').click();
-    const f = await page.evaluate(() => { const k = document.querySelector('.card .kicker span:last-child'); const b = document.querySelector('.card .badge.kind'); return b && b.textContent !== 'test' && k ? k.textContent : null; });
-    if (f && files[files.length - 1] !== f) files.push(f);
+    names.push(await text(page, '.card h2.name'));
   }
-  check(new Set(files).size === files.length && files.length >= 3, `${scheme}: guided by module finishes a module before the next (${files.length} modules)`);
+  check(names.length === 6 && names.slice(0, 3).every(n => n.endsWith('.py')) && new Set(names).size === 6,
+    `${scheme}: each source file is one stop (${names.join(' | ')})`);
+  check(names[3] === 'Settings' && names[4] === 'Changed test files', `${scheme}: settings share one stop and tests share one stop`);
 
-  const kind = k => `(() => { const b = document.querySelector('.card > .kicker .badge.kind'); return !!b && b.textContent === '${k}'; })()`;
   const named = n => `(() => { const h = document.querySelector('.card h2.name'); return !!h && h.textContent === '${n}'; })()`;
   await tabTo(page, 'PR #7');
-  if (await stopAt(page, named('total'), 'the function card')) {
+  if (await stopAt(page, named('shop/cart.py'), 'the stop of shop/cart.py')) {
     const card = await text(page, '.card');
-    check(card.includes("note='</script><script>window.__pwned=1</script>"), `${scheme}: hostile signature is visible as text`);
+    // The whole diff of the file is open: no button to press first.
+    check(card.includes('from shop.tax import rate_for') && card.includes('def total(n):') && card.includes('RATE = 3'),
+      `${scheme}: the stop shows the whole diff of the file, code outside declarations included`);
+    check((await page.locator('.code .l.a').count()) >= 10 && (await page.locator('.code .l.d').count()) >= 2,
+      `${scheme}: added and removed lines are marked`);
+    const numbers = await page.locator('.code .l.a .no').allInnerTexts();
+    check(numbers.some(n => /^\d+$/.test(n.trim())), `${scheme}: the diff carries line numbers`);
+    check(card.includes('# </script><script>window.__pwned=1</script>'), `${scheme}: hostile comment in the diff is visible as text`);
+    check(card.includes("note='</script><script>window.__pwned=1</script>"), `${scheme}: hostile signature in the diff is visible as text`);
     check(card.includes('Explains this change. </script>'), `${scheme}: hostile explanation is visible as text`);
-    check(/Called by/i.test(card) && /Calls[\s\S]*_round/i.test(card) && /Tests[\s\S]*test_total/i.test(card), `${scheme}: a function card lists callers, callees and tests`);
-    check((await page.locator('.diagram .node.on').count()) === 1, `${scheme}: the diagram marks the current declaration`);
-    check((await page.locator('.diagram .edge.path').count()) >= 1, `${scheme}: the diagram highlights the call path`);
-    await shot('function-card');
-    await page.getByRole('button', { name: 'Show body' }).click();
-    const diff = await text(page, '.code');
-    check(diff.includes('-def total(n):') && diff.includes('# </script><script>window.__pwned=1</script>'), `${scheme}: the body opens as a diff, hostile comment as text`);
-    await shot('body-diff');
-    await press(page, 'New code');
-    const fresh = await text(page, '.code');
-    check(!fresh.includes('def total(n):\n') && fresh.includes('def total(n, mode=Mode.NET'), `${scheme}: the body switches to the new code only`);
-    await axe(page, `${scheme} function card, body open`);
-    await shot('body-new');
+    // Syntax colours: a keyword, a string and a comment each have their own.
+    const colours = await page.evaluate(() => { const c = k => { const e = document.querySelector('.code .t' + k); return e ? getComputedStyle(e).color : null; };
+      const plain = getComputedStyle(document.querySelector('.code .tx')).color; return { plain, comment: c(1), string: c(2), keyword: c(3), number: c(4), call: c(5) }; });
+    check(colours.keyword && colours.string && colours.comment && new Set(Object.values(colours)).size >= 5,
+      `${scheme}: keywords, strings, comments and numbers have their own colours`);
+    const kw = await page.locator('.code .t3').allInnerTexts();
+    check(kw.includes('def') && kw.includes('return') && kw.includes('class'), `${scheme}: the coloured keywords are the language's own (${[...new Set(kw)].slice(0, 6).join(' ')})`);
+    // Each note sits right above the line its declaration starts on.
+    const placed = await page.evaluate(() => [...document.querySelectorAll('.hunk .note')].map(n => {
+      const next = n.nextElementSibling; const line = next && next.querySelector('.l .tx'); return [n.querySelector('h3').textContent, line ? line.textContent : null]; }));
+    const at = Object.fromEntries(placed);
+    check((at.total || '').startsWith('def total(n, mode=Mode.NET') && (at.Mode || '').startsWith('class Mode(Enum)') && (at._round || '').startsWith('def _round(value)'),
+      `${scheme}: each explanation sits above the line its declaration starts on`);
+    check(placed.length === 5, `${scheme}: the stop carries a note for each changed declaration (${placed.length})`);
+    const note = page.locator('.note[data-item="shop/cart.py::total::function"]');
+    check((await note.locator('summary').innerText()).startsWith('Called by'), `${scheme}: callers, callees and tests fold under the note`);
+    await note.locator('summary').click();
+    const rel = await note.innerText();
+    check(/Calls[\s\S]*_round/i.test(rel) && /Tests[\s\S]*test_total/i.test(rel), `${scheme}: an opened note lists callers, callees and tests`);
+    check((await text(page, '.note[data-item="shop/cart.py::_round::function"] .stale')).startsWith('Explanation is stale'), `${scheme}: a stale explanation shows a notice, not its text`);
+    check((await text(page, '.note[data-item="shop/cart.py::Mode::enum"]')).includes('enum'), `${scheme}: an enum has its own note`);
+    await axe(page, `${scheme} source file stop`);
+    await shot('module-stop');
+    await note.scrollIntoViewIfNeeded();
+    await shot('note-open');
+    // A link in a note goes to the stop of the file that holds the target.
+    await note.getByRole('button', { name: 'rate_for', exact: true }).click();
+    check((await text(page, '.card h2.name')) === 'shop/tax.py', `${scheme}: a callee link opens the stop of its file`);
   }
   await tabTo(page, 'PR #7');
-  if (await stopAt(page, kind('enum'), 'the enum card')) {
-    check((await text(page, '.card')).includes('class Mode(Enum)'), `${scheme}: an enum gets a card with its signature`);
-    await shot('enum-card');
+  if (await stopAt(page, `(() => { const h = document.querySelector('.card h2.name'); return !!h && h.textContent.includes('onerror'); })()`, 'the stop of the hostile file name')) {
+    check((await text(page, '.card h2.name')) === 'shop/a<img src=x onerror=window.__pwned=1>.py', `${scheme}: hostile file name is visible as text`);
   }
   await tabTo(page, 'PR #7');
-  if (await stopAt(page, named('_round'), 'the stale card')) {
-    check((await text(page, '.card .stale')).startsWith('Explanation is stale'), `${scheme}: a stale explanation shows a notice, not its text`);
-    await shot('stale-notice');
-  }
-  await tabTo(page, 'PR #7');
-  if (await stopAt(page, named('odd_name'), 'the card of the hostile file name')) {
-    check((await text(page, '.card .kicker')).includes('a<img src=x onerror=window.__pwned=1>.py'), `${scheme}: hostile file name is visible as text`);
-  }
-  await tabTo(page, 'PR #7');
-  if (await stopAt(page, kind('setting'), 'the setting card')) {
+  if (await stopAt(page, named('Settings'), 'the settings stop')) {
     const card = await text(page, '.card');
-    check(/retries/.test(card) && /Before[\s\S]*After/i.test(card) && /3[\s\S]*5/.test(card), `${scheme}: a setting card shows old and new values`);
-    await shot('setting-card');
+    check(/retries/.test(card) && /Before[\s\S]*After/i.test(card) && /3[\s\S]*5/.test(card), `${scheme}: a setting shows old and new values`);
+    check(card.includes('retries: 5') && (await page.locator('.code .t7').count()) >= 1, `${scheme}: the settings stop shows the file's diff with its keys coloured`);
+    await axe(page, `${scheme} settings stop`);
+    await shot('settings-stop');
   }
-  if (await stopAt(page, kind('test'), 'the tests section')) {
-    check(/Exercises[\s\S]*total/i.test(await text(page, '.card')), `${scheme}: a test card lists what it exercises`);
+  if (await stopAt(page, named('Changed test files'), 'the tests stop')) {
+    const card = page.locator('.card');
+    check((await card.innerText()).includes('tests/test_cart.py'), `${scheme}: the tests stop lists each changed test file`);
+    await card.locator('summary', { hasText: 'Changed tests' }).click(); await page.waitForTimeout(150); // the part is drawn on its toggle event
+    check(/Exercises[\s\S]*total/i.test(await card.innerText()), `${scheme}: a test file lists what it exercises`);
+    check((await page.locator('.card .code').count()) === 0, `${scheme}: a test diff is not drawn until it is opened`);
+    await card.locator('summary', { hasText: 'Diff' }).click(); await page.waitForTimeout(150); // the part is drawn on its toggle event
+    check((await card.innerText()).includes('assert total(1) == 3'), `${scheme}: a test file's diff opens in place`);
+    await axe(page, `${scheme} tests stop`);
     await shot('tests');
   }
   if (await stopAt(page, `(() => { const k = document.querySelector('.card .kicker'); return !!k && k.textContent === 'Other changed files'; })()`, 'the other files')) {
     check((await text(page, '.card')).includes('Makefile'), `${scheme}: other changed files are listed`);
   }
 
-  // Guided, by code flow: the entry point first, then what it calls.
+  // By code flow: the file of the entry point first, then the files it calls into.
   await tabTo(page, 'PR #7');
+  const byModule = [];
+  for (let i = 0; i < 3; i++) { await page.locator('#next').click(); byModule.push(await text(page, '.card h2.name')); }
   await press(page, 'By code flow');
   const flow = [];
-  for (let i = 0; i < 4; i++) { await page.locator('#next').click(); flow.push(await text(page, '.card h2.name')); }
-  check(flow[0] === 'total' && flow.indexOf('_round') > 0 && flow.indexOf('rate_for') > 0 && !flow.some(f => f.includes('/')), `${scheme}: by code flow traces total down its calls, with no module stop (${flow.join(' › ')})`);
+  for (let i = 0; i < 3; i++) { await page.locator('#next').click(); flow.push(await text(page, '.card h2.name')); }
+  check(flow[0] === 'shop/cart.py' && flow.indexOf('shop/tax.py') > 0 && new Set(flow).size === 3,
+    `${scheme}: by code flow starts at the file of the entry point (${flow.join(' › ')})`);
+  check((await where(page)) === 'Stop 4 of 7', `${scheme}: by code flow keeps one stop per file`);
   await shot('by-flow');
   await press(page, 'By module');
 
@@ -165,23 +191,33 @@ for (const scheme of ['light', 'dark']) {
   await page.locator('body').press('ArrowLeft');
   check(before !== after && (await where(page)) === before, `${scheme}: arrow keys move the stop (${before} → ${after})`);
   const reached = new Set();
-  await page.locator('#next').click(); await page.locator('#next').click();
-  await page.evaluate(() => document.activeElement && document.activeElement.blur());
-  for (let i = 0; i < 80; i++) {
-    await page.keyboard.press('Tab');
-    reached.add(await page.evaluate(() => { const a = document.activeElement; if (!a) return ''; if (a.closest('svg')) return 'node'; return a.getAttribute('role') === 'tab' ? 'tab' : a.id || a.className || a.tagName; }));
-  }
-  for (const want of ['tab', 'm-guided', 'm-explore', 'o-flow', 'internal', 'next', 'bodybtn', 'node'])
+  const walk = async () => { await page.evaluate(() => document.activeElement && document.activeElement.blur());
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press('Tab');
+      reached.add(await page.evaluate(() => { const a = document.activeElement; if (!a) return ''; if (a.closest('svg')) return 'node'; return a.getAttribute('role') === 'tab' ? 'tab' : a.id || a.className || a.tagName; }));
+    } };
+  await walk();
+  await stopAt(page, named('shop/cart.py'), 'the stop of shop/cart.py, for the keyboard');
+  await walk();
+  for (const want of ['tab', 'm-guided', 'm-explore', 'o-flow', 'internal', 'next', 'node', 'link', 'code', 'SUMMARY'])
     check(reached.has(want), `${scheme}: the keyboard reaches ${want}`);
 
-  // Internal switch, then explore mode.
+  // Internal switch: the notes of internal declarations go, the diff stays.
   await tabTo(page, 'PR #7');
-  const all = await where(page);
+  await stopAt(page, named('shop/cart.py'), 'the stop of shop/cart.py, for the internal switch');
   await page.locator('#internal').uncheck();
-  check((await where(page)) !== all && /hidden/.test(await text(page, '#hiddencount')), `${scheme}: the internal switch hides internal declarations and says how many`);
+  const withoutInternal = await text(page, '.card');
+  check(/hidden/.test(await text(page, '#hiddencount')) && (await page.locator('.note[data-item="shop/cart.py::_round::function"]').count()) === 0
+    && withoutInternal.includes('def _round(value)'), `${scheme}: the internal switch hides internal notes, says how many, and keeps the diff`);
+
+  // Explore: every file on one page, each opened where it stands.
   await press(page, 'Explore');
-  const explore = await text(page, '#main');
-  check(explore.includes('total') && !explore.includes('_round\n') && explore.includes('shop/tax.py'), `${scheme}: explore mode shows every module at once, internal hidden`);
+  const closed = await text(page, '#main');
+  check(closed.includes('shop/cart.py') && closed.includes('shop/tax.py') && closed.includes('Changed test files') && (await page.locator('.code').count()) === 0,
+    `${scheme}: explore mode lists every file, with no diff drawn until one is opened`);
+  await page.locator('details.outline > summary', { hasText: 'shop/cart.py' }).click(); await page.waitForTimeout(150); // the part is drawn on its toggle event
+  check((await text(page, '#main')).includes('def total(n, mode=Mode.NET') && (await page.locator('.note[data-item="shop/cart.py::_round::function"]').count()) === 0,
+    `${scheme}: an opened file shows its diff and notes, internal hidden`);
   await axe(page, `${scheme} explore`);
   await shot('explore-internal-hidden');
 
@@ -196,7 +232,7 @@ for (const scheme of ['light', 'dark']) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: 'light' });
   await page.goto(url);
   await tabTo(page, 'PR #7');
-  await page.locator('#next').click(); await page.locator('#next').click(); await page.locator('#next').click();
+  for (let i = 0; i < 6 && (await page.locator('.card h2.name').first().innerText()) !== 'shop/cart.py'; i++) await page.locator('#next').click();
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check(wide <= 0, `390 px: no horizontal scroll (${wide} px over)`);
   await axe(page, '390 px guided');
@@ -223,7 +259,6 @@ for (const scheme of ['light', 'dark']) {
   const animation = await page.evaluate(() => getComputedStyle(document.querySelector('.card')).animationName);
   check(animation !== 'none', `default motion: the entering card animates (${animation})`);
   // Frames of the guided flow, for the animated capture.
-  await press(page, 'By code flow');
   for (let i = 1; i <= 3; i++) { await page.locator('#next').click(); await page.waitForTimeout(350); await page.screenshot({ path: join(out, `flow-frame-${i}.png`) }); }
   await page.close();
 }
