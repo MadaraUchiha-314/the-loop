@@ -19,8 +19,8 @@ overrides: {}
 
 Four rows carry the weight:
 
-- **T1, unit.** The extractor is proved on small fixture repositories: four languages,
-  every kind of declaration, every kind of change.
+- **T1, unit.** The extractor is proved on small fixture repositories: four languages
+  and three configuration formats, every kind of declaration, every kind of change.
 - **T8, security.** One negative test per abuse case, because the page runs script in a
   reviewer's browser from text other people wrote.
 - **T5, UI.** The rendered page is driven in a headless browser and compared with the
@@ -29,7 +29,7 @@ Four rows carry the weight:
   stale and absent.
 
 Everything runs in this repository with fakes and fixtures. One live step is planned:
-the walkthrough of the first implementation pull request is built and published for the
+the walkthrough of the implementation pull request is built and published for the
 author, as the design's delivery order says. Contract testing is `n/a`.
 
 **Check:** that every abuse case in `design.md` § Security design has a case under T8,
@@ -43,7 +43,7 @@ and that the install check (T13) names the platforms you expect.
 | T2 | Integration (scenario) | yes | `walkthrough build`, `status` and `link` against a fixture git repository with several pull-request ranges, Gherkin-documented | `cd cli && uv run python -m pytest -q tests/test_walkthrough_integration.py` |
 | T3 | Contract (OpenAPI / GraphQL SDL) | n/a — the change adds no endpoint to the control-plane API; the model and notes formats are covered by schema tests in T1 and golden files in T6 | | |
 | T4 | End-to-end | yes | the work-item loop and the pull-request loop walked through `code-walkthrough`, `reviewer-briefing` and the approval gate, by the scenario runner | `cd cli && uv run python -m pytest -q tests/test_pdlc_e2e_integration.py` |
-| T5 | UI / visual | yes | the rendered page matches the prototype: overview tab, guided mode, explore mode, body open as diff and as new code, internal switch, labels; light, dark and 390 px | `node docs/specs/issue-568/evidence/ui/check.mjs` |
+| T5 | UI / visual | yes | the rendered page matches the prototype: overview tab, guided mode by module and by code flow, a module stop, a setting card, explore mode, body open as diff and as new code, internal switch, labels; light, dark and 390 px | `node docs/specs/issue-568/evidence/ui/check.mjs` |
 | T6 | Snapshot / parity | yes | golden model and page for one fixture change; golden phase-selection checklists (GitHub, Jira, handoff); the graph and docs parity tests | `cd cli && uv run python -m pytest -q` (the parity and fixture tests) |
 | T7 | Performance | yes | a synthetic change of 5,000 lines in a synthetic repository of 200,000 lines builds in under 60 seconds; the gate check alone takes under 2 seconds | `cd cli && uv run python -m pytest -q -m slow -k walkthrough_performance` |
 | T8 | Security / abuse case | yes | one negative test per abuse case 1–8, and each fail-closed rule | `cd cli && uv run python -m pytest -q -k "walkthrough and abuse"`, plus the browser cases in `check.mjs` |
@@ -51,7 +51,7 @@ and that the install check (T13) names the platforms you expect.
 | T10 | Migration / upgrade | yes | a work item frozen before the change has no `code-walkthrough` row and walks as before, with today's briefing; `the-loop check` reports nothing new for it | `cd cli && uv run python -m pytest -q -k "walkthrough and (legacy or pre_change)"` |
 | T11 | Manual exploratory | yes | the published artifact opens and behaves as the committed page does; the pull request description block renders | procedure under Verification activities |
 | T12 | Static checks | yes | lint, format, types, config validation, markdown lint | `make check` and `npx --yes markdownlint-cli2@0.18.1` |
-| T13 | Install | yes | the CLI with its parser installs with no compiler on Linux x86-64, Linux arm64, macOS arm64 and Windows x86-64, on the oldest and newest supported Python | the CI install job added by the first pull request; locally `uv pip install --only-binary :all: ./cli` in a clean environment |
+| T13 | Install | yes | the CLI with its parser installs with no compiler on Linux x86-64, Linux arm64, macOS arm64 and Windows x86-64, on the oldest and newest supported Python | the CI install job added by the implementation pull request; locally `uv pip install --only-binary :all: ./cli` in a clean environment |
 | T14 | Determinism | yes | two builds of the same code and notes give identical bytes, on two operating systems | `cd cli && uv run python -m pytest -q -k "walkthrough and identical"` and a comparison of the golden page across the CI matrix |
 
 ## Scenarios & requirement trace
@@ -63,6 +63,8 @@ Requirement numbers are those of `requirements.md`, read with the four changes i
 |-----|----------------|-----------------|
 | T1 | R1.1, R1.2 | one fixture per language holds a function, a method, a class, an enum, an interface or struct, a type alias and a constant; each appears with its file, signature, kind of change and visibility |
 | T1 | R1.1 | a declaration that only moved inside its file is not listed; a removed one is listed as removed |
+| T1 | R1.1, design: settings | a changed key in YAML, JSON and TOML gives a setting with old and new values; reordered keys and changed comments give none; a section over 50 changed values is cut with a count; a lock file is listed, not explained |
+| T1 | R3.1, design: orders | the by-module order lists every declaration of a module before the next module, and a module before the modules it calls into; the code-flow order follows each entry point down its calls |
 | T1 | R1.4–R1.6 | a caller in an unchanged file is found; callees stop at one level; a name with two candidates gives an approximate edge; an imported name gives a resolved edge |
 | T1 | R1.7, R3.11 | a test file is recognised by each language's convention and linked to the declarations it references |
 | T1 | R1.9, R1.10 | an agent-written entry for an unparsed file is accepted and marked; one outside the diff refuses the build and is named |
@@ -71,6 +73,7 @@ Requirement numbers are those of `requirements.md`, read with the four changes i
 | T1 | R6.3 | the code digest ignores files under the spec folder and changes when a code file changes |
 | T1 | NFR size | a change over the size limit drops bodies, largest first, and the page says so |
 | T2 | R1, widened | `Scenario: A changed enum, class and function each get a card` |
+| T2 | design: settings | `Scenario: A changed YAML key gets a setting card with old and new values` |
 | T2 | R1.8, NFR determinism | `Scenario: The same code builds the same bytes` |
 | T2 | R2.2, R2.3 | `Scenario: A body change marks its explanation stale` |
 | T2 | R5.1–R5.3, R5.5 | `Scenario: Two pull requests give two tabs and an overview with the calls between them` |
@@ -83,8 +86,9 @@ Requirement numbers are those of `requirements.md`, read with the four changes i
 | T4 | R6.3 | `Scenario: Committing the page does not make it stale` |
 | T4 | R8.1, R8.2, R4.4 | `Scenario: A work item that unticks the walkthrough keeps today's briefing` |
 | T4 | R7.3, R8.3 | `Scenario: A session with no artifact tool passes on the committed page` |
-| T4 | R6.4, R6.5 | the after-push hook runs the build for a work item with a walkthrough, reports stale explanations, exits 0 on every path, and does nothing for a work item without one |
-| T5 | R3.1–R3.11, R4.1, R4.5, R5.3 | each state of the page, listed under Evidence plan |
+| T4 | R6.4, R6.5 | `Scenario: A turn cannot end while the page is stale` — `sessions stop-check` rebuilds a stale page, refuses the turn with the list of explanations, allows it once the page is committed and current, and costs nothing for a work item without a walkthrough |
+| T4 | R6.4 | the same check answers through the wrapper in each harness protocol: Claude Code, Codex and Cursor |
+| T5 | R3.1–R3.11, R4.1, R4.5, R5.3 | each state of the page, listed under Evidence plan; `Scenario: Guided mode by module finishes a module before the next one` |
 | T6 | R8.1, R7.1 | the phase-selection row in each golden checklist; the golden page starts with the generated marker |
 | T7 | NFR speed | the two time limits |
 | T8 | Abuse cases 1–8, fail-closed | see the table below |
@@ -113,7 +117,7 @@ Requirement numbers are those of `requirements.md`, read with the four changes i
   tests in a temporary folder.
 - **Services / containers:** none. GitHub is faked by the test suite's existing fake
   client and scenario runner.
-- **Fixtures & data:** new fixture sources in four languages under
+- **Fixtures & data:** new fixture sources in four languages and three configuration formats under
   `cli/tests/fixtures/walkthrough/`, golden model and page files beside them, and a
   state file frozen in the pre-change format for T10.
 - **Credentials:** none. The live step of T11 uses the session's own artifact tool.
@@ -131,7 +135,7 @@ Requirement numbers are those of `requirements.md`, read with the four changes i
 | Row | Evidence | Path under `evidence/` |
 |-----|----------|------------------------|
 | T1, T2, T4, T6, T10, T14 | test summary: counts, duration, the scenario table from `the-loop scenarios --format markdown` | `tests.md` |
-| T5, T9 | the check's output, and a screenshot of each state: overview tab, briefing stop, a function card, an enum card, a body as diff, a body as new code, a stale notice, an approximate edge, explore mode with internal hidden, the tests section; each in light and dark, and guided mode at 390 px | `ui/check.md`, `ui/<state>-<theme>.png` |
+| T5, T9 | the check's output, and a screenshot of each state: overview tab, briefing stop, a module stop, a function card, an enum card, a setting card, guided mode by code flow, a body as diff, a body as new code, a stale notice, an approximate edge, explore mode with internal hidden, the tests section; each in light and dark, and guided mode at 390 px | `ui/check.md`, `ui/<state>-<theme>.png` |
 | T5 | an animated capture of guided mode moving through three stops with the call path highlighted | `ui/guided-flow.gif` |
 | T7 | the two measured times and the machine they ran on | `performance.md` |
 | T8 | the abuse-case test names and their results, one row per case | `security-tests.md` |

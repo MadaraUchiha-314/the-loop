@@ -54,6 +54,11 @@ main.one{grid-template-columns:minmax(0,1fr)}
 .name{margin:0 0 6px;font-size:18px;font-family:var(--mono);overflow-wrap:anywhere}
 .sig{font-family:var(--mono);font-size:14px;background:var(--code);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre;margin:6px 0 12px}
 .why{margin:0 0 12px}
+.vals{border-collapse:collapse;width:100%;margin:6px 0 12px;font-family:var(--mono);font-size:13px}
+.vals td,.vals th{padding:5px 8px;border-bottom:1px solid var(--line)}
+.vals .o{background:var(--del)}.vals .n{background:var(--add)}
+.modlist{list-style:none;margin:8px 0 0;padding:0}.modlist li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
+.crumb{font-size:12px;color:var(--muted);margin-bottom:8px}
 .stale{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:8px 12px;margin:0 0 12px}
 .rel{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:10px}
 .rel h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0 0 4px;font-weight:600}
@@ -98,6 +103,9 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute
   <div class="seg" role="group" aria-label="Mode">
     <button id="m-guided" aria-pressed="true">Guided</button><button id="m-explore" aria-pressed="false">Explore</button>
   </div>
+  <div class="seg" role="group" aria-label="Order of the stops" id="orderseg">
+    <button id="o-module" aria-pressed="true">By module</button><button id="o-flow" aria-pressed="false">By code flow</button>
+  </div>
   <label><input type="checkbox" id="internal" checked> Show internal</label>
   <span class="hidden-count" id="hiddencount" aria-live="polite"></span>
   <div class="pos" id="pos">
@@ -134,6 +142,10 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute
    {"id":"escape","name":"_escape_embedded","kind":"function","vis":"internal","change":"added","file":"cli/the_loop/walkthrough/render.py","sig":"def _escape_embedded(data: str) -> str","why":"Stops source text from ending the data block early. <script>alert(1)<\/script> in a changed file stays text.","calls":[],"tests":["t2"],"body":["+def _escape_embedded(data):","+    return data.replace(\"</\", \"<\\\\/\")"]},
    {"id":"max","name":"MAX_PAGE_BYTES","kind":"constant","vis":"public","change":"modified","file":"cli/the_loop/walkthrough/render.py","sig":"MAX_PAGE_BYTES = 16 * 1024 * 1024","why":"The size limit of an artifact. Above it the page leaves out bodies and says so.","calls":[],"tests":[],"body":["-MAX_PAGE_BYTES = 8 * 1024 * 1024","+MAX_PAGE_BYTES = 16 * 1024 * 1024"]},
    {"id":"sh","name":"publish","kind":"function","vis":"public","change":"modified","agent":true,"file":"scripts/release.sh","sig":"publish()","why":"Uploads the built package. The change adds the parser wheels to the upload list.","calls":[],"tests":[],"body":[" publish() {","+  upload dist/*.whl"," }"]}],
+  "settings":[
+   {"id":"cfg","name":"nodes: code-walkthrough","kind":"setting","vis":"public","change":"added","file":"cli/the_loop/graph/pdlc-pr-loop.yaml","why":"Adds the walkthrough node to the pull request loop, before the reviewer briefing. Its exit hook is the freshness gate.",
+    "values":[{"path":"nodes[code-walkthrough].actor","old":null,"new":"agent"},{"path":"nodes[code-walkthrough].skippable","old":null,"new":"true"},{"path":"nodes[code-walkthrough].exit[0]","old":null,"new":"walkthrough-current"},{"path":"edges[security-review → reviewer-briefing].to","old":"reviewer-briefing","new":"code-walkthrough"}],
+    "body":["+  - id: code-walkthrough","+    actor: agent","+    skippable: true","+    exit: [walkthrough-current]","-  - {from: security-review, to: reviewer-briefing, on: pass}","+  - {from: security-review, to: code-walkthrough, on: pass}"]}],
   "tests":[
    {"id":"t1","name":"test_model_is_byte_identical","file":"cli/tests/test_walkthrough_extract.py","why":"Builds the model twice from one tree and compares the bytes.","covers":["build","extract","decl"]},
    {"id":"t2","name":"test_script_terminator_is_escaped","file":"cli/tests/test_walkthrough_render.py","why":"Puts a script end tag in a function body and checks that the page still has one data block.","covers":["render","escape"]},
@@ -144,19 +156,28 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute
 const D=JSON.parse(document.getElementById('data').textContent);
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
-const S={tab:D.overview.prs.length>1?-1:0,mode:'guided',stop:0,internal:true,open:{},view:{}};
+const S={tab:D.overview.prs.length>1?-1:0,mode:'guided',order:'module',stop:0,internal:true,open:{},view:{}};
 $('title').textContent=D.workItem;$('sub').textContent=D.built;
 
 const tab=()=>D.tabs[S.tab];
-const byId=id=>tab().decls.find(d=>d.id===id);
+const all=()=>tab().decls.concat(tab().settings||[]);
+const byId=id=>all().find(d=>d.id===id);
 const visible=()=>tab().decls.filter(d=>S.internal||d.vis!=='internal');
 const callersOf=id=>tab().decls.filter(d=>(d.calls||[]).concat(d.approxCalls||[]).includes(id));
 // Guided order: entry points first (nothing in the change uses them), then what they reach.
-function order(){const seen=[],out=d=>(d.calls||[]).concat(d.approxCalls||[]);
+function order(everything){const seen=[],out=d=>(d.calls||[]).concat(d.approxCalls||[]);
   const visit=id=>{if(seen.includes(id))return;seen.push(id);out(byId(id)).forEach(visit)};
   tab().decls.filter(d=>!callersOf(d.id).length).sort((a,b)=>out(b).length-out(a).length).forEach(d=>visit(d.id));
-  return seen.map(byId).filter(d=>S.internal||d.vis!=='internal')}
-function stops(){return [{t:'briefing'},...order().map(d=>({t:'decl',d})),...tab().tests.map(x=>({t:'test',x}))]}
+  return seen.map(byId).filter(d=>everything||shown(d))}
+const shown=d=>S.internal||d.vis!=='internal';
+// Modules in the order the code flow first reaches them; configuration files last.
+function modules(){const files=[];order(true).forEach(d=>{if(!files.includes(d.file))files.push(d.file)});
+  (tab().settings||[]).forEach(d=>{if(!files.includes(d.file))files.push(d.file)});
+  return files.map(f=>({file:f,items:all().filter(d=>d.file===f&&shown(d)),total:all().filter(d=>d.file===f).length})).filter(m=>m.items.length)}
+function stops(){const mid=S.order==='module'
+    ?modules().flatMap(m=>[{t:'module',m},...m.items.map(d=>({t:'decl',d,m}))])
+    :order().concat((tab().settings||[])).map(d=>({t:'decl',d}));
+  return [{t:'briefing'},...mid,...tab().tests.map(x=>({t:'test',x}))]}
 
 function renderTabs(){const t=$('tabs');t.textContent='';
   const add=(label,i)=>{const b=el('button',null,label);b.setAttribute('role','tab');b.setAttribute('aria-selected',String(S.tab===i));
@@ -172,13 +193,16 @@ function relList(title,ids,approx){const box=el('div');box.append(el('h3',null,t
     if(isApprox)li.append(el('span','approx','approximate'));ul.append(li)};
   ids.forEach(i=>item(i,false));(approx||[]).forEach(i=>item(i,true));box.append(ul);return box}
 
-function declCard(d,animate){const c=el('section','card'+(animate?' enter':''));
+function declCard(d,animate,crumb){const c=el('section','card'+(animate?' enter':''));
+  if(crumb)c.append(el('div','crumb',crumb));
   const k=el('div','kicker');k.append(el('span','badge kind',d.kind),el('span','badge',d.vis),el('span','badge',d.change),el('span',null,d.file));
   if(d.agent)k.append(el('span','badge warn','structure written by the agent'));c.append(k);
   c.append(el('h2','name',d.name));
-  c.append(el('div','sig',d.sig));
+  if(d.kind==='setting'){const t=el('table','vals');const h=el('tr');['Value','Before','After'].forEach(x=>h.append(el('th',null,x)));t.append(h);
+    d.values.forEach(v=>{const r=el('tr');r.append(el('td',null,v.path),el('td',v.old==null?'':'o',v.old==null?'—':v.old),el('td',v.new==null?'':'n',v.new==null?'—':v.new));t.append(r)});c.append(t)}
+  else c.append(el('div','sig',d.sig));
   c.append(d.stale?el('p','stale','Explanation is stale: this body changed after it was written. Rebuild to refresh it.'):el('p','why',d.why));
-  const rel=el('div','rel');const callable=d.kind==='function'||d.kind==='method';
+  const rel=el('div','rel');if(d.kind==='setting')rel.style.display='none';const callable=d.kind==='function'||d.kind==='method';
   rel.append(relList(callable?'Called by':'Used by',callersOf(d.id).map(x=>x.id)));
   if(callable||d.kind==='class')rel.append(relList(callable?'Calls':'Uses',d.calls||[],d.approxCalls));
   const tests=el('div');tests.append(el('h3',null,'Tests'));const ul=el('ul');
@@ -195,6 +219,11 @@ function declCard(d,animate){const c=el('section','card'+(animate?' enter':''));
     c.append(code)}
   return c}
 
+function moduleCard(m,animate){const c=el('section','card'+(animate?' enter':''));
+  c.append(el('div','crumb','PR #'+tab().n+'  ›  module'));c.append(el('h2','name',m.file));
+  c.append(el('p','why',m.items.length+' changed in this module'+(m.total>m.items.length?' ('+(m.total-m.items.length)+' internal hidden)':'')+'. The next stops go through them in source order.'));
+  const ul=el('ul','modlist');m.items.forEach(d=>{const li=el('li');const b=el('button','link',d.name);b.onclick=()=>go(d.id);
+    li.append(el('span','badge kind',d.kind),b,el('span','badge',d.change));ul.append(li)});c.append(ul);return c}
 function testCard(t,animate){const c=el('section','card'+(animate?' enter':''));
   const k=el('div','kicker');k.append(el('span','badge kind','test'),el('span',null,t.file));c.append(k);
   c.append(el('h2','name',t.name));
@@ -206,7 +235,8 @@ function briefingCard(animate){const b=tab().briefing,c=el('section','card'+(ani
   const list=(title,items,cls)=>{const h=el('h3',null,title);h.style='font-size:13px;margin:12px 0 4px';c.append(h);const ul=el('ul');ul.style='margin:0;padding-left:20px';items.forEach(i=>ul.append(el('li',cls,i)));c.append(ul)};
   list('Key decisions',b.decisions);list('Evidence',b.evidence,'plain');list('Open questions',b.questions);return c}
 
-function diagram(currentId){const box=el('aside','diagram');box.append(el('h2',null,'Calls and uses in this change'));
+function diagram(currentId,moduleFile){const box=el('aside','diagram');box.append(el('h2',null,'Calls and uses in this change'));
+  if(currentId&&byId(currentId).kind==='setting')currentId=null;
   const ds=visible(),ids=ds.map(d=>d.id),depth={};
   const walk=(id,n)=>{if(depth[id]!=null&&depth[id]>=n)return;depth[id]=n;const d=byId(id);(d.calls||[]).concat(d.approxCalls||[]).forEach(c=>walk(c,n+1))};
   tab().decls.filter(d=>!callersOf(d.id).length).forEach(d=>walk(d.id,0));
@@ -222,9 +252,9 @@ function diagram(currentId){const box=el('aside','diagram');box.append(el('h2',n
     const a=pos[d.id],b=pos[c],p=document.createElementNS(ns,'path');
     p.setAttribute('d','M'+a.x+' '+(a.y+NH/2)+' C'+a.x+' '+(a.y+40)+' '+b.x+' '+(b.y-40)+' '+b.x+' '+(b.y-NH/2));
     const onPath=currentId&&((c===currentId||up.has(c))&&(up.has(d.id))||d.id===currentId);
-    p.setAttribute('class','edge'+(ap?' approx':'')+(onPath?' path':currentId?' dim':''));svg.append(p)})));
+    p.setAttribute('class','edge'+(ap?' approx':'')+(onPath?' path':currentId||moduleFile?' dim':''));svg.append(p)})));
   ds.forEach(d=>{const g=document.createElementNS(ns,'g'),p=pos[d.id];
-    g.setAttribute('class','node'+(d.id===currentId?' on':up.has(d.id)?' path':currentId&&!(byId(currentId).calls||[]).includes(d.id)?' dim':''));
+    g.setAttribute('class','node'+(d.id===currentId?' on':up.has(d.id)?' path':currentId&&!(byId(currentId).calls||[]).includes(d.id)?' dim':moduleFile?(d.file===moduleFile?' path':' dim'):''));
     g.setAttribute('tabindex','0');g.setAttribute('role','button');g.setAttribute('aria-label',d.name);
     const r=document.createElementNS(ns,'rect');r.setAttribute('x',p.x-NW/2);r.setAttribute('y',p.y-NH/2);r.setAttribute('width',NW);r.setAttribute('height',NH);r.setAttribute('rx',6);
     const t=document.createElementNS(ns,'text');t.setAttribute('x',p.x);t.setAttribute('y',p.y+4);t.setAttribute('text-anchor','middle');t.textContent=d.name.length>22?d.name.slice(0,21)+'…':d.name;
@@ -246,17 +276,18 @@ function draw(noAnim){renderTabs();const m=$('main');m.textContent='';m.classNam
     const ul=el('ul');ul.style='margin:0;padding-left:20px';D.overview.cross.forEach(e=>ul.append(el('li','plain',e.from+'  calls  '+e.to)));x.append(ul);m.append(x);return}
   $('bar').style.display='';
   $('m-guided').setAttribute('aria-pressed',String(S.mode==='guided'));$('m-explore').setAttribute('aria-pressed',String(S.mode==='explore'));
+  $('orderseg').style.display=S.mode==='guided'?'':'none';$('o-module').setAttribute('aria-pressed',String(S.order==='module'));$('o-flow').setAttribute('aria-pressed',String(S.order==='flow'));
   const hidden=tab().decls.length-visible().length;$('hiddencount').textContent=hidden?hidden+' internal hidden':'';
   if(S.mode==='guided'){$('pos').style.display='';const st=stops();S.stop=Math.min(S.stop,st.length-1);const s=st[S.stop];
     $('where').textContent='Stop '+(S.stop+1)+' of '+st.length;$('prev').disabled=S.stop===0;$('next').disabled=S.stop===st.length-1;
-    const col=el('div');col.append(s.t==='briefing'?briefingCard(!noAnim):s.t==='decl'?declCard(s.d,!noAnim):testCard(s.x,!noAnim));
-    m.append(col,diagram(s.t==='decl'?s.d.id:null))}
-  else{$('pos').style.display='none';const col=el('div');const files={};visible().forEach(d=>(files[d.file]=files[d.file]||[]).push(d));
-    Object.keys(files).sort().forEach(f=>{col.append(el('div','file',f));files[f].forEach(d=>{const c=declCard(d);c.id='c-'+d.id;col.append(c)})});
+    const col=el('div');col.append(s.t==='briefing'?briefingCard(!noAnim):s.t==='module'?moduleCard(s.m,!noAnim):s.t==='decl'?declCard(s.d,!noAnim,s.m?'PR #'+tab().n+'  ›  '+s.d.file+'  ›  '+(s.m.items.indexOf(s.d)+1)+' of '+s.m.items.length:null):testCard(s.x,!noAnim));
+    m.append(col,diagram(s.t==='decl'?s.d.id:null,s.t==='module'?s.m.file:null))}
+  else{$('pos').style.display='none';const col=el('div');modules().forEach(mo=>{col.append(el('div','file',mo.file));mo.items.forEach(d=>{const c=declCard(d);c.id='c-'+d.id;col.append(c)})});
     const sec=el('div','section');const h=el('h2',null,'Tests');h.style.marginTop='24px';sec.append(h);
     tab().tests.forEach(t=>{const c=testCard(t);c.id='t-'+t.id;sec.append(c)});col.append(sec);m.append(col,diagram(null))}}
 
 $('m-guided').onclick=()=>{S.mode='guided';draw()};$('m-explore').onclick=()=>{S.mode='explore';draw()};
+$('o-module').onclick=()=>{S.order='module';S.stop=0;draw()};$('o-flow').onclick=()=>{S.order='flow';S.stop=0;draw()};
 $('internal').onchange=e=>{S.internal=e.target.checked;draw(true)};
 $('prev').onclick=()=>{if(S.stop>0){S.stop--;draw()}};$('next').onclick=()=>{if(S.stop<stops().length-1){S.stop++;draw()}};
 document.addEventListener('keydown',e=>{if(S.tab<0||S.mode!=='guided'||/INPUT|TEXTAREA/.test(e.target.tagName))return;

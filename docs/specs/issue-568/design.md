@@ -26,12 +26,12 @@ template. The agent writes only the notes.
 
 Two things keep the page current. A new `code-walkthrough` node sits before
 `reviewer-briefing` in both loops, and its gate compares a digest of the changed code
-with the digest the page was built from. The plugin's existing after-push hook runs the
-build again.
+with the digest the page was built from. The CLI also rebuilds a stale page whenever a
+session's turn ends, through the check every supported harness already runs.
 
-Delivery is in two pull requests. The first ships the extractor, the page and the
-standalone command, so the page can be reviewed on real code early. The second ships
-the node, the gate and the hook.
+Delivery is one implementation pull request. Its first tasks are the extractor and the
+page, so the page can be reviewed on that pull request's own code while the rest is
+built.
 
 **Start with** *Changes since the requirements were approved*, then *Interfaces*. Open
 the prototype, [`design/walkthrough.html`](design/walkthrough.html), to see the page.
@@ -59,8 +59,18 @@ locked, so the changes are recorded here, and approving this design accepts them
 |---|---|---|---|
 | "Don't restrict to functions, also need changes to enums, classes etc" | [review thread](https://github.com/MadaraUchiha-314/the-loop/pull/571#discussion_r4901981337) | The model lists every changed **declaration**: function, method, class, enum, interface, type alias, struct and module-level constant. Wherever the requirements say "function", read "declaration". | Widens 1.1, and with it 1.4–1.7, 2 and 3 |
 | "No. Only code related pull requests get a tab" | Claude doc, open question 3 | A pull request that changes no code gets **no tab**. Its gate passes, and the evidence record says "no code changed". | Replaces 5.4 |
-| "I want this PR also to get this feature so that I can give real time feedback before the code is complete" | Claude doc | The first implementation pull request ships the extractor and the page. From its first push, the session builds and publishes that pull request's own walkthrough. | None; shapes the delivery order |
+| "I want this PR also to get this feature so that I can give real time feedback before the code is complete" | Claude doc | The implementation pull request builds the extractor and the page first. From then on, the session builds and publishes that pull request's own walkthrough on every push. | None; shapes the task order |
 | "consistency of the design and UX … save a structure or template" | Claude doc | The page comes from **one template shipped with the CLI**. The agent cannot change its structure, so every work item has the same sections in the same order. | Confirms 7.1 |
+
+The author then reviewed the first draft of this design and made four more comments.
+They are folded into the text below:
+
+| Comment on the first draft | What changed |
+|---|---|
+| "Just do it in 1 single PR" | One implementation pull request, not two. See *Delivery order*. |
+| "Is this hook available in all the harnesses …? Can we use [the-loop CLI] as a hook instead of relying on the harness hooks?" | The after-push hook is gone. The rebuild runs inside the CLI's turn-end check, which Claude Code, Codex and Cursor all call. See *Turn-end check*. |
+| "changes to configuration files like yaml, json, toml … are also important to explain" | The CLI extracts changed settings from YAML, JSON and TOML, and each one needs an explanation. See *How a change becomes a model*. |
+| "The walkthrough shouldn't jump from one hierarchy to another before the one is finished … unless we are doing code flow" | Guided mode goes module by module by default, with a separate code-flow order. See *UI/UX design*. |
 
 The three open questions of the requirements are settled: JavaScript is covered with
 TypeScript, the pull request description keeps only the card and the score, and a
@@ -122,18 +132,26 @@ flowchart LR
   ha -. walkthrough-current .-> g
 ```
 
-### Harness hook
+### Turn-end check
 
-The plugin's after-push hook already records pull requests. It gains a second step: it
-runs `walkthrough build` for the pull request of the pushed branch.
+Every supported harness (Claude Code, Codex and Cursor) already calls
+`the-loop sessions stop-check` when a session's turn is about to end. The rebuild lives
+there, inside the CLI, so it needs no harness-specific hook.
 
-- It runs only when the work item has a walkthrough folder, so other work items pay
-  nothing.
-- It reports the missing and stale explanations to the session through the hook's
-  output. It never blocks the push and never fails the session.
-- It commits nothing. The session commits the rebuilt files with its next commit.
-- Cursor has no after-tool hook. There the gate alone catches a stale page, as the
-  requirements' out-of-scope list already accepts for pushes made outside a session.
+- **What it does.** For a work item that has a walkthrough, the check compares the code
+  digest of the session's pull request with the page's digest. When they differ, the
+  CLI rebuilds the model and the page in the checkout.
+- **What the session is told.** The turn is refused while the committed page is stale
+  or an explanation is missing. The answer lists the explanations to write and says to
+  commit and push the page.
+- **What it costs.** A work item without a walkthrough pays nothing. A current page
+  costs one digest. Only a stale page costs a build.
+- **Where it runs.** In the session's checkout, before the service is asked, because
+  only the checkout has the code.
+- **Its limit.** The harness wrapper lets a turn end after a fixed number of refusals.
+  The gate then still fails on a stale page, so nothing stale reaches review.
+- **Not used.** The plugin's after-push hook is unchanged. It exists in Claude Code and
+  Codex only, and the session pushes with plain `git push`, which no the-loop verb sees.
 
 ### Persisted formats
 
@@ -141,8 +159,8 @@ Everything lives in the work item's spec folder, in the origin repository.
 
 | File | Written by | Holds |
 |---|---|---|
-| `walkthrough/pr-<n>.model.json` | CLI | The changed declarations of one pull request, their edges, the tests, the other changed files, the code digest and the template version. Sorted keys, no timestamps. |
-| `walkthrough/pr-<n>.notes.json` | Agent | One explanation per declaration and per test, each with the declaration's identity and body hash. The briefing content. Model entries for files the CLI cannot extract. |
+| `walkthrough/pr-<n>.model.json` | CLI | The changed declarations and settings of one pull request, grouped by module, their edges, the tests, the other changed files, the code digest and the template version. Sorted keys, no timestamps. |
+| `walkthrough/pr-<n>.notes.json` | Agent | One explanation per declaration, per setting and per test, each with its identity and body hash. The briefing content. Model entries for files the CLI cannot extract. |
 | `walkthrough/walkthrough.html` | CLI | The page for the whole work item. Marked as generated in its first lines and in `.gitattributes`. |
 | `evidence/code-walkthrough.md` | CLI | One row per pull request: page path, artifact link, code digest, state. A pull request with no code change has a row that says so. |
 
@@ -233,9 +251,17 @@ flowchart TB
    *approximate*.
 7. **Find the tests.** A file is a test by its language's convention for names and
    paths. A test is linked to each changed declaration it references.
-8. **Record the rest.** A changed file the extractor cannot parse is listed under
-   "other changed files", so the page hides nothing. The agent may add model entries
-   for such a file.
+8. **Read configuration files.** For a changed YAML, JSON or TOML file the extractor
+   parses the base and the head as data and compares them. Each changed section
+   becomes a **setting**: a top-level key, or one named item of a top-level list. A
+   setting records every value under it that was added, removed or changed, with the
+   old and the new value. It needs an explanation, as a declaration does.
+9. **Record the rest.** Any other changed file the extractor cannot parse is listed
+   under "other changed files", so the page hides nothing. The agent may add model
+   entries for such a file.
+
+The model keeps the hierarchy the page shows: work item, pull request, **module** (one
+file), then the declarations or settings of that module in source order.
 
 Relations depend on the kind of declaration:
 
@@ -244,6 +270,7 @@ Relations depend on the kind of declaration:
 | Function, method | Called by | Calls |
 | Class, struct, interface | Used by | Uses, plus a list of its members that changed |
 | Enum, type alias, constant | Used by | Not shown |
+| Setting (YAML, JSON, TOML) | Not shown | Not shown; the card lists old and new values |
 
 Public or internal follows each language: a leading underscore or the module's export
 list in Python, `export` in TypeScript and JavaScript, the access modifier in Java, and
@@ -264,25 +291,28 @@ model, or when an agent-written model entry names a file or lines outside the di
 ```mermaid
 sequenceDiagram
   participant S as Session
-  participant H as After-push hook
+  participant H as Harness (any of the three)
   participant C as CLI
   participant G as Gate
-  S->>S: git push
-  H->>C: walkthrough build
-  C-->>H: rebuilt, 2 explanations stale
-  H-->>S: which ones
+  S->>S: changes code, git push
+  S->>H: turn about to end
+  H->>C: sessions stop-check
+  C->>C: digest differs, rebuild
+  C-->>H: refuse: 2 explanations stale, page not committed
+  H-->>S: keep working, with the list
   S->>C: writes notes, walkthrough build
   S->>S: commit and push the page
-  H->>C: walkthrough build
-  C-->>H: nothing changed
+  S->>H: turn about to end
+  H->>C: sessions stop-check
+  C-->>H: allow
   S->>G: graph complete
   G->>C: code digest of the head
   C-->>G: equals the page's digest, no stale note
   G-->>S: pass
 ```
 
-- **The second push changes nothing.** The page is outside the digest and the build is
-  deterministic, so the rebuild after the page's own commit writes identical bytes.
+- **Committing the page changes nothing.** The page is outside the digest and the build
+  is deterministic, so the check after the page's own commit finds it current.
 - **The gate is cheap.** It computes the digest of the changed files and reads the
   model. It does not parse the repository again.
 - **What "current code" means.** The head of the pull request's branch in the session's
@@ -314,13 +344,15 @@ A work item without a walkthrough writes the briefing as it does today.
 
 ### Delivery order
 
-| Pull request | Delivers | What the author can review after it |
-|---|---|---|
-| First | The extractor for four languages, the model, the validator, the renderer and template, `walkthrough build` and `status`, the plugin command, the capability doc. | The page itself, built from this pull request's own code and republished on every push. |
-| Second | The `code-walkthrough` node in both loops, the gate hook, the phase-selection row, the after-push hook step, `walkthrough link`, the briefing change, the remaining capability docs. | The walkthrough running as part of the loop. |
+One implementation pull request delivers everything. Its tasks run in two stages:
 
-Until the second pull request merges, the session runs the build by hand after each
-push to the first one. That is the early feedback the author asked for.
+| Stage | Delivers | What the author can review after it |
+|---|---|---|
+| First | The extractor, the model, the validator, the renderer and template, `walkthrough build` and `status`, the plugin command. | The page itself, built from this pull request's own code and republished on every push. |
+| Second | The `code-walkthrough` node in both loops, the gate hook, the phase-selection row, the turn-end check, `walkthrough link`, the briefing change, the capability docs. | The walkthrough running as part of the loop. |
+
+During the first stage the session runs the build by hand after each push. That is the
+early feedback the author asked for.
 
 ## Technology choices
 
@@ -333,7 +365,8 @@ push to the first one. That is the early feedback the author asked for.
 | Page technology | One template, hand-written script and SVG, data embedded as inert JSON | A slide framework; a diagram library; a diff library | Each library adds weight and a supply chain to a file that must stay self-contained and deterministic. The prototype shows the hand-written page is small. |
 | Notes format | JSON, one entry per declaration | Markdown with headings | JSON is checked against a schema, and an entry cannot be attached to the wrong declaration by a heading typo. |
 | Who publishes the artifact | The agent, with the session's artifact tool | The CLI | The CLI has no artifact tool and should need no credential. The quiz already works this way. |
-| What triggers the rebuild | The plugin's after-push hook | A git pre-push hook; a CI job | The hook already exists and already runs after a push. A git hook must be installed in each checkout. A CI job cannot hand missing explanations back to the session. |
+| What triggers the rebuild | The CLI's turn-end check, `sessions stop-check` | The plugin's after-push hook; a git pre-push hook; a CI job | All three harnesses already call the turn-end check, and it can refuse the turn. The after-push hook does not exist in Cursor. A git hook must be installed in each checkout. A CI job cannot hand missing explanations back to the session. |
+| Configuration files | Parse YAML, JSON and TOML as data with the libraries the CLI already has, and compare base with head | Leave them to the agent; a grammar per format in the parser | The agent would write structure the CLI can extract. Comparing data ignores reordering and comments, and it adds no dependency. |
 
 The parser dependency and the digest-based gate are durable choices. Each gets a record
 under `docs/decisions/` in the pull request that implements it.
@@ -347,20 +380,27 @@ asks before going further.
 
 | Artifact | Type | Location / link | Covers (screen · requirement) | Status |
 |----------|------|-----------------|-------------------------------|--------|
-| `design/walkthrough.html` | html-prototype | [`design/walkthrough.html`](design/walkthrough.html) | The whole page: overview tab, guided mode, explore mode, tests section · R3, R4.1, R5 | draft |
+| `design/walkthrough.html` | html-prototype | [`design/walkthrough.html`](design/walkthrough.html) | The whole page: overview tab, guided mode in both orders, module stops, setting cards, explore mode, tests section · R3, R4.1, R5 | draft |
 
 The prototype uses sample data. It is the visual contract for the template: the
 template reproduces its structure, and the CLI fills it from the model and the notes.
 
-- **Fixed structure.** Every tab has the same order: the briefing, then the
-  declarations, then the tests. A reviewer who has read one walkthrough knows where to
-  look in the next.
+- **Fixed structure.** The page follows one hierarchy: work item, pull request, module,
+  declaration. Every tab has the same order: the briefing, then the modules, then the
+  tests. A reviewer who has read one walkthrough knows where to look in the next.
 - **Flows and states.**
   - *Overview tab:* the pull requests and the calls between them.
-  - *Guided mode:* one stop at a time. The first stop is the briefing. The next stops
-    follow each entry point down through what it calls. The last stops are the tests.
-    The arrow keys and two buttons move between stops, and the position is shown.
+  - *Guided mode:* one stop at a time. The first stop is the briefing and the last
+    stops are the tests. The arrow keys and two buttons move between stops, and the
+    position is shown. The stops between come in one of two orders:
+    - *By module*, the default. Each module opens with a stop that lists what changed
+      in it. Then every declaration or setting of that module follows, in source
+      order, before the next module starts. Modules are ordered so that a module comes
+      before the modules it calls into.
+    - *By code flow.* The stops trace each entry point down its call path, so they
+      cross modules. Settings, which have no calls, come after the flows.
   - *Explore mode:* every declaration grouped by file, then a tests section.
+  - *A setting card:* the file, the section, and each changed value as old and new.
   - *A declaration card:* kind, visibility, kind of change, file, signature,
     explanation, who uses it, what it uses, and its tests. The body is closed at first.
     Opened, it shows the diff or the new code.
@@ -385,10 +425,13 @@ template reproduces its structure, and the CLI fills it from the model and the n
 |---|---|
 | [`01-overview-tab.png`](design/screenshots/01-overview-tab.png) | The overview tab |
 | [`02-guided-briefing-stop.png`](design/screenshots/02-guided-briefing-stop.png) | Guided mode, first stop: the briefing |
-| [`03-guided-function-body-open.png`](design/screenshots/03-guided-function-body-open.png) | A function card with its body open and its call path highlighted |
-| [`04-guided-stale-and-approximate.png`](design/screenshots/04-guided-stale-and-approximate.png) | A stale explanation and an approximate edge |
-| [`05-explore-internal-hidden-dark.png`](design/screenshots/05-explore-internal-hidden-dark.png) | Explore mode in the dark theme, internal declarations hidden |
-| [`06-phone-guided.png`](design/screenshots/06-phone-guided.png) | Guided mode at phone width |
+| [`03-guided-module-stop.png`](design/screenshots/03-guided-module-stop.png) | Guided mode by module: the stop that opens a module |
+| [`04-guided-function-body-open.png`](design/screenshots/04-guided-function-body-open.png) | A function card with its place in the module, its body open and its call path highlighted |
+| [`05-guided-stale-and-approximate.png`](design/screenshots/05-guided-stale-and-approximate.png) | A stale explanation and an approximate edge |
+| [`06-setting-card.png`](design/screenshots/06-setting-card.png) | A setting card for a changed YAML file, with old and new values |
+| [`07-guided-by-code-flow.png`](design/screenshots/07-guided-by-code-flow.png) | Guided mode by code flow |
+| [`08-explore-internal-hidden-dark.png`](design/screenshots/08-explore-internal-hidden-dark.png) | Explore mode in the dark theme, internal declarations hidden |
+| [`09-phone-guided.png`](design/screenshots/09-phone-guided.png) | Guided mode at phone width |
 
 No designer is assigned to this work item, so the author reviews the rendering at the
 `design-approval` gate.
@@ -438,7 +481,8 @@ other people wrote. The design keeps that text as data at every step.
     reason.
   - A failed artifact publish leaves the committed page in place, and the session
     reports the failure on the work item.
-  - The after-push hook never blocks. A failed rebuild there is caught by the gate.
+  - A turn-end check that cannot run its rebuild refuses the turn and says why. If the
+    harness lets the turn end anyway, the gate still fails on the stale page.
 - **Abuse-case coverage.**
 
 | # | Abuse case (requirements) | Mechanism | Negative test |
@@ -455,7 +499,7 @@ other people wrote. The design keeps that text as data at every step.
 ## Testing strategy
 
 Unit tests cover the extractor with small fixture repositories in each of the four
-languages, one fixture per kind of declaration and per kind of change. They cover
+languages and each of the three configuration formats, one fixture per kind of declaration and per kind of change. They cover
 determinism by building twice and comparing bytes, and they cover every refusal of the
 validator. Integration tests run `walkthrough build` and `status` against a fixture git
 repository with several pull-request ranges, and walk both loops through the new node
@@ -471,6 +515,9 @@ The integration scenarios are:
 - `Scenario: The same code builds the same bytes`
 - `Scenario: A body change marks its explanation stale`
 - `Scenario: A push after the walkthrough fails the briefing gate until the page is rebuilt`
+- `Scenario: A turn cannot end while the page is stale`
+- `Scenario: A changed YAML key gets a setting card with old and new values`
+- `Scenario: Guided mode by module finishes a module before the next one`
 - `Scenario: Committing the page does not make it stale`
 - `Scenario: A pull request with no code change gets no tab and passes`
 - `Scenario: A work item that unticks the walkthrough keeps today's briefing`
@@ -485,12 +532,16 @@ Each has the answer the implementation will assume if no one changes it.
 1. **Does a removed declaration get a card?** Assumed yes: it shows the old signature,
    the label "removed", and who still uses it at the head. A removed function that is
    still called is worth a reviewer's attention.
-2. **Do changed files the CLI cannot parse need explanations?** Assumed no. They are
-   listed under "other changed files". The agent adds a model entry only for the ones
-   that matter to the review, and only those then need an explanation.
+2. **Do other changed files need explanations?** YAML, JSON and TOML changes do, as
+   settings. For anything else the CLI cannot parse (a shell script, a Dockerfile),
+   assumed no: it is listed under "other changed files", and the agent adds a model
+   entry only for the ones that matter to the review.
 3. **Should the human approval gate refuse an approval while the page is stale?**
    Assumed yes, as Requirement 6.6 says. The gate answers with the reason and the
    rebuild command, and the approval counts once the page is current.
+4. **How large may one setting be?** Assumed: a section with more than 50 changed
+   values shows the first 50 and a count, so a regenerated lock file does not flood the
+   page. Lock files and generated files are listed, not explained.
 
 ## Review comments
 
