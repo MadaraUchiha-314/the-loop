@@ -150,7 +150,9 @@ Scenario: <one-line behaviour>
   inside one it attaches to the open scenario, and a `Feature:` resets it — so one test
   can carry both links.
 - The convention is **language-agnostic**: Python docstrings, JS/TS block comments and
-  Go comments all work — the extractor strips comment markers before matching keywords.
+  Go comments all work — the extractor strips comment markers before matching keywords,
+  and reads a scenario's steps only from the docstring, block comment or line-comment
+  run its `Scenario:` line is in.
 - Unit tests MAY use the same convention but are not required to; the rule targets
   integration tests, where the *scenario* (not the function) is the unit of meaning.
 

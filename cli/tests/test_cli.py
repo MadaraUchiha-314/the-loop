@@ -163,6 +163,84 @@ def test_feature_carries_across_scenarios():
     assert all(s.feature == "Wallet" for s in scenarios)
 
 
+def test_python_code_after_a_docstring_is_not_a_step():
+    text = (
+        "def test_retry():\n"
+        '    """\n'
+        "    Feature: Retry\n"
+        "    Scenario: a failed event is retried\n"
+        "        Given a failed event\n"
+        "        Then it is retried\n"
+        '    """\n'
+        "    assert (ready\n"
+        "        and event_id in failed\n"
+        '        and record["status"] == "pending")\n'
+        "    when = 1\n"
+        "    then = 2\n"
+    )
+    [s] = extract_from_text(text)
+    assert s.steps == ["Given a failed event", "Then it is retried"]
+
+
+def test_a_closer_on_the_last_step_line_keeps_that_step():
+    text = (
+        'def test_x():\n    """Feature: F\n    Scenario: S\n'
+        '        Then it holds"""\n    and_more = x\n    and y\n'
+    )
+    [s] = extract_from_text(text)
+    assert s.steps == ["Then it holds"]
+
+
+def test_a_one_line_docstring_scenario_takes_no_steps_from_code():
+    text = 'def test_x():\n    """Scenario: S"""\n    then = 1\n'
+    [s] = extract_from_text(text)
+    assert s.steps == []
+
+
+def test_js_code_after_a_block_comment_is_not_a_step():
+    text = (
+        "/**\n"
+        " * Feature: Auth\n"
+        " * Scenario: Login with a valid token\n"
+        " *   Given a valid token\n"
+        " *   Then access is granted\n"
+        " */\n"
+        "it('logs in', () => {\n"
+        "  const ok = valid\n"
+        "    and granted;\n"
+        "  then(done);\n"
+        "});\n"
+    )
+    [s] = extract_from_text(text)
+    assert s.steps == ["Given a valid token", "Then access is granted"]
+
+
+def test_go_code_after_a_line_comment_run_is_not_a_step():
+    text = (
+        "// Feature: Ledger\n"
+        "// Scenario: a posted entry balances\n"
+        "//   Given an empty ledger\n"
+        "//   When an entry is posted\n"
+        "//   Then debits equal credits\n"
+        "func TestLedger(t *testing.T) {\n"
+        "\twhen := time.Now()\n"
+        "\tthen := when.Add(1)\n"
+        "}\n"
+    )
+    [s] = extract_from_text(text)
+    assert s.steps == [
+        "Given an empty ledger",
+        "When an entry is posted",
+        "Then debits equal credits",
+    ]
+
+
+def test_python_code_after_a_hash_comment_run_is_not_a_step():
+    text = "# Feature: F\n# Scenario: S\n#   Given g\ndef test_s():\n    then = 1\n"
+    [s] = extract_from_text(text)
+    assert s.steps == ["Given g"]
+
+
 def test_failure_mode_before_a_scenario_carries_to_it_beside_its_requirement():
     text = (
         '"""\n'

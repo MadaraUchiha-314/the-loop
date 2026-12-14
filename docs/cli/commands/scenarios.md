@@ -44,6 +44,10 @@ Both lines attach the same way: before a `Scenario:` they carry to it, inside a 
 they attach to the open one, and a `Feature:` clears them. A scenario can carry both.
 
 **Language-agnostic**: Python docstrings, JS/TS block comments and Go comments all work.
+A scenario's steps are read only from the block its `Scenario:` line sits in: a docstring
+or block comment ends at its closer, and a run of `#` or `//` line comments ends at the
+first line that is not one, so test code that starts with `and`, `when` or `then` is never
+taken for a step.
 
 ## Flags
 
