@@ -184,7 +184,8 @@ every API is authored contract-first with docs generated from the contract).
 
 - Every integration test SHALL carry a Gherkin-syntax docstring
   (`Feature:` / `Scenario:` / Given-When-Then) naming the scenario under test, with a
-  `Requirement:` link when tied to a spec's `requirements.md`
+  `Requirement:` link when tied to a spec's `requirements.md` and an optional
+  `FailureMode: <register path>#<row id>` link when it proves a failure-mode register row
   (`testing.gherkinDocstrings: required`, `testing.linkRequirements`).
 - Integration tests SHALL be discovered via `testing.integrationTestGlobs`.
 - `the-loop scenarios` SHALL extract and tabulate all covered scenarios

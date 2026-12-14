@@ -2,8 +2,8 @@
 
 the-loop requires every integration test to carry a **Gherkin-syntax docstring**
 (``Feature:`` / ``Scenario:`` / ``Given``-``When``-``Then``) describing the scenario
-under test, optionally linked to a ``requirements.md`` via a ``Requirement:`` line. This
-module lets the harness (or a human) *query* those scenarios and present a tabular view
+under test, optionally linked to a ``requirements.md`` via a ``Requirement:`` line and to
+a failure-mode register row via a ``FailureMode:`` line. This module lets the harness (or a human) *query* those scenarios and present a tabular view
 without running the tests — see ``the-loop scenarios``.
 
 The extractor is intentionally text/line based rather than tied to one test framework, so
@@ -23,6 +23,7 @@ from typing import Dict, Iterable, List, Optional
 _FEATURE_RE = re.compile(r"(?i)^feature:\s*(.*)$")
 _SCENARIO_RE = re.compile(r"(?i)^scenario(?:\s+outline)?:\s*(.*)$")
 _REQUIREMENT_RE = re.compile(r"(?i)^requirement:\s*(.*)$")
+_FAILURE_MODE_RE = re.compile(r"(?i)^failure\s*mode:\s*(.*)$")
 _STEP_RE = re.compile(r"(?i)^(given|when|then|and|but)\b.*$")
 
 # Default globs used when neither --glob nor testing.integrationTestGlobs is set.
@@ -42,6 +43,7 @@ class Scenario:
     feature: str
     scenario: str
     requirement: str
+    failure_mode: str = ""
     steps: List[str] = field(default_factory=list)
     file: str = ""
     line: int = 0
@@ -51,6 +53,7 @@ class Scenario:
             "feature": self.feature,
             "scenario": self.scenario,
             "requirement": self.requirement,
+            "failure_mode": self.failure_mode,
             "steps": list(self.steps),
             "file": self.file,
             "line": self.line,
@@ -73,10 +76,12 @@ def extract_from_text(text: str, *, file: str = "") -> List[Scenario]:
     A ``Feature:`` sets the feature for every following scenario until the next
     ``Feature:``. A ``Requirement:`` seen before a ``Scenario:`` attaches to that
     scenario; one seen within a scenario's step block attaches to the open scenario.
+    A ``FailureMode:`` (or ``Failure mode:``) attaches the same way.
     """
     scenarios: List[Scenario] = []
     current_feature = ""
     carry_requirement = ""
+    carry_failure_mode = ""
     current: Optional[Scenario] = None
 
     def close() -> None:
@@ -95,6 +100,7 @@ def extract_from_text(text: str, *, file: str = "") -> List[Scenario]:
             close()
             current_feature = m.group(1).strip()
             carry_requirement = ""
+            carry_failure_mode = ""
             continue
 
         m = _SCENARIO_RE.match(line)
@@ -104,10 +110,12 @@ def extract_from_text(text: str, *, file: str = "") -> List[Scenario]:
                 feature=current_feature,
                 scenario=m.group(1).strip(),
                 requirement=carry_requirement,
+                failure_mode=carry_failure_mode,
                 file=file,
                 line=idx,
             )
             carry_requirement = ""
+            carry_failure_mode = ""
             continue
 
         m = _REQUIREMENT_RE.match(line)
@@ -117,6 +125,15 @@ def extract_from_text(text: str, *, file: str = "") -> List[Scenario]:
                 current.requirement = value
             else:
                 carry_requirement = value
+            continue
+
+        m = _FAILURE_MODE_RE.match(line)
+        if m:
+            value = m.group(1).strip()
+            if current is not None and not current.failure_mode:
+                current.failure_mode = value
+            else:
+                carry_failure_mode = value
             continue
 
         if current is not None and _STEP_RE.match(line):

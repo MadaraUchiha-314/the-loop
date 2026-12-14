@@ -1112,6 +1112,7 @@
   "cli.scenarios.help": "List Gherkin scenarios covered by integration tests (table/markdown/json)",
   "cli.scenarios.root.help": "Project root to scan (default: current directory).",
   "cli.scenarios.run.error": "error: {exc}",
+  "cli.scenarios.table.header.failure_mode": "Failure mode",
   "cli.scenarios.table.header.feature": "Feature",
   "cli.scenarios.table.header.location": "Location",
   "cli.scenarios.table.header.requirement": "Requirement",

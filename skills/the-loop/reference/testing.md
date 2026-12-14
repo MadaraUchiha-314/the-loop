@@ -33,6 +33,7 @@ anything it does not cover (chaos, load-soak, i18n, data-migration dry-run…).
 |------|--------|
 | Unit | a unit behaves as specified, in isolation |
 | Integration (scenario) | components together, Gherkin-documented (see below) |
+| Failure mode (register) | the service behaves as a failure-mode register row's mitigation states when that failure occurs |
 | Contract | request/response shapes match the OpenAPI / GraphQL SDL contract |
 | End-to-end | a whole user journey through a running system |
 | UI / visual | rendered states match the locked design artifacts |
@@ -128,6 +129,7 @@ equivalent) that states the scenario being tested in **Gherkin-like syntax**
 ```
 Feature: <capability under test>
 Requirement: docs/specs/<id>/requirements.md#R<n>   (when tied to a requirements.md)
+FailureMode: <register path>#<row id>                 (when it proves a register row)
 
 Scenario: <one-line behaviour>
     Given <precondition>
@@ -141,6 +143,12 @@ Scenario: <one-line behaviour>
   true): if a test exists because of a `requirements.md`, the docstring MUST link that
   file — ideally with the requirement anchor (`…/requirements.md#R2`) — so coverage is
   traceable in both directions.
+- **`FailureMode:` links the test to a failure-mode register row** (optional): a test
+  that proves a row's mitigation names the register file and the row's `id`
+  (`FailureMode: obs/fmea.yaml#queue-full`). `Failure mode:` is accepted too. It attaches
+  exactly as `Requirement:` does — before a `Scenario:` it carries to that scenario,
+  inside one it attaches to the open scenario, and a `Feature:` resets it — so one test
+  can carry both links.
 - The convention is **language-agnostic**: Python docstrings, JS/TS block comments and
   Go comments all work — the extractor strips comment markers before matching keywords.
 - Unit tests MAY use the same convention but are not required to; the rule targets
@@ -163,7 +171,9 @@ the-loop scenarios --glob … --format json        # machine-readable, for the h
   (`**/tests/integration/**`, `*.integration.test.ts`, `*_integration_test.py`, Go
   `integration/**/*_test.go`).
 - Each row reports **Feature, Scenario, Requirement, `file:line`** — the tabular view
-  the harness presents when asked "what scenarios are tested?".
+  the harness presents when asked "what scenarios are tested?". A **Failure mode**
+  column joins the table and markdown output when any scenario carries a `FailureMode:`
+  line; `json` always carries a `failure_mode` field (empty when absent).
 - The markdown output is what the reviewer briefing / PR summary should embed when the
   change adds or alters integration behaviour.
 

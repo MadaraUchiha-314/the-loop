@@ -163,6 +163,105 @@ def test_feature_carries_across_scenarios():
     assert all(s.feature == "Wallet" for s in scenarios)
 
 
+def test_failure_mode_before_a_scenario_carries_to_it_beside_its_requirement():
+    text = (
+        '"""\n'
+        "Feature: Assignment\n"
+        "Requirement: docs/specs/issue-11/requirements.md#R3\n"
+        "FailureMode: obs/fmea.yaml#assignment-rejected-4xx\n"
+        "\n"
+        "Scenario: a deterministic rejection is attempted once, then escalated\n"
+        "    Given the assignment service answers 400, 404 or 422\n"
+        "    When the workflow requests an assignment\n"
+        "    Then the request is sent exactly once\n"
+        '"""\n'
+    )
+    [s] = extract_from_text(text)
+    assert s.failure_mode == "obs/fmea.yaml#assignment-rejected-4xx"
+    assert s.requirement == "docs/specs/issue-11/requirements.md#R3"
+    assert len(s.steps) == 3
+
+
+def test_failure_mode_inside_a_scenario_attaches_to_the_open_one():
+    text = (
+        "// Feature: Queue\n"
+        "// Scenario: A\n"
+        "//   failure mode: obs/fmea.yaml#queue-full\n"
+        "//   Given x\n"
+        "// Scenario: B\n"
+        "//   Then y\n"
+    )
+    a, b = extract_from_text(text)
+    assert a.failure_mode == "obs/fmea.yaml#queue-full"
+    assert b.failure_mode == ""
+
+
+def test_failure_mode_keyword_is_case_insensitive():
+    text = "Feature: F\nFAILUREMODE: r.yaml#x\nScenario: S\n  Given g\n"
+    [s] = extract_from_text(text)
+    assert s.failure_mode == "r.yaml#x"
+
+
+def test_a_feature_resets_a_carried_failure_mode():
+    text = "FailureMode: r.yaml#x\nFeature: F\nScenario: S\n  Given g\n"
+    [s] = extract_from_text(text)
+    assert s.failure_mode == ""
+
+
+def test_scenario_dict_carries_its_failure_mode():
+    [s] = extract_from_text("Feature: F\nFailureMode: r.yaml#x\nScenario: S\n")
+    assert s.as_dict()["failure_mode"] == "r.yaml#x"
+
+
+def _scenario_row(**over):
+    row = {
+        "feature": "F",
+        "scenario": "S",
+        "requirement": "",
+        "failure_mode": "",
+        "steps": [],
+        "file": "t.py",
+        "line": 3,
+    }
+    row.update(over)
+    return row
+
+
+def test_table_and_markdown_omit_the_failure_mode_column_when_none_has_one():
+    from the_loop.commands.scenarios import render_markdown, render_table
+
+    rows = [_scenario_row()]
+    assert "Failure mode" not in render_table(rows)
+    header = render_markdown(rows).splitlines()[0]
+    assert header == "| # | Feature | Scenario | Requirement | Location |"
+
+
+def test_table_and_markdown_show_the_failure_mode_column_when_any_has_one():
+    from the_loop.commands.scenarios import render_markdown, render_table
+
+    rows = [_scenario_row(failure_mode="r.yaml#x"), _scenario_row(scenario="T")]
+    table = render_table(rows)
+    assert "Failure mode" in table and "r.yaml#x" in table
+    lines = render_markdown(rows).splitlines()
+    assert lines[0] == (
+        "| # | Feature | Scenario | Requirement | Failure mode | Location |"
+    )
+    assert lines[2] == "| 1 | F | S | — | r.yaml#x | t.py:3 |"
+    assert lines[3] == "| 2 | F | T | — | — | t.py:3 |"
+
+
+def test_scenarios_command_json_names_each_failure_mode(tmp_path, capsys):
+    (tmp_path / "x_integration.py").write_text(
+        '"""\nFeature: F\nFailureMode: r.yaml#x\nScenario: S\n  Given g\n"""\n'
+    )
+    rc = main(
+        ["scenarios", "--root", str(tmp_path), "--glob", "*.py", "--format", "json"]
+    )
+    assert rc == 0
+    [item] = json.loads(capsys.readouterr().out)
+    assert item["failure_mode"] == "r.yaml#x"
+
+
 def test_collect_scenarios_from_fixture():
     scenarios = collect_scenarios(FIXTURES, ["*integration*.py"], display_root=FIXTURES)
     titles = {s.scenario for s in scenarios}
