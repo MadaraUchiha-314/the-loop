@@ -69,7 +69,11 @@ chain and never approved on its own.
    `--disclosure-approval <that comment's URL>`. Never write the grant yourself. If the
    answer is no, delete the local commit and say so on the work item.
 
-8. **Report back:** `the-loop graph complete <id> --pr <n> [--pr-repo …]`.
+8. **Report back:** `the-loop graph complete <id> --pr <n> [--pr-repo …]`. If it answers
+   that the pull request's loop has not started, run `the-loop graph advance <id> --pr
+   <n> [--pr-repo …]` instead: that starts the loop and evaluates this node.
+   `--pr-repo` takes `<owner>/<repo>`, with or without this deployment's GitHub host in
+   front (issue-576).
 
 ## When the chain changes later
 

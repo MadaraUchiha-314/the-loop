@@ -5,6 +5,7 @@ record (`decision-<nnn>.md`). Newest first.
 
 | # | Title | Status | Date |
 |---|-------|--------|------|
+| [166](decision-166.md) | The short `owner/repo` names a repository under `pr-loops/`, on every host (issue-576; refines decision-069): one resolver brings `host/owner/repo` and `owner/repo` to the same folder and refuses a host that is not this deployment's; folders written with the host are read where they are; two folders with state for one pull request hold the gate | accepted | 2026-12-15 |
 | [165](decision-165.md) | The repository root of a spawn directory is always pre-trusted; `harnessTrust.scope` decides the workspace root only (issue-570; revises decision-052): Claude Code reads the main worktree's trust key for a worktree, so the trust step reads it from the checkout's `.git` entry and writes it under both scopes, never `/` or the home directory | accepted | 2026-12-13 |
 | [164](decision-164.md) | The walkthrough has one stop per source file, with its whole diff (issue-568): the diff is open and syntax highlighted, each explanation sits at the line its declaration starts on, and settings and tests share one stop each. Replaces one stop per declaration. | accepted | 2026-12-13 |
 | [163](decision-163.md) | A stale walkthrough is rebuilt when a turn ends, inside the CLI (issue-568): `the-loop sessions stop-check` rebuilds a stale page in the session's checkout and refuses the turn until its explanations are written and committed. One place covers Claude Code, Codex and Cursor; no harness hook is added. | accepted | 2026-12-12 |

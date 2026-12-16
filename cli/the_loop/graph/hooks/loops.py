@@ -41,10 +41,12 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import List, Sequence, Tuple
+from typing import Dict, List, Sequence, Tuple
 
 from ..contract import HookContext, HookResult, Message
 from ..registry import hook
+from ...sessions.refs import DEFAULT_GITHUB_HOST
+from ...sessions.registry import is_github_host, is_github_name
 from ..state import LEGACY_STATE_FILENAME, STATE_FILENAME, WorkItemState
 
 __all__ = [
@@ -52,8 +54,11 @@ __all__ = [
     "await_inner_loops",
     "declared_repos",
     "waits_on_inner_loops",
+    "inner_loop_candidates",
+    "inner_loop_dir",
     "inner_loop_state_dir",
     "repo_state_key",
+    "short_repo",
 ]
 
 #: Where a work item's inner-loop states live, under its spec directory.
@@ -103,6 +108,77 @@ def inner_loop_state_dir(spec_dir: Path, pr_number: int, repo: str = "") -> Path
     if repo:
         root = root / repo_state_key(repo)
     return root / f"pr-{int(pr_number)}"
+
+
+def short_repo(repo: str, host: str = "") -> str:
+    """``[host/]owner/repo`` → ``owner/repo`` on this deployment's ``host`` — or raise.
+
+    The one place two spellings of a repository become one (issue-576). On
+    GitHub Enterprise a pull request's ref carries the host and an operator's
+    ``--pr-repo`` may or may not, and each spelling used to become its own
+    folder under ``pr-loops/``.
+
+    A host that is not this deployment's is **refused, never dropped**: dropping
+    it would file one repository's state under another's name. ``host`` empty
+    means github.com, which is what the host resolver answers when nothing is
+    configured. ``""`` stays ``""`` — no repository named is the origin's.
+    """
+    value = str(repo).strip()
+    if not value:
+        return ""
+    parts = value.split("/")
+    if len(parts) == 3:
+        ours = (host or DEFAULT_GITHUB_HOST).strip().lower()
+        if not is_github_host(parts[0]) or parts[0].lower() != ours:
+            raise ValueError(
+                f"repository {value!r} is not on this deployment's GitHub host ({ours})"
+            )
+        parts = parts[1:]
+    if len(parts) != 2 or not all(is_github_name(part) for part in parts):
+        raise ValueError(f"repository must be [<host>/]<owner>/<repo>: {value!r}")
+    short = "/".join(parts)
+    repo_state_key(short)  # the filesystem boundary: `.` and `..` are refused there
+    return short
+
+
+def inner_loop_candidates(
+    spec_dir: Path, pr_number: int, repo: str = "", origin: str = "", host: str = ""
+) -> List[Path]:
+    """Every folder one pull request's inner-loop state may be in, preferred first.
+
+    ``repo`` and ``origin`` are short names (:func:`short_repo`). The first
+    entry is where new state is written: ``pr-loops/pr-<n>`` for the origin
+    repository, ``pr-loops/<owner>__<repo>/pr-<n>`` for any other. The rest are
+    spellings an earlier version wrote and this one still reads (issue-576): the
+    origin's qualified folder, and on an enterprise host the host-qualified one.
+    """
+    root = spec_dir / PR_LOOPS_DIRNAME
+    leaf = f"pr-{int(pr_number)}"
+    is_origin = not repo or (bool(origin) and repo.lower() == origin.lower())
+    out = [root / leaf] if is_origin else []
+    name = origin if is_origin else repo
+    if name:
+        key = repo_state_key(name)
+        out.append(root / key / leaf)
+        named = (host or "").strip().lower()
+        if named and named != DEFAULT_GITHUB_HOST:
+            out.append(root / f"{named}__{key}" / leaf)
+    return out
+
+
+def inner_loop_dir(
+    spec_dir: Path, pr_number: int, repo: str = "", origin: str = "", host: str = ""
+) -> Path:
+    """The folder one pull request's inner loop lives in: the first candidate
+    that already holds state, else the first candidate. Reads; creates nothing."""
+    candidates = inner_loop_candidates(spec_dir, pr_number, repo, origin, host)
+    for folder in candidates:
+        if any(
+            (folder / name).is_file()
+            for name in (STATE_FILENAME, LEGACY_STATE_FILENAME)
+        ):
+            return folder
+    return candidates[0]
 
 
 def declared_repos(spec_dir: Path, work_item: str = "") -> List[str]:
@@ -157,34 +233,76 @@ def _inner_states(spec_dir: Path) -> List[Tuple[str, str]]:
     return sorted(set(found))
 
 
+def _loop_key(label: str, origin_key: str, host: str) -> str:
+    """The pull request a state folder is about, as the canonical folder label.
+
+    ``<host>__<owner>__<repo>/pr-<n>`` (what an earlier version wrote on an
+    enterprise host) and ``<owner>__<repo>/pr-<n>`` are one pull request, and
+    the origin repository's qualified folder is the origin's ``pr-<n>``
+    (issue-576). Anything else is its own key.
+    """
+    folder, sep, leaf = label.rpartition("/")
+    if not sep:
+        return label
+    named = (host or "").strip().lower()
+    if named and named != DEFAULT_GITHUB_HOST and folder.startswith(f"{named}__"):
+        folder = folder[len(named) + 2 :]
+    if origin_key and folder.lower() == origin_key.lower():
+        return leaf
+    return f"{folder}/{leaf}"
+
+
+def _group_loops(
+    states: Sequence[Tuple[str, str]], origin: str, host: str
+) -> Dict[str, List[Tuple[str, str]]]:
+    """``{pull request: [(folder label, current node), …]}`` — one entry per
+    inner loop, however many folders hold state for it."""
+    origin_key = ""
+    if origin:
+        try:
+            origin_key = repo_state_key(short_repo(origin, host))
+        except ValueError:
+            origin_key = ""
+    groups: Dict[str, List[Tuple[str, str]]] = {}
+    for label, current in states:
+        groups.setdefault(_loop_key(label, origin_key, host), []).append(
+            (label, current)
+        )
+    for key, folders in groups.items():
+        folders.sort(key=lambda entry: (entry[0] != key, entry[0]))  # canonical first
+    return groups
+
+
 def _repos_without_a_loop(
-    declared: Sequence[str], states: Sequence[Tuple[str, str]], origin: str
+    declared: Sequence[str], loops: Sequence[str], origin: str, host: str = ""
 ) -> Tuple[List[str], bool]:
     """Declared repositories that have no inner loop at all, and whether the
     origin repository is unknown while it mattered.
 
-    A declared repository is matched to its loops by :func:`repo_state_key`: the
-    origin repository owns the **top-level** ``pr-<n>`` loops, every other
-    repository owns its own subdirectory. Without a known origin (the work
-    item's ref, or the checkout's ``origin`` remote) a top-level loop cannot be attributed to any
+    ``loops`` are canonical labels (:func:`_loop_key`). A declared repository is
+    matched to its loops by :func:`repo_state_key`: the origin repository owns
+    the **top-level** ``pr-<n>`` loops, every other repository owns its own
+    subdirectory. Without a known origin (the work item's ref, or the
+    checkout's ``origin`` remote) a top-level loop cannot be attributed to any
     repository, so the declaration goes unsatisfied and the caller says why —
     guessing which loop was meant is how a gate passes on the wrong evidence.
     """
     origin_key = ""
     if origin:
         try:
-            origin_key = repo_state_key(origin)
+            origin_key = repo_state_key(short_repo(origin, host))
         except ValueError:
             origin_key = ""
-    top_level = [label for label, _ in states if "/" not in label]
+    top_level = [label for label in loops if "/" not in label]
     missing: List[str] = []
     origin_unknown = False
     for repo in declared:
-        key = repo_state_key(repo)  # a malformed declaration raises: see the hook
-        if origin_key and key == origin_key:
+        # a malformed declaration raises: see the hook
+        key = repo_state_key(short_repo(repo, host))
+        if origin_key and key.lower() == origin_key.lower():
             found = bool(top_level)
         else:
-            found = any(label.startswith(f"{key}/") for label, _ in states)
+            found = any(label.startswith(f"{key}/") for label in loops)
             if not found and not origin_key and top_level:
                 origin_unknown = True
         if not found:
@@ -230,9 +348,12 @@ def await_inner_loops(ctx: HookContext) -> HookResult:
     spec_dir = ctx.work_item.spec_dir
     states = _inner_states(spec_dir)
     declared = declared_repos(spec_dir, ctx.work_item.id)
+    origin = str(ctx.config.get("originRepo") or "")
+    host = str(ctx.config.get("githubHost") or "")
+    groups = _group_loops(states, origin, host)
     try:
         missing, origin_unknown = _repos_without_a_loop(
-            declared, states, str(ctx.config.get("originRepo") or "")
+            declared, list(groups), origin, host
         )
     except ValueError as exc:
         return HookResult(
@@ -250,13 +371,29 @@ def await_inner_loops(ctx: HookContext) -> HookResult:
             ],
             data={"declared": list(declared)},
         )
-    pending = [label for label, current in states if current != INNER_COMPLETE_NODE]
+    # One loop per pull request (issue-576). A loop is finished only when every
+    # folder that holds state for it is: choosing one of two would let the gate
+    # pass on the wrong file, and an unreadable one already counts as unfinished.
+    pending = [
+        key
+        for key, folders in groups.items()
+        if any(current != INNER_COMPLETE_NODE for _, current in folders)
+    ]
     if not pending and not missing:
-        return HookResult.ok(name, inner_loops=len(states), declared=len(declared))
+        return HookResult.ok(name, inner_loops=len(groups), declared=len(declared))
     parts: List[str] = []
     if pending:
+        shown = [
+            key
+            if [label for label, _ in groups[key]] == [key]
+            else (
+                " and ".join(label for label, _ in groups[key])
+                + (" (the same pull request)" if len(groups[key]) > 1 else "")
+            )
+            for key in pending
+        ]
         parts.append(
-            f"waiting for {len(pending)} inner loop(s) to finish: {', '.join(pending)}"
+            f"waiting for {len(pending)} inner loop(s) to finish: {', '.join(shown)}"
         )
     if missing:
         parts.append(
@@ -283,7 +420,7 @@ def await_inner_loops(ctx: HookContext) -> HookResult:
             )
         ],
         data={
-            "inner_loops": len(states),
+            "inner_loops": len(groups),
             "pending": pending,
             "missing_repos": missing,
         },

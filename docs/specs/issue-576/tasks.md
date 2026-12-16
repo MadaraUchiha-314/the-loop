@@ -29,19 +29,19 @@ All code lands in this repository, so no other repository is declared.
 
 ## Task list
 
-- [ ] 1. Repository resolver
+- [x] 1. Repository resolver
   - One step that takes a name and the deployment's host and returns `owner/repo`, or
     refuses. Reuse the existing `[host/]owner/repo` grammar.
   - _Depends on:_ none
   - _Requirements:_ 1.1, 1.8, A1, A2, A3, A4
   - _Test:_ T1 and T8 — `tests/test_repo_names.py` resolver and abuse cases (red→green)
-- [ ] 2. Folder lookup
+- [x] 2. Folder lookup
   - One step that lists the candidate folders for a pull request and returns the one
     that holds state, else the first. It replaces the gate's own two-folder list.
   - _Depends on:_ 1
   - _Requirements:_ 1.5, 2.1, 2.4
   - _Test:_ T1 — `tests/test_repo_names.py` lookup cases (red→green)
-- [ ] 3. Runtime build uses both steps
+- [x] 3. Runtime build uses both steps
   - The runtime resolves `--pr-repo` and the origin name, treats an origin match as no
     qualifier, takes its state folder from the lookup, and builds the pull request's
     ref from the short name. The daemon's lock folder and the recorded state path use
@@ -52,7 +52,7 @@ All code lands in this repository, so no other repository is declared.
     named with --pr-repo", "every graph verb reaches the same folder", "graph skip
     posts its audit comment"; T8 — "a repository on another host is refused";
     T10 — "state written by 21.2.1 is still used" (red→green)
-- [ ] 4. `pr-spec-current` gate uses both steps
+- [x] 4. `pr-spec-current` gate uses both steps
   - The gate resolves the repository from the pull request's ref, searches every
     candidate for the record and the declared skip, and prints the short spelling in
     its command.
@@ -60,7 +60,7 @@ All code lands in this repository, so no other repository is declared.
   - _Requirements:_ 1.4, 1.7
   - _Test:_ T2 — scenarios "recorded with the short spelling is found by its gate",
     "the command a gate message prints succeeds as printed" (red→green)
-- [ ] 5. `await-inner-loops` groups folders by pull request
+- [x] 5. `await-inner-loops` groups folders by pull request
   - Folders that name the same pull request are one loop. The loop is finished only
     when every state file in the group is. The message names every folder of an
     unfinished group. A declared repository is matched to its group.
@@ -69,14 +69,14 @@ All code lands in this repository, so no other repository is declared.
   - _Test:_ T2 — "a declared repository is matched to a loop the daemon started";
     T10 — "two folders for one pull request hold the gate and are both named";
     T8 — A5 cases (red→green)
-- [ ] 6. Review scope reads a host-qualified folder
+- [x] 6. Review scope reads a host-qualified folder
   - The work-item review's pull-request suggestions name the right owner and
     repository for a `host__owner__repo` folder.
   - _Depends on:_ 1
   - _Requirements:_ 1.2
   - _Test:_ T2 — "the work-item review names the right repository for a
     host-qualified folder" (red→green)
-- [ ] 7. The smaller defects
+- [x] 7. The smaller defects
   - `graph complete --pr` on a loop with no state names `graph advance` and writes
     nothing, the lock file included. The citation reader skips HTML comments. The
     `derive-pr-spec` command's last step names both commands. The messages are in
@@ -85,7 +85,7 @@ All code lands in this repository, so no other repository is declared.
   - _Requirements:_ 4.1, 4.2, 4.5
   - _Test:_ T2 — "graph complete on a loop that has not started writes nothing",
     "a citation inside the template's comment is not read" (red→green)
-- [ ] 8. Documents
+- [x] 8. Documents
   - `docs/capabilities/process-graph.md` states the one-name rule, the candidate
     folders and the two-folder message, with a history row. A decision record under
     `docs/decisions/` logs the short spelling as the one written to disk.

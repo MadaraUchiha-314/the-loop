@@ -199,9 +199,35 @@ def _lines(text: str) -> Iterator[Tuple[int, str, bool]]:
         yield number, line, fenced
 
 
+def _without_comments(line: str, inside: bool) -> Tuple[str, bool]:
+    """``line`` with every ``<!-- … -->`` span removed, and whether a comment
+    is still open at its end."""
+    kept: List[str] = []
+    while True:
+        if inside:
+            end = line.find("-->")
+            if end < 0:
+                return "".join(kept), True
+            line, inside = line[end + 3 :], False
+        start = line.find("<!--")
+        if start < 0:
+            kept.append(line)
+            return "".join(kept), False
+        kept.append(line[:start])
+        line, inside = line[start + 4 :], True
+
+
 def _unfenced(text: str) -> Iterator[Tuple[int, str]]:
+    """Each line outside a fenced block, with HTML comments removed.
+
+    A comment is guidance to the author, not content: the template's own
+    comment shows an example citation (``[wi:design#<slug>]``) that would
+    otherwise be read as an unresolved one (issue-576).
+    """
+    in_comment = False
     for number, line, fenced in _lines(text):
         if not fenced:
+            line, in_comment = _without_comments(line, in_comment)
             yield number, line
 
 

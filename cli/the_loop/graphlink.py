@@ -1416,9 +1416,9 @@ class GraphLink:
             # pr-loops/pr-<n>/ — so two PRs' loops never block each other.
             lock_dir = root / spec_dir / item_id
             if pr_number is not None:
-                from .graph.hooks.loops import inner_loop_state_dir
-
-                lock_dir = inner_loop_state_dir(lock_dir, pr_number, pr_repo)
+                # The folder the runtime itself resolved (issue-576), so the
+                # lock sits beside the state whichever spelling named the PR.
+                lock_dir = runtime.state_dir(runtime.work_item(item_id))
             with state_lock(lock_dir):
                 return call(runtime, item_id)
         except Exception as exc:  # noqa: BLE001 — a graph fault must not cost a delivery

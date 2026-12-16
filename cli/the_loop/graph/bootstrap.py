@@ -126,7 +126,7 @@ def build_runtime(
     from ..ghhost import origin_repo as origin_of
     from .catalog import read_catalog
     from .extensions import read_declaration
-    from .hooks.loops import inner_loop_state_dir
+    from .hooks.loops import inner_loop_candidates, short_repo
     from .model import (
         GUEST_LOOPS,
         OUTER_PATH_LOOPS,
@@ -309,7 +309,24 @@ def build_runtime(
         # One expression of the layout, shared with the hook that reads it back
         # (`await-inner-loops`) and with the repo-name validation it carries —
         # two copies of a path literal is how they came to disagree elsewhere.
-        subpath = inner_loop_state_dir(Path(), pr_number, pr_repo).as_posix()
+        #
+        # Both names go through the one resolver first (issue-576): a pull
+        # request's ref carries an enterprise host and `--pr-repo` may or may
+        # not, and each spelling used to be its own folder. A name on another
+        # host raises here, before any path or ref is built.
+        host = str(config["githubHost"] or "")
+        try:
+            config["originRepo"] = short_repo(config["originRepo"], host)
+        except ValueError:
+            pass  # an unusable origin stays what it was: unknown to the hooks
+        origin = str(config["originRepo"] or "")
+        pr_repo = short_repo(pr_repo, host)
+        if pr_repo and origin and pr_repo.lower() == origin.lower():
+            pr_repo = ""  # the origin's own pull request, however it was named
+        subpath, *fallbacks = (
+            path.as_posix()
+            for path in inner_loop_candidates(Path(), pr_number, pr_repo, origin, host)
+        )
         # The ref an inner loop's hooks post to, when the caller passed none
         # (issue-194). It is the PULL REQUEST's, built here because this is the
         # only place that knows which pull request this runtime walks — and it
@@ -326,6 +343,7 @@ def build_runtime(
             spec_root=resolved_spec_root,
             config=config,
             state_subpath=subpath,
+            state_fallbacks=fallbacks,
         )
     return Runtime(
         root,

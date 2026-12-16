@@ -111,8 +111,8 @@ written by one command is found by every other part.
 1. WHEN a repository on this deployment's GitHub host is named with the host or without
    it THEN the system SHALL resolve both spellings to the same inner-loop state folder.
 2. The rule in 1.1 SHALL hold for every part that reads or writes under `pr-loops/`:
-   the `graph` verbs that take `--pr-repo` (`advance`, `complete`, `check`, `skip`,
-   `force`, `pr-spec`, `show`), the daemon when it starts or advances an inner loop, the
+   the `graph` verbs that take `--pr-repo` (`advance`, `complete`, `skip`, `force`,
+   `pr-spec`, `show`, `status`), `the-loop check`, the daemon when it starts or advances an inner loop, the
    `pr-spec-current` gate, `await-inner-loops`, and `graph repos`.
 3. WHEN `the-loop graph pr-spec` is run with `--pr-repo` in the host-qualified spelling
    THEN the system SHALL read the pull request and record its PR spec, as it does for

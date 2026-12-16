@@ -232,6 +232,26 @@ There are exactly **two** runtime concepts and **one** contract between them.
     matching `[A-Za-z0-9._-]+` (never `.` or `..`) THEN the-loop SHALL raise rather than
     resolve a path from it — the value becomes a directory name and arrives from a payload
     or an operator's `--pr-repo`.
+  - **One repository name, one folder** (issue-576,
+    [decision-166](../decisions/decision-166.md)). WHEN a repository on this deployment's
+    GitHub host is named with the host (`ghe.example.com/acme/api`) or without it
+    (`acme/api`) THEN every part that reads or writes under `pr-loops/` SHALL resolve
+    both spellings to the same folder: the graph verbs' `--pr-repo`, `graph repos`, the
+    daemon, `pr-spec-current`, `await-inner-loops` and the work-item review's scope. The
+    short `<owner>/<repo>` is the spelling written to disk, on every host. WHEN the name
+    is the origin repository's THEN it SHALL mean the origin's `pr-loops/pr-<n>/`, as if
+    `--pr-repo` were left out. IF the name carries a host that is not this deployment's
+    THEN the-loop SHALL refuse it, naming the value, and SHALL NOT read it as the same
+    repository here.
+  - **State an earlier version wrote is read where it is** (issue-576). A pull request's
+    state MAY be in one of these folders, searched in this order: `pr-<n>/` (origin
+    only), `<owner>__<repo>/pr-<n>/`, and on an enterprise host
+    `<host>__<owner>__<repo>/pr-<n>/`. The first that holds a state file SHALL be used;
+    with none, the first is where new state goes. A PR-spec record and a declared skip
+    SHALL be looked for in all of them. Nothing is moved or deleted. WHEN more than one
+    of them holds state for the same pull request THEN `await-inner-loops` SHALL count
+    one inner loop, SHALL hold until every one of those state files is finished, and
+    SHALL name each folder. To release the gate, remove the stray folder.
   - WHEN a pull request carries a closing reference qualified with another repository
     (`Closes <owner>/<repo>#<n>`, its URL form, or a `closingIssuesReferences` entry naming
     its repository) THEN routing SHALL map the event to the work item in **that**
@@ -444,6 +464,9 @@ There are exactly **two** runtime concepts and **one** contract between them.
     pre-issue-172 surface, unchanged. `--pr-repo <owner>/<repo>` (and `prRepo` on the API)
     qualifies `--pr` for a pull request outside the origin repository (issue-183); without
     `--pr` it SHALL be refused, because a repository does not identify a loop.
+    WHEN `graph complete --pr <n>` names a pull request whose loop has no state THEN it
+    SHALL be refused naming `graph advance`, which starts the loop, and SHALL write
+    nothing, the lock file included (issue-576).
   - **The graph assigns, not just judges** (decision-065 D8). WHEN either loop enters a
     non-terminal agent node on the daemon path THEN the `deliver-assignment` entry hook
     SHALL push that node's assignment — where the item stands, what to produce, the
@@ -1455,6 +1478,7 @@ flowchart TD
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
+| issue-576 | One repository name on GitHub Enterprise (2026-12-15): a repository named with the host or without it resolves to the same `pr-loops/` folder in the graph verbs, `graph repos`, the daemon, `pr-spec-current`, `await-inner-loops` and the review scope. The short `<owner>/<repo>` is written to disk; a host-qualified folder from 21.2.1 is read where it is; two folders with state for one pull request are one loop and hold the gate. A name on another host is refused, `graph repos` included, which used to drop the host. `graph complete --pr` on a loop that has not started writes nothing and names `graph advance`. `graph pr-spec` reads no citation inside an HTML comment | [spec](../specs/issue-576/), [decision-166](../decisions/decision-166.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/576) |
 | issue-568 | The `code-walkthrough` node (2026-12-12): an agent node before `reviewer-briefing` in both loops, a `phase-selection` row ticked by default, and the exit hook `walkthrough-current` on that node, on `reviewer-briefing` and on the human approval gate. A pull request's loop follows its work item for this node (`outer-loop` provenance). | [spec](../specs/issue-568/), [code walkthrough](code-walkthrough.md), [decision-162](../decisions/decision-162.md), [decision-163](../decisions/decision-163.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/568) |
 | issue-557 | Quiz only (2026-11-30): the explainer page is gone and the quizzes stay. The `explainer` row is `quiz`, `spec-explainer` and `code-explainer` are `spec-quiz-write` and `code-quiz-write`, and the graph file's new `renamed` table translates the old names wherever state is read, so an item in flight keeps walking. The experiment rows and `explainerExperiments` are removed. Each quiz is its own page, committed under `quiz/` every time (`quiz-published`). A quiz with no questions routes around its gate on `micro`. The code quiz carries the spec questions as Part 1, and `code-quiz` puts a banner with a who-has-taken-it table in each delivering pull request's description, rebuilt from recorded state on every trigger | [spec](../specs/issue-557/), [decision-157](../decisions/decision-157.md), [decision-158](../decisions/decision-158.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/557) |
 | issue-553 | An opt-in context pair before the spec chain (2026-11-24): `context-gathering` (agent, phase `context-gathering`, produces `current-state.md`) and the human `context-approval` gate sit between `import-handoff` and `brainstorming`, both off unless ticked at `phase-selection`. `import-handoff` now leads to `context-gathering`. Every later prompt's process-state block names the file when it exists. The handoff gains the stage `context-settled`, which enters at `context-approval` with that row ticked; a carried `current-state.md` that fails its check selects `context-gathering` | [spec](../specs/issue-553/), [decision-156](../decisions/decision-156.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/553) A gate that a handoff enters now classifies its subject even though the authoring node was skipped: before, such a gate (also `brainstorm-approval` for a *brainstorm settled* handoff, since issue-517) could not be approved and the work item escalated. |
