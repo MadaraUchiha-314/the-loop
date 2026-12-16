@@ -194,7 +194,7 @@ new input, privilege or secret is added.
   repository's state under another's name.
 - **Sensitive data.** None. State folders hold node names and timestamps.
 
-#### Abuse cases (EARS)
+### Abuse cases (EARS)
 
 - **A1.** WHEN a repository name carries a host that is not this deployment's GitHub
   host THEN the system SHALL refuse the name, and SHALL NOT treat it as the same
