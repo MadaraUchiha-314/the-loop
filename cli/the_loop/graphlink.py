@@ -215,10 +215,15 @@ def _pr_repo(
     cannot place has no origin, and every pull request is qualified.
     """
     try:
-        origin = origin_ref(work_item, cli_config).path
+        origin = origin_ref(work_item, cli_config)
     except UnknownJiraProject:
         return pr.path
-    return "" if pr.path == origin else pr.path
+    if pr.host != origin.host:
+        # A ref on github.com writes no host, so its path alone reads as a
+        # repository on this deployment's own host. Name the host, and the
+        # repository resolver refuses it.
+        return f"{pr.host}/{pr.owner}/{pr.repo}"
+    return "" if pr.path == origin.path else pr.path
 
 
 def _layout_origin(

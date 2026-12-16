@@ -297,7 +297,9 @@ def test_a_declared_repository_is_matched_to_a_loop_the_daemon_started(origin):
 
 
 @pytest.mark.parametrize("pr_repo", [SHORT, HOSTED])
-def test_every_graph_verb_reaches_the_same_folder_for_both_spellings(origin, pr_repo):
+def test_every_graph_verb_reaches_the_same_folder_for_both_spellings(
+    origin, pr_repo, monkeypatch
+):
     """
     Feature: one repository name on GitHub Enterprise
       Scenario: every graph verb reaches the same folder for both spellings
@@ -309,12 +311,22 @@ def test_every_graph_verb_reaches_the_same_folder_for_both_spellings(origin, pr_
         Then the comment is addressed to the pull request, not to a bare id
     Requirement: docs/specs/issue-576/bugfix.md 1.2, 4.4
     """
+    posted: List[Dict[str, Any]] = []
+
+    class Tracker:
+        def call(self, operation: str, **kw: Any) -> None:
+            posted.append({"operation": operation, **kw})
+
+    monkeypatch.setattr(
+        "the_loop.graph.integrations.integration_for", lambda ref, config: Tracker()
+    )
     _outer_state(origin, [_row(ORIGIN_PR), _row(API_PR)])
     skipped = core_graphs.skip(
         str(origin), ID, ["pr-spec"], "not needed", pr=20, pr_repo=pr_repo
     )
-    assert skipped["declared"] == ["pr-spec"]
-    assert "malformed work item ref" not in " ".join(skipped["warnings"])
+    assert skipped["declared"] == ["pr-spec"] and skipped["warnings"] == []
+    assert [(c["operation"], c["ref"]) for c in posted] == [("add-comment", API_PR)]
+    assert "pr-spec" in posted[0]["body"] and "not needed" in posted[0]["body"]
 
     _advance(origin, 20, pr_repo)
     shown = core_graphs.check(str(origin), ID, pr=20, pr_repo=pr_repo)
@@ -495,10 +507,12 @@ def test_abuse_a1_a_repository_on_another_host_is_refused_and_nothing_is_written
     rejected = core_graphs.repos(str(origin), ID, repositories=[foreign])
     assert rejected["declared"] == [] and rejected["rejected"]
 
+    # github.com is another host here too, and a ref on it writes no host.
     wi = WorkItemRef.parse(WI_REF)
-    pr = WorkItemRef.parse("github:evil.example/acme/api#20")
-    _link().on_pr_spawn(wi, pr, str(origin), session_id="s-1", runner="tmux")
-    assert _tree(origin) == []
+    for other in ("github:evil.example/acme/api#20", "github:acme/api#20"):
+        pr = WorkItemRef.parse(other)
+        _link().on_pr_spawn(wi, pr, str(origin), session_id="s-1", runner="tmux")
+        assert _tree(origin) == []
 
 
 def test_abuse_a1_the_gate_does_not_address_a_pull_request_on_another_host(origin):
