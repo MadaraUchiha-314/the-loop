@@ -104,19 +104,32 @@ Temporary paths are shortened. The only host name in the output is the placehold
 
 ## Verification activities
 
-- [ ] T1 — `cd cli && uv run python -m pytest -v tests/test_repo_names.py`
-- [ ] T2 — `cd cli && uv run python -m pytest -v tests/test_graph_ghe_multirepo_integration.py`
-- [ ] T8 — `cd cli && uv run python -m pytest -v tests/test_repo_names.py tests/test_graph_ghe_multirepo_integration.py -k "abuse"`
-- [ ] T10 — `cd cli && uv run python -m pytest -v tests/test_graph_ghe_multirepo_integration.py -k "legacy"`
-- [ ] T12 — `make check`
-- [ ] Red before green — the new tests run against the commit before the fix and fail
+- [x] T1 — `cd cli && uv run python -m pytest -v tests/test_repo_names.py`
+- [x] T2 — `cd cli && uv run python -m pytest -v tests/test_graph_ghe_multirepo_integration.py`
+- [x] T8 — `cd cli && uv run python -m pytest -v tests/test_repo_names.py tests/test_graph_ghe_multirepo_integration.py -k "abuse"`
+- [x] T10 — `cd cli && uv run python -m pytest -v tests/test_graph_ghe_multirepo_integration.py -k "legacy"`
+- [x] T12 — `make check`
+- [x] Red before green — the new tests run against the commit before the fix and fail
 
 ## Verification results
 
-_Not yet executed._
+Executed on 2026-12-15 on the fix. `uv` on the machine is 0.13.13 and the repository
+pins `>=0.12,<0.13`, so `uv run` and `make` refuse to start. The virtual environment
+was built with `uvx --from "uv>=0.12,<0.13" uv sync`, and each command was run with
+that environment's Python in place of `uv run python`. The tests and their arguments
+are the planned ones.
 
 | Activity | Command / procedure | Outcome | Evidence |
 |----------|--------------------|---------|----------|
-| | | | |
+| T1 | `python -m pytest -v tests/test_repo_names.py` | pass: 33 passed | [`evidence/tests.md`](evidence/tests.md) |
+| T2 | `python -m pytest -v tests/test_graph_ghe_multirepo_integration.py` | pass: 19 passed | [`evidence/tests.md`](evidence/tests.md) |
+| T8 | the two files with `-k "abuse"` | pass: 19 passed | [`evidence/security-tests.md`](evidence/security-tests.md) |
+| T10 | the integration file with `-k "legacy"` | pass: 4 passed | [`evidence/tests.md`](evidence/tests.md) |
+| T12 | the five targets of `make check`, each recipe run by hand | lint, format, types and config validation pass. Tests: 9291 passed, 8 skipped, 1 failed. The one failure, `test_channels.py::test_casefold_binding_first_wins`, fails the same way on this branch before any code change | [`evidence/static-checks.md`](evidence/static-checks.md) |
+| Red before green | both new files run in a clean checkout of `301dbf32` | red as planned: the unit file does not import; 15 of 19 integration tests fail | [`evidence/red-green.md`](evidence/red-green.md) |
+
+**Not executed:** none. One addition to the plan: a unit test for the recorded
+pull-request row's `stateDir`, which the design names ("the recorded state path") and
+the scenario table did not.
 
 ## Review comments

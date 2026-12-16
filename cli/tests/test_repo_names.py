@@ -10,13 +10,19 @@ from __future__ import annotations
 import pytest
 
 from the_loop.graph.hooks.loops import (
+    first_with_state,
     inner_loop_candidates,
-    inner_loop_dir,
     short_repo,
 )
+
 from the_loop.graph.state import STATE_FILENAME
 
 GHE = "ghe.example.com"
+
+
+def inner_loop_dir(spec_dir, number, repo, origin, host):
+    """The lookup as the runtime runs it: the candidates, then the one with state."""
+    return first_with_state(inner_loop_candidates(spec_dir, number, repo, origin, host))
 
 
 # -- the resolver (R1.1, R1.8) ------------------------------------------------
@@ -142,3 +148,32 @@ def test_the_lookup_creates_nothing_and_defaults_to_the_short_folder(tmp_path):
     got = inner_loop_dir(tmp_path, 20, "acme/api", "acme/hub", GHE)
     assert got == tmp_path / "pr-loops" / "acme__api" / "pr-20"
     assert not (tmp_path / "pr-loops").exists()
+
+
+# -- the recorded pull-request row ---------------------------------------------
+
+
+def test_a_recorded_row_names_the_short_folder_on_an_enterprise_host():
+    """The row's `stateDir` is the folder new state goes to, whatever its
+    `repository` spells; a host-qualified one already stored is kept."""
+    from the_loop.graph.state import PullRequest
+
+    row = {
+        "ref": f"github:{GHE}/acme/api#20",
+        "repository": f"{GHE}/acme/api",
+        "number": 20,
+    }
+    fresh = PullRequest.from_dict(row, origin="acme/hub")
+    assert fresh and fresh.state_dir == "pr-loops/acme__api/pr-20"
+    own = PullRequest.from_dict(
+        {
+            "ref": f"github:{GHE}/acme/hub#10",
+            "repository": f"{GHE}/acme/hub",
+            "number": 10,
+        },
+        origin=f"{GHE}/acme/hub",  # as the work item's own ref spells it
+    )
+    assert own and own.state_dir == "pr-loops/pr-10"
+    stored = f"pr-loops/{GHE}__acme__api/pr-20"
+    kept = PullRequest.from_dict({**row, "stateDir": stored}, origin="acme/hub")
+    assert kept and kept.state_dir == stored

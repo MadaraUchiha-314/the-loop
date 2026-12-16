@@ -323,13 +323,14 @@ class Runtime:
         against ``item.spec_dir`` (the shared spec chain), state against this.
         """
         if self.state_subpath:
-            for subpath in (self.state_subpath, *self.state_fallbacks):
-                folder = item.spec_dir / subpath
-                if (folder / STATE_FILENAME).is_file() or (
-                    folder / LEGACY_STATE_FILENAME
-                ).is_file():
-                    return folder
-            return item.spec_dir / self.state_subpath
+            from .hooks.loops import first_with_state
+
+            return first_with_state(
+                [
+                    item.spec_dir / subpath
+                    for subpath in (self.state_subpath, *self.state_fallbacks)
+                ]
+            )
         return item.spec_dir
 
     def work_item(self, work_item_id: str, ref: str = "") -> WorkItem:

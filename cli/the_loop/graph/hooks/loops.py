@@ -51,11 +51,11 @@ from ..state import LEGACY_STATE_FILENAME, STATE_FILENAME, WorkItemState
 
 __all__ = [
     "PR_LOOPS_DIRNAME",
+    "first_with_state",
     "await_inner_loops",
     "declared_repos",
     "waits_on_inner_loops",
     "inner_loop_candidates",
-    "inner_loop_dir",
     "inner_loop_state_dir",
     "repo_state_key",
     "short_repo",
@@ -166,19 +166,17 @@ def inner_loop_candidates(
     return out
 
 
-def inner_loop_dir(
-    spec_dir: Path, pr_number: int, repo: str = "", origin: str = "", host: str = ""
-) -> Path:
-    """The folder one pull request's inner loop lives in: the first candidate
-    that already holds state, else the first candidate. Reads; creates nothing."""
-    candidates = inner_loop_candidates(spec_dir, pr_number, repo, origin, host)
-    for folder in candidates:
+def first_with_state(folders: Sequence[Path]) -> Path:
+    """The folder one pull request's inner loop lives in: the first of
+    ``folders`` (:func:`inner_loop_candidates`) that already holds state, else
+    the first. Reads; creates nothing."""
+    for folder in folders:
         if any(
             (folder / name).is_file()
             for name in (STATE_FILENAME, LEGACY_STATE_FILENAME)
         ):
             return folder
-    return candidates[0]
+    return folders[0]
 
 
 def declared_repos(spec_dir: Path, work_item: str = "") -> List[str]:
@@ -245,7 +243,11 @@ def _loop_key(label: str, origin_key: str, host: str) -> str:
     if not sep:
         return label
     named = (host or "").strip().lower()
-    if named and named != DEFAULT_GITHUB_HOST and folder.startswith(f"{named}__"):
+    if (
+        named
+        and named != DEFAULT_GITHUB_HOST
+        and folder.lower().startswith(f"{named}__")
+    ):
         folder = folder[len(named) + 2 :]
     if origin_key and folder.lower() == origin_key.lower():
         return leaf

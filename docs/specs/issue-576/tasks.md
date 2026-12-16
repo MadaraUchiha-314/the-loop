@@ -92,7 +92,7 @@ All code lands in this repository, so no other repository is declared.
   - _Depends on:_ 3, 4, 5
   - _Requirements:_ 1.1, 2.1
   - _Test:_ T12 — `make lint` (markdown)
-- [ ] 9. Whole suite
+- [x] 9. Whole suite
   - _Depends on:_ 1, 2, 3, 4, 5, 6, 7, 8
   - _Requirements:_ 1.8, 3.1, 3.2, 3.3
   - _Test:_ T12 — `make check`; the existing multi-repository tests pass with no edit
