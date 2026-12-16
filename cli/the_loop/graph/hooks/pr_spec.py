@@ -211,7 +211,12 @@ def pr_spec_current(ctx: HookContext) -> HookResult:
     spec_dir = ctx.work_item.spec_dir
     state = WorkItemState.load(spec_dir, ctx.work_item.id)
     origin = str(ctx.config.get("originRepo") or "")
-    verdict = applicability(state.pull_requests, state.repos, origin)
+    verdict = applicability(
+        state.pull_requests,
+        state.repos,
+        origin,
+        str(ctx.config.get("githubHost") or ""),
+    )
     if verdict == "single-pr":
         return HookResult.ok(NAME, prSpec="not-required")
 

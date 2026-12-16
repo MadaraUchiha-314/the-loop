@@ -110,6 +110,7 @@ class PrSpecRequest:
     disclosure_approval: str = ""
     still_valid: str = ""
     now: str = ""
+    host: str = ""  # this deployment's GitHub host; "" is github.com
 
 
 @dataclass
@@ -449,7 +450,7 @@ def record_pr_spec(req: PrSpecRequest, client: Any) -> PrSpecResult:
     # This PR's own repository counts as declared: a PR outside the origin is
     # multi-PR (R1) whether or not the work-item state lists it yet.
     declared = [*req.declared_repos, req.pr_repo]
-    if applicability(req.pull_requests, declared, req.origin) == "single-pr":
+    if applicability(req.pull_requests, declared, req.origin, req.host) == "single-pr":
         record = base_record(required=False, reason="single-pr")
         return PrSpecResult(True, [], record, _write(req, record))
     if _spec_only(req, pull):

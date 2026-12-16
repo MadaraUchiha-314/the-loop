@@ -424,7 +424,10 @@ def _get(row: Any, key: str, attr: str = "") -> Any:
 
 
 def applicability(
-    pull_requests: Iterable[Any], declared_repos: Iterable[str], origin: str
+    pull_requests: Iterable[Any],
+    declared_repos: Iterable[str],
+    origin: str,
+    host: str = "",
 ) -> str:
     """``multi-pr`` or ``single-pr`` (design § Architecture, R1.1–R1.3).
 
@@ -432,7 +435,21 @@ def applicability(
     or when any of them — or any declared repository — lies outside the origin.
     A row whose repository is unknown, or an origin that is unknown, counts as
     outside: an unknown never relaxes the requirement.
+
+    Names are compared in their short form on this deployment's ``host``: a
+    recorded row spells an enterprise repository with its host and the origin
+    is spelled without, and the two are the same repository. A name on another
+    host has no short form here, so it counts as outside too.
     """
+    from .hooks.loops import short_repo
+
+    def short(name: str) -> str:
+        try:
+            return short_repo(name, host)
+        except ValueError:
+            return ""
+
+    origin = short(origin)
     delivering = [
         row
         for row in pull_requests
@@ -441,8 +458,8 @@ def applicability(
     ]
     if len(delivering) >= 2:
         return "multi-pr"
-    repos = [str(_get(row, "repository") or "") for row in delivering]
-    repos += [str(r) for r in declared_repos]
+    repos = [short(str(_get(row, "repository") or "")) for row in delivering]
+    repos += [short(str(r)) for r in declared_repos]
     if any(not origin or not repo or not _same_repo(repo, origin) for repo in repos):
         return "multi-pr"
     return "single-pr"

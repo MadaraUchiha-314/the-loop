@@ -523,3 +523,29 @@ def test_abuse_a5_an_unfinished_or_corrupt_second_folder_holds_the_gate(origin, 
     if other is None:
         (hosted / STATE_FILENAME).write_text("{not json", encoding="utf-8")
     assert await_inner_loops(_outer_ctx(origin)).status == "wait"
+
+
+def test_one_pull_request_in_the_origin_repository_needs_no_pr_spec(origin, tmp_path):
+    """
+    Feature: one repository name on GitHub Enterprise
+      Scenario: one pull request in the origin repository needs no PR spec
+        Given a work item on ghe.example.com delivered by acme/hub#10 only
+        And its recorded row spells the repository with the host
+        When the `pr-spec-current` gate runs, and when `graph pr-spec` runs
+        Then both read it as a single-PR work item, which needs no PR spec
+      Scenario: a row on another host never relaxes the requirement
+        Given the one recorded row names a repository on another host
+        Then the gate does not read the work item as single-PR
+    Requirement: docs/specs/issue-576/bugfix.md 1.5, A1
+    """
+    _outer_state(origin, [_row(ORIGIN_PR)])
+    assert pr_spec_current(_outer_ctx(origin)).data["prSpec"] == "not-required"
+
+    checkout = _init_repo(tmp_path / "pr", "acme/hub", branch="feature")
+    result = core_graphs.pr_spec(
+        str(origin), ID, 10, str(checkout), client=FakeGitHub()
+    )
+    assert result["recorded"] and result["record"]["reason"] == "single-pr"
+
+    _outer_state(origin, [_row("github:evil.example/acme/hub#10")])
+    assert pr_spec_current(_outer_ctx(origin)).status == "block"

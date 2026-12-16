@@ -543,6 +543,7 @@ def pr_spec(
         disclosure_approval=disclosure_approval,
         still_valid=still_valid,
         now=utc_now(),
+        host=host,
     )
     result = record_pr_spec(request, client)
     from .. import eventlog
