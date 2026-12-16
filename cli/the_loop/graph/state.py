@@ -329,7 +329,7 @@ class PullRequest:
         # build, so it is refused and recomputed rather than read as given.
         #
         # On an enterprise host `repository` carries the host and the folder
-        # does not (issue-576), so the short name is read off the row's own ref
+        # does not, so the short name is read off the row's own ref
         # — parsed, never cut out of a string. A host-qualified `stateDir` an
         # earlier version stored stays honoured: that folder is read in place.
         stored = str(data.get("stateDir") or "")

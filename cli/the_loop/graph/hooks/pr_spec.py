@@ -69,7 +69,7 @@ def record_candidates(
     The loop layout's own list (:func:`inner_loop_candidates`), so the gate
     looks exactly where the verbs write: the short folder, the unqualified one
     for the origin repository, and on an enterprise host the host-qualified
-    folder an earlier version used (issue-576). ``repo`` may carry this
+    folder an earlier version used. ``repo`` may carry this
     deployment's host. A name that fails validation yields nothing.
     """
     try:
@@ -147,7 +147,7 @@ def _check_one(
     if not dirs:
         return f"{ref}: its repository is not a usable name", ""
     # Short from here on: the comparison with the origin and the command the
-    # message prints both use the one spelling (issue-576).
+    # message prints both use the one spelling.
     repo = short_repo(repo, host)
     try:
         origin = short_repo(origin, host)

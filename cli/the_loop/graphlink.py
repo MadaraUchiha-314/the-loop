@@ -1416,7 +1416,7 @@ class GraphLink:
             # pr-loops/pr-<n>/ — so two PRs' loops never block each other.
             lock_dir = root / spec_dir / item_id
             if pr_number is not None:
-                # The folder the runtime itself resolved (issue-576), so the
+                # The folder the runtime itself resolved, so the
                 # lock sits beside the state whichever spelling named the PR.
                 lock_dir = runtime.state_dir(runtime.work_item(item_id))
             with state_lock(lock_dir):

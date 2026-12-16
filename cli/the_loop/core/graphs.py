@@ -528,7 +528,7 @@ def pr_spec(
         work_item_id=work_item,
         work_item_ref=work_item_ref,
         pr_ref=str(runtime.config.get("prRef") or ""),
-        # The runtime's own answer (issue-576): the short name, whichever
+        # The runtime's own answer: the short name, whichever
         # spelling `--pr-repo` came in, so the API call and the record agree.
         pr_repo=short_repo(pr_repo, host) or origin,
         pr_number=int(pr),

@@ -113,7 +113,7 @@ def inner_loop_state_dir(spec_dir: Path, pr_number: int, repo: str = "") -> Path
 def short_repo(repo: str, host: str = "") -> str:
     """``[host/]owner/repo`` → ``owner/repo`` on this deployment's ``host`` — or raise.
 
-    The one place two spellings of a repository become one (issue-576). On
+    The one place two spellings of a repository become one. On
     GitHub Enterprise a pull request's ref carries the host and an operator's
     ``--pr-repo`` may or may not, and each spelling used to become its own
     folder under ``pr-loops/``.
@@ -149,7 +149,7 @@ def inner_loop_candidates(
     ``repo`` and ``origin`` are short names (:func:`short_repo`). The first
     entry is where new state is written: ``pr-loops/pr-<n>`` for the origin
     repository, ``pr-loops/<owner>__<repo>/pr-<n>`` for any other. The rest are
-    spellings an earlier version wrote and this one still reads (issue-576): the
+    spellings an earlier version wrote and this one still reads: the
     origin's qualified folder, and on an enterprise host the host-qualified one.
     """
     root = spec_dir / PR_LOOPS_DIRNAME
@@ -236,8 +236,8 @@ def _loop_key(label: str, origin_key: str, host: str) -> str:
 
     ``<host>__<owner>__<repo>/pr-<n>`` (what an earlier version wrote on an
     enterprise host) and ``<owner>__<repo>/pr-<n>`` are one pull request, and
-    the origin repository's qualified folder is the origin's ``pr-<n>``
-    (issue-576). Anything else is its own key.
+    the origin repository's qualified folder is the origin's ``pr-<n>``.
+    Anything else is its own key.
     """
     folder, sep, leaf = label.rpartition("/")
     if not sep:
@@ -373,7 +373,7 @@ def await_inner_loops(ctx: HookContext) -> HookResult:
             ],
             data={"declared": list(declared)},
         )
-    # One loop per pull request (issue-576). A loop is finished only when every
+    # One loop per pull request. A loop is finished only when every
     # folder that holds state for it is: choosing one of two would let the gate
     # pass on the wrong file, and an unreadable one already counts as unfinished.
     pending = [

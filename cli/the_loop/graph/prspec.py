@@ -222,7 +222,7 @@ def _unfenced(text: str) -> Iterator[Tuple[int, str]]:
 
     A comment is guidance to the author, not content: the template's own
     comment shows an example citation (``[wi:design#<slug>]``) that would
-    otherwise be read as an unresolved one (issue-576).
+    otherwise be read as an unresolved one.
     """
     in_comment = False
     for number, line, fenced in _lines(text):

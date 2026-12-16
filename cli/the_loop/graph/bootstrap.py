@@ -310,7 +310,7 @@ def build_runtime(
         # (`await-inner-loops`) and with the repo-name validation it carries —
         # two copies of a path literal is how they came to disagree elsewhere.
         #
-        # Both names go through the one resolver first (issue-576): a pull
+        # Both names go through the one resolver first: a pull
         # request's ref carries an enterprise host and `--pr-repo` may or may
         # not, and each spelling used to be its own folder. A name on another
         # host raises here, before any path or ref is built.

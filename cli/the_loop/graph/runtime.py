@@ -308,7 +308,7 @@ class Runtime:
         # gate still resolves against the work item's one spec chain.
         self.state_subpath = state_subpath
         # Other spellings of the same inner loop's folder that an earlier version
-        # wrote (issue-576): state found under one of them is used where it is.
+        # wrote: state found under one of them is used where it is.
         self.state_fallbacks = tuple(state_fallbacks)
 
     # -- helpers --------------------------------------------------------------
@@ -1409,7 +1409,7 @@ class Runtime:
         ):
             # An inner loop nobody started has no folder, and taking the lock
             # would create one — which `await-inner-loops` cannot tell from a
-            # loop (issue-576). Say what starts it, and write nothing.
+            # loop. Say what starts it, and write nothing.
             return {
                 "node": node or "",
                 "status": "refused",
@@ -1972,8 +1972,8 @@ def declare_repos(
             # The filesystem boundary first: this value becomes a directory name
             # under `pr-loops/`, and `..` is a segment `is_github_name` admits.
             repo_state_key(value)
-            # A host that is not this deployment's is refused, not dropped
-            # (issue-576): `evil.example/acme/api` is not `acme/api` here.
+            # A host that is not this deployment's is refused, not dropped:
+            # `evil.example/acme/api` is not `acme/api` here.
             short_repo(value, str(config.get("githubHost") or ""))
             parsed = parse_repo_path(value, config)
         except Exception as exc:  # noqa: BLE001 — a malformed entry is not a candidate

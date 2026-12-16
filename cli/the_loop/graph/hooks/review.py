@@ -322,7 +322,7 @@ def _state_pulls(ctx: HookContext) -> List[str]:
             continue
         if "__" not in name or not entry.is_dir():
             continue
-        # An enterprise host's folder from before issue-576 is
+        # An enterprise host's folder from an earlier version is
         # `<host>__<owner>__<repo>`: the host is the work item's own.
         if own_host and name.lower().startswith(f"{own_host.lower()}__"):
             name = name[len(own_host) + 2 :]
