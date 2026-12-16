@@ -14,13 +14,13 @@ workItem: "issue-576"
 | `format-check` | `ruff format --check cli hooks` | 654 files already formatted |
 | `typecheck` | `uv run pyright cli` (uv 0.12.24) | 0 errors, 0 warnings, 0 informations |
 | `validate` | `python scripts/validate_config.py` | 7 files VALID, none invalid |
-| `test` | `cd cli && python -m pytest -q` | 1 failed, 9291 passed, 8 skipped |
+| `test` | `cd cli && python -m pytest -q` | 1 failed, 9292 passed, 8 skipped |
 
 ## The one failing test
 
 `tests/test_channels.py::test_casefold_binding_first_wins` fails with `assert ('C1', '1800.1') == ('C1', '1700.1')`.
 
-It is not from this change. The same suite on `301dbf32` (this branch before any code change) gives `1 failed, 9239 passed, 8 skipped`, with the same test failing the same way. The change touches no file under `channels`. The difference of 52 passed tests is the two new test files.
+It is not from this change. The same suite on `301dbf32` (this branch before any code change) gives `1 failed, 9239 passed, 8 skipped`, with the same test failing the same way. The change touches no file under `channels`. The difference of 53 passed tests is the two new test files.
 
 ## Existing multi-repository tests
 

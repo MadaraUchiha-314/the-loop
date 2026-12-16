@@ -122,10 +122,10 @@ are the planned ones.
 | Activity | Command / procedure | Outcome | Evidence |
 |----------|--------------------|---------|----------|
 | T1 | `python -m pytest -v tests/test_repo_names.py` | pass: 33 passed | [`evidence/tests.md`](evidence/tests.md) |
-| T2 | `python -m pytest -v tests/test_graph_ghe_multirepo_integration.py` | pass: 19 passed | [`evidence/tests.md`](evidence/tests.md) |
+| T2 | `python -m pytest -v tests/test_graph_ghe_multirepo_integration.py` | pass: 20 passed | [`evidence/tests.md`](evidence/tests.md) |
 | T8 | the two files with `-k "abuse"` | pass: 19 passed | [`evidence/security-tests.md`](evidence/security-tests.md) |
 | T10 | the integration file with `-k "legacy"` | pass: 4 passed | [`evidence/tests.md`](evidence/tests.md) |
-| T12 | the five targets of `make check`, each recipe run by hand | lint, format, types and config validation pass. Tests: 9291 passed, 8 skipped, 1 failed. The one failure, `test_channels.py::test_casefold_binding_first_wins`, fails the same way on this branch before any code change | [`evidence/static-checks.md`](evidence/static-checks.md) |
+| T12 | the five targets of `make check`, each recipe run by hand | lint, format, types and config validation pass. Tests: 9292 passed, 8 skipped, 1 failed. The one failure, `test_channels.py::test_casefold_binding_first_wins`, fails the same way on this branch before any code change | [`evidence/static-checks.md`](evidence/static-checks.md) |
 | Red before green | both new files run in a clean checkout of `301dbf32` | red as planned: the unit file does not import; 15 of 19 integration tests fail | [`evidence/red-green.md`](evidence/red-green.md) |
 
 **Not executed:** none. One addition to the plan: a unit test for the recorded

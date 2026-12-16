@@ -39,5 +39,5 @@ tests/test_graph_ghe_multirepo_integration.py::test_abuse_a1_a_repository_on_ano
 tests/test_graph_ghe_multirepo_integration.py::test_abuse_a1_the_gate_does_not_address_a_pull_request_on_another_host PASSED [ 89%]
 tests/test_graph_ghe_multirepo_integration.py::test_abuse_a5_an_unfinished_or_corrupt_second_folder_holds_the_gate[implementation] PASSED [ 94%]
 tests/test_graph_ghe_multirepo_integration.py::test_abuse_a5_an_unfinished_or_corrupt_second_folder_holds_the_gate[None] PASSED [100%]
-====================== 19 passed, 33 deselected in 0.59s =======================
+====================== 19 passed, 34 deselected in 0.61s =======================
 ```
