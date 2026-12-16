@@ -1887,6 +1887,7 @@
   "graph.review.request.subject-work-item": "work item",
   "graph.review.request.validations-placeholder": "<what to run or prove — commands, scenarios, invariants>",
   "graph.review.request.work-item": "This is a **work-item** review: one review conversation across every pull request delivering the item. ",
+  "graph.runtime.complete.inner-not-started": "this pull request's loop has not started; nothing to complete. `the-loop graph advance` with the same `--pr` (and `--pr-repo`) starts it",
   "graph.runtime.gate-answered": "the-loop: {work_item}: the gate *{node}* was answered: {outcome}.",
   "graph.runtime.force-comment": "🤖 _the-loop_ — **forced transition**\n\n`{from_node}` → `{to_node}` by {actor}\n\n**Reason:** {reason}{warnings}\n\nThis moved the pointer only. The bypassed gate keeps its real verdict, so `the-loop check --recompute` will still report it as unmet.",
   "graph.runtime.lifecycle.completed": "the-loop: {work_item} completed phase *{phase}* ({node}{outcome}).",

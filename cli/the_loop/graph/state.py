@@ -327,13 +327,24 @@ class PullRequest:
         # qualified `pr-loops/<owner>__<repo>/pr-<n>` for one elsewhere
         # (issue-183). Anything else is a path the loop's own rules did not
         # build, so it is refused and recomputed rather than read as given.
+        #
+        # On an enterprise host `repository` carries the host and the folder
+        # does not, so the short name is read off the row's own ref
+        # — parsed, never cut out of a string. A host-qualified `stateDir` an
+        # earlier version stored stays honoured: that folder is read in place.
         stored = str(data.get("stateDir") or "")
+        short = _short_repository(ref) or repository
         spellings = {
-            _pr_state_dir(repository, number, repository),
-            _pr_state_dir(repository, number, ""),
+            _pr_state_dir(name, number, qualifier)
+            for name in (repository, short)
+            for qualifier in (name, "")
         } - {""}
+        # `origin` is spelled like `repository` (with the host) or like `short`.
+        own = bool(origin) and origin.lower() in (repository.lower(), short.lower())
         state_dir = (
-            stored if stored in spellings else _pr_state_dir(repository, number, origin)
+            stored
+            if stored in spellings
+            else _pr_state_dir(short, number, short if own else "")
         )
         # The work item's own pull request has no inner loop (issue-370, R7.1),
         # so any `stateDir` on that row is refused outright rather than
@@ -379,6 +390,19 @@ def repository_of(ref: str) -> str:
     return parsed.path if parsed.repo else ""
 
 
+def _short_repository(ref: str) -> str:
+    """``github:[host/]owner/repo#n`` → ``owner/repo``; ``""`` if it is not one."""
+    from ..sessions import WorkItemRef
+
+    try:
+        parsed = WorkItemRef.parse(ref)
+    except ValueError:
+        return ""
+    if parsed.provider != "github" or not parsed.repo:
+        return ""
+    return f"{parsed.owner}/{parsed.repo}"
+
+
 def _pr_state_dir(repository: str, number: int, origin: str = "") -> str:
     """``pr-loops/[<owner>__<repo>/]pr-<n>`` for this pull request, or ``""``.
 
@@ -392,7 +416,7 @@ def _pr_state_dir(repository: str, number: int, origin: str = "") -> str:
         return ""
     from .hooks.loops import inner_loop_state_dir
 
-    qualifier = "" if (origin and repository == origin) else repository
+    qualifier = "" if (origin and repository.lower() == origin.lower()) else repository
     try:
         return inner_loop_state_dir(Path(), number, qualifier).as_posix()
     except ValueError:

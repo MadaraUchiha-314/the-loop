@@ -494,6 +494,7 @@ def pr_spec(
     ``git`` in ``checkout``. It writes exactly one file, ``pr-spec.json`` in the
     PR's inner-loop directory; the offline ``pr-spec-current`` hook gates on it.
     """
+    from ..graph.hooks.loops import short_repo
     from ..graph.prspec_verb import PrSpecRequest, record_pr_spec
     from ..graph.refs import derive_ref
     from ..graph.state import WorkItemState, utc_now
@@ -527,7 +528,9 @@ def pr_spec(
         work_item_id=work_item,
         work_item_ref=work_item_ref,
         pr_ref=str(runtime.config.get("prRef") or ""),
-        pr_repo=pr_repo or origin,
+        # The runtime's own answer: the short name, whichever
+        # spelling `--pr-repo` came in, so the API call and the record agree.
+        pr_repo=short_repo(pr_repo, host) or origin,
         pr_number=int(pr),
         origin=origin,
         spec_dir=item.spec_dir,
@@ -540,6 +543,7 @@ def pr_spec(
         disclosure_approval=disclosure_approval,
         still_valid=still_valid,
         now=utc_now(),
+        host=host,
     )
     result = record_pr_spec(request, client)
     from .. import eventlog

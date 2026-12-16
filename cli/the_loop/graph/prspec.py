@@ -199,9 +199,35 @@ def _lines(text: str) -> Iterator[Tuple[int, str, bool]]:
         yield number, line, fenced
 
 
+def _without_comments(line: str, inside: bool) -> Tuple[str, bool]:
+    """``line`` with every ``<!-- … -->`` span removed, and whether a comment
+    is still open at its end."""
+    kept: List[str] = []
+    while True:
+        if inside:
+            end = line.find("-->")
+            if end < 0:
+                return "".join(kept), True
+            line, inside = line[end + 3 :], False
+        start = line.find("<!--")
+        if start < 0:
+            kept.append(line)
+            return "".join(kept), False
+        kept.append(line[:start])
+        line, inside = line[start + 4 :], True
+
+
 def _unfenced(text: str) -> Iterator[Tuple[int, str]]:
+    """Each line outside a fenced block, with HTML comments removed.
+
+    A comment is guidance to the author, not content: the template's own
+    comment shows an example citation (``[wi:design#<slug>]``) that would
+    otherwise be read as an unresolved one.
+    """
+    in_comment = False
     for number, line, fenced in _lines(text):
         if not fenced:
+            line, in_comment = _without_comments(line, in_comment)
             yield number, line
 
 
@@ -398,7 +424,10 @@ def _get(row: Any, key: str, attr: str = "") -> Any:
 
 
 def applicability(
-    pull_requests: Iterable[Any], declared_repos: Iterable[str], origin: str
+    pull_requests: Iterable[Any],
+    declared_repos: Iterable[str],
+    origin: str,
+    host: str = "",
 ) -> str:
     """``multi-pr`` or ``single-pr`` (design § Architecture, R1.1–R1.3).
 
@@ -406,7 +435,21 @@ def applicability(
     or when any of them — or any declared repository — lies outside the origin.
     A row whose repository is unknown, or an origin that is unknown, counts as
     outside: an unknown never relaxes the requirement.
+
+    Names are compared in their short form on this deployment's ``host``: a
+    recorded row spells an enterprise repository with its host and the origin
+    is spelled without, and the two are the same repository. A name on another
+    host has no short form here, so it counts as outside too.
     """
+    from .hooks.loops import short_repo
+
+    def short(name: str) -> str:
+        try:
+            return short_repo(name, host)
+        except ValueError:
+            return ""
+
+    origin = short(origin)
     delivering = [
         row
         for row in pull_requests
@@ -415,8 +458,8 @@ def applicability(
     ]
     if len(delivering) >= 2:
         return "multi-pr"
-    repos = [str(_get(row, "repository") or "") for row in delivering]
-    repos += [str(r) for r in declared_repos]
+    repos = [short(str(_get(row, "repository") or "")) for row in delivering]
+    repos += [short(str(r)) for r in declared_repos]
     if any(not origin or not repo or not _same_repo(repo, origin) for repo in repos):
         return "multi-pr"
     return "single-pr"

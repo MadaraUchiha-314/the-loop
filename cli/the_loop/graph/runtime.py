@@ -16,7 +16,7 @@ import re
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, FrozenSet, List, Mapping, Optional, Tuple
+from typing import Any, Dict, FrozenSet, List, Mapping, Optional, Sequence, Tuple
 
 from .. import eventlog, lifecycle, strings
 from ..lifecycle import PhaseChanged, WaitingForInput
@@ -28,6 +28,7 @@ from .registry import reads_event
 from ..sessions.refs import jira_site
 from .refs import derive_ref
 from .state import (
+    LEGACY_STATE_FILENAME,
     STATE_FILENAME,
     StateLockBusy,
     WorkItemState,
@@ -294,6 +295,7 @@ class Runtime:
         spec_root: str = "docs/specs",
         config: Optional[Mapping[str, Any]] = None,
         state_subpath: str = "",
+        state_fallbacks: Sequence[str] = (),
     ):
         self.repo = Path(repo)
         self.graph = graph or load_graph(repo=self.repo)
@@ -305,6 +307,9 @@ class Runtime:
         # request's pdlc-pr-loop keeps its own pointer while every artifact
         # gate still resolves against the work item's one spec chain.
         self.state_subpath = state_subpath
+        # Other spellings of the same inner loop's folder that an earlier version
+        # wrote: state found under one of them is used where it is.
+        self.state_fallbacks = tuple(state_fallbacks)
 
     # -- helpers --------------------------------------------------------------
 
@@ -318,7 +323,14 @@ class Runtime:
         against ``item.spec_dir`` (the shared spec chain), state against this.
         """
         if self.state_subpath:
-            return item.spec_dir / self.state_subpath
+            from .hooks.loops import first_with_state
+
+            return first_with_state(
+                [
+                    item.spec_dir / subpath
+                    for subpath in (self.state_subpath, *self.state_fallbacks)
+                ]
+            )
         return item.spec_dir
 
     def work_item(self, work_item_id: str, ref: str = "") -> WorkItem:
@@ -1390,8 +1402,25 @@ class Runtime:
         this verb is the second writer beside the daemon's GraphLink.
         """
         item = self.work_item(work_item_id, ref)
+        state_dir = self.state_dir(item)
+        if self.state_subpath and not any(
+            (state_dir / name).is_file()
+            for name in (STATE_FILENAME, LEGACY_STATE_FILENAME)
+        ):
+            # An inner loop nobody started has no folder, and taking the lock
+            # would create one — which `await-inner-loops` cannot tell from a
+            # loop. Say what starts it, and write nothing.
+            return {
+                "node": node or "",
+                "status": "refused",
+                "outcome": "",
+                "moved": False,
+                "currentNode": "",
+                "messages": [strings.t("graph.runtime.complete.inner-not-started")],
+                "reason": "not-started",
+            }
         try:
-            with state_lock(self.state_dir(item)):
+            with state_lock(state_dir):
                 return self._complete_locked(item, work_item_id, ref, node, actor)
         except StateLockBusy:
             return {
@@ -1920,7 +1949,7 @@ def declare_repos(
     checked-in diff a reviewer reads in the pull request.
     """
     from ..repos import declared_repositories, parse_repo_path
-    from .hooks.loops import repo_state_key
+    from .hooks.loops import repo_state_key, short_repo
 
     item = runtime.work_item(work_item_id, ref)
     state_dir = runtime.state_dir(item)
@@ -1943,6 +1972,9 @@ def declare_repos(
             # The filesystem boundary first: this value becomes a directory name
             # under `pr-loops/`, and `..` is a segment `is_github_name` admits.
             repo_state_key(value)
+            # A host that is not this deployment's is refused, not dropped:
+            # `evil.example/acme/api` is not `acme/api` here.
+            short_repo(value, str(config.get("githubHost") or ""))
             parsed = parse_repo_path(value, config)
         except Exception as exc:  # noqa: BLE001 — a malformed entry is not a candidate
             rejected.append({"repo": value, "why": str(exc)})

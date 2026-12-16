@@ -38,7 +38,7 @@ from ..prspec import (
 )
 from ..registry import hook
 from ..state import STATE_FILENAME, WorkItemState
-from .loops import inner_loop_state_dir
+from .loops import inner_loop_candidates, short_repo
 
 __all__ = ["pr_spec_current", "record_candidates"]
 
@@ -46,7 +46,8 @@ NAME = "pr-spec-current"
 
 
 def _parse_pr(ref: str) -> Tuple[str, int]:
-    """``github:octo/api#12`` → ``("octo/api", 12)``; ``("", 0)`` if it will not parse."""
+    """``github:[host/]octo/api#12`` → ``("[host/]octo/api", 12)``; ``("", 0)``
+    if it will not parse. The host is checked by the caller (:func:`short_repo`)."""
     from ...sessions import WorkItemRef
 
     try:
@@ -61,23 +62,25 @@ def _same(a: str, b: str) -> bool:
 
 
 def record_candidates(
-    spec_dir: Path, repo: str, number: int, origin: str
+    spec_dir: Path, repo: str, number: int, origin: str, host: str = ""
 ) -> List[Path]:
     """Every directory a PR's record may live in, in preference order.
 
-    An origin-repository PR's inner loop uses the shipped ``pr-loops/pr-<n>``
-    layout or the qualified one, depending on whether the caller passed
-    ``--pr-repo`` (both spellings are accepted by ``PullRequest.from_dict``), so
-    both are looked in. A repository name that fails validation yields nothing.
+    The loop layout's own list (:func:`inner_loop_candidates`), so the gate
+    looks exactly where the verbs write: the short folder, the unqualified one
+    for the origin repository, and on an enterprise host the host-qualified
+    folder an earlier version used. ``repo`` may carry this
+    deployment's host. A name that fails validation yields nothing.
     """
-    out: List[Path] = []
     try:
-        out.append(inner_loop_state_dir(spec_dir, number, repo))
+        short = short_repo(repo, host)
+        try:
+            origin = short_repo(origin, host)
+        except ValueError:
+            origin = ""
+        return inner_loop_candidates(spec_dir, number, short, origin, host)
     except ValueError:
         return []
-    if origin and _same(repo, origin):
-        out.append(inner_loop_state_dir(spec_dir, number))
-    return out
 
 
 def _skipped(dirs: List[Path]) -> bool:
@@ -129,6 +132,7 @@ def _after(recorded: str, since: str) -> bool:
 
 
 def _command(item_id: str, repo: str, number: int, origin: str) -> str:
+    """The command that records this PR's spec; ``repo`` is the short name."""
     flag = "" if _same(repo, origin) else f" --pr-repo {repo}"
     return f"`the-loop graph pr-spec {item_id} --pr {number}{flag} --checkout <PR checkout>`"
 
@@ -138,9 +142,17 @@ def _check_one(
 ) -> Tuple[Optional[str], str]:
     """``(problem or None, prSpec verdict)`` for one delivery PR."""
     spec_dir = ctx.work_item.spec_dir
-    dirs = record_candidates(spec_dir, repo, number, origin)
+    host = str(ctx.config.get("githubHost") or "")
+    dirs = record_candidates(spec_dir, repo, number, origin, host)
     if not dirs:
         return f"{ref}: its repository is not a usable name", ""
+    # Short from here on: the comparison with the origin and the command the
+    # message prints both use the one spelling.
+    repo = short_repo(repo, host)
+    try:
+        origin = short_repo(origin, host)
+    except ValueError:
+        origin = ""
     if _skipped(dirs):
         return None, "skipped"
     path = next(
@@ -199,7 +211,12 @@ def pr_spec_current(ctx: HookContext) -> HookResult:
     spec_dir = ctx.work_item.spec_dir
     state = WorkItemState.load(spec_dir, ctx.work_item.id)
     origin = str(ctx.config.get("originRepo") or "")
-    verdict = applicability(state.pull_requests, state.repos, origin)
+    verdict = applicability(
+        state.pull_requests,
+        state.repos,
+        origin,
+        str(ctx.config.get("githubHost") or ""),
+    )
     if verdict == "single-pr":
         return HookResult.ok(NAME, prSpec="not-required")
 
