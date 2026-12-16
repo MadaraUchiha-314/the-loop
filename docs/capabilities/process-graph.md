@@ -242,7 +242,8 @@ There are exactly **two** runtime concepts and **one** contract between them.
     is the origin repository's THEN it SHALL mean the origin's `pr-loops/pr-<n>/`, as if
     `--pr-repo` were left out. IF the name carries a host that is not this deployment's
     THEN the-loop SHALL refuse it, naming the value, and SHALL NOT read it as the same
-    repository here.
+    repository here. On an enterprise deployment github.com is such a host: a pull
+    request ref that names no host is on github.com, and the daemon SHALL refuse it too.
   - **State an earlier version wrote is read where it is** (issue-576). A pull request's
     state MAY be in one of these folders, searched in this order: `pr-<n>/` (origin
     only), `<owner>__<repo>/pr-<n>/`, and on an enterprise host
