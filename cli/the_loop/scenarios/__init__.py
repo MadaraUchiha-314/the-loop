@@ -2,8 +2,8 @@
 
 the-loop requires every integration test to carry a **Gherkin-syntax docstring**
 (``Feature:`` / ``Scenario:`` / ``Given``-``When``-``Then``) describing the scenario
-under test, optionally linked to a ``requirements.md`` via a ``Requirement:`` line. This
-module lets the harness (or a human) *query* those scenarios and present a tabular view
+under test, optionally linked to a ``requirements.md`` via a ``Requirement:`` line and to
+a failure-mode register row via a ``FailureMode:`` line. This module lets the harness (or a human) *query* those scenarios and present a tabular view
 without running the tests — see ``the-loop scenarios``.
 
 The extractor is intentionally text/line based rather than tied to one test framework, so
@@ -23,7 +23,11 @@ from typing import Dict, Iterable, List, Optional
 _FEATURE_RE = re.compile(r"(?i)^feature:\s*(.*)$")
 _SCENARIO_RE = re.compile(r"(?i)^scenario(?:\s+outline)?:\s*(.*)$")
 _REQUIREMENT_RE = re.compile(r"(?i)^requirement:\s*(.*)$")
+_FAILURE_MODE_RE = re.compile(r"(?i)^failure\s*mode:\s*(.*)$")
 _STEP_RE = re.compile(r"(?i)^(given|when|then|and|but)\b.*$")
+_LINE_COMMENT_RE = re.compile(r"^(#+|//+)")
+_BLOCK_OPENER_RE = re.compile(r'^(?:"""|\'\'\'|/\*+)')
+_BLOCK_CLOSER_RE = re.compile(r'"""|\'\'\'|\*/')
 
 # Default globs used when neither --glob nor testing.integrationTestGlobs is set.
 DEFAULT_GLOBS: List[str] = [
@@ -42,6 +46,7 @@ class Scenario:
     feature: str
     scenario: str
     requirement: str
+    failure_mode: str = ""
     steps: List[str] = field(default_factory=list)
     file: str = ""
     line: int = 0
@@ -51,6 +56,7 @@ class Scenario:
             "feature": self.feature,
             "scenario": self.scenario,
             "requirement": self.requirement,
+            "failure_mode": self.failure_mode,
             "steps": list(self.steps),
             "file": self.file,
             "line": self.line,
@@ -67,17 +73,40 @@ def _strip_markers(raw: str) -> str:
     return text.strip()
 
 
+def _line_comment_prefix(raw: str) -> str:
+    m = _LINE_COMMENT_RE.match(raw.strip())
+    return m.group(1)[0] if m else ""
+
+
+def _closes_block(raw: str, *, opens: bool = False) -> bool:
+    """True when ``raw`` ends a docstring or block comment.
+
+    ``opens`` marks the line a block may start on, whose leading opener is not a closer.
+    """
+    text = raw.strip()
+    if opens:
+        text = _BLOCK_OPENER_RE.sub("", text, count=1)
+    return bool(_BLOCK_CLOSER_RE.search(text))
+
+
 def extract_from_text(text: str, *, file: str = "") -> List[Scenario]:
     """Extract all scenarios from a file's ``text``.
 
     A ``Feature:`` sets the feature for every following scenario until the next
     ``Feature:``. A ``Requirement:`` seen before a ``Scenario:`` attaches to that
     scenario; one seen within a scenario's step block attaches to the open scenario.
+    A ``FailureMode:`` (or ``Failure mode:``) attaches the same way.
+
+    A scenario stays open only while its block does: a docstring or block comment ends at
+    its closer, and a run of line comments ends at the first line that is not one.
+    Text with no markers at all never closes a scenario this way.
     """
     scenarios: List[Scenario] = []
     current_feature = ""
     carry_requirement = ""
+    carry_failure_mode = ""
     current: Optional[Scenario] = None
+    comment_prefix = ""
 
     def close() -> None:
         nonlocal current
@@ -86,8 +115,13 @@ def extract_from_text(text: str, *, file: str = "") -> List[Scenario]:
             current = None
 
     for idx, raw in enumerate(text.splitlines(), start=1):
+        if current is not None and comment_prefix:
+            if _line_comment_prefix(raw) != comment_prefix:
+                close()
         line = _strip_markers(raw)
         if not line:
+            if current is not None and not comment_prefix and _closes_block(raw):
+                close()
             continue
 
         m = _FEATURE_RE.match(line)
@@ -95,6 +129,7 @@ def extract_from_text(text: str, *, file: str = "") -> List[Scenario]:
             close()
             current_feature = m.group(1).strip()
             carry_requirement = ""
+            carry_failure_mode = ""
             continue
 
         m = _SCENARIO_RE.match(line)
@@ -104,10 +139,15 @@ def extract_from_text(text: str, *, file: str = "") -> List[Scenario]:
                 feature=current_feature,
                 scenario=m.group(1).strip(),
                 requirement=carry_requirement,
+                failure_mode=carry_failure_mode,
                 file=file,
                 line=idx,
             )
             carry_requirement = ""
+            carry_failure_mode = ""
+            comment_prefix = _line_comment_prefix(raw)
+            if not comment_prefix and _closes_block(raw, opens=True):
+                close()
             continue
 
         m = _REQUIREMENT_RE.match(line)
@@ -119,8 +159,20 @@ def extract_from_text(text: str, *, file: str = "") -> List[Scenario]:
                 carry_requirement = value
             continue
 
+        m = _FAILURE_MODE_RE.match(line)
+        if m:
+            value = m.group(1).strip()
+            if current is not None and not current.failure_mode:
+                current.failure_mode = value
+            else:
+                carry_failure_mode = value
+            continue
+
         if current is not None and _STEP_RE.match(line):
             current.steps.append(line)
+
+        if current is not None and not comment_prefix and _closes_block(raw):
+            close()
 
     close()
     return scenarios
