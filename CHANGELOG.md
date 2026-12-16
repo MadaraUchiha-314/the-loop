@@ -1,3 +1,9 @@
+## v21.3.1 (2026-12-16)
+
+### Fix
+
+- **issue-569**: serialise and harden the shared clone (#573)
+
 ## v21.3.0 (2026-12-16)
 
 ### Feat
