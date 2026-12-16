@@ -120,25 +120,23 @@ sits where a runtime is built, which every `graph` verb and the daemon already p
 through, and in the two gates and the review hook that read folders without a runtime
 of that pull request.
 
-**The folder lookup.** Input: the spec folder, a short name, a pull request number, the
-origin's short name and the host. It lists the folders a pull request's state may be
-in, in this order:
+**The folder lookup.** A pull request's state may be in more than one folder, because
+an earlier version chose the folder from the spelling it was given:
 
-| Pull request in | Candidates, in order |
+| Pull request in | Folders that are read |
 |---|---|
 | the origin repository | `pr-<n>/`, `<owner>__<repo>/pr-<n>/`, `<host>__<owner>__<repo>/pr-<n>/` |
 | another repository | `<owner>__<repo>/pr-<n>/`, `<host>__<owner>__<repo>/pr-<n>/` |
 
-The host-qualified candidate exists only on a host other than github.com. The lookup
-returns the first candidate that holds a state file, and the first candidate when none
-does. A PR-spec record and a declared skip are searched for in all candidates, as the
-`pr-spec-current` gate does today for its two.
+The first folder in each row is where new state is written. State that already exists
+in a later one is used where it is, and nothing is moved. The host-qualified folder is
+read only on a host other than github.com. A PR-spec record and a declared skip are
+found in any of them.
 
-**`await-inner-loops`** groups the folders under `pr-loops/` by pull request: it
-removes this deployment's host prefix from a folder name, and treats the origin's
-qualified folder as the origin's. A group is one inner loop. It is finished only when
-every state file in it is finished. A declared repository has a loop when a group
-exists for it.
+**`await-inner-loops`** counts one inner loop per pull request, whichever of those
+folders hold its state. When two folders hold state for one pull request, the loop is
+finished only when both are, and the gate's message names both. A declared repository
+has a loop when a pull request in it has one.
 
 **Why here and not inside the folder-name function.** The function that makes a folder
 name from a repository name is the filesystem trust boundary. It rejects and never
