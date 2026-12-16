@@ -55,6 +55,7 @@ carry the weight, what is `n/a` and why, and what the reviewer should check.
 | T9 | Accessibility | n/a — <reason> | | |
 | T10 | Migration / upgrade | n/a — <reason> | | |
 | T11 | Manual exploratory | n/a — <reason> | | |
+| T12 | Failure mode (register) | n/a — <reason> | the service behaves as each linked register row's mitigation states when that failure occurs (`FailureMode:` in the test docstring) | |
 
 ## Scenarios & requirement trace
 

@@ -930,3 +930,288 @@ def test_always_declines_to_one_session_when_the_branch_cannot_be_held_twice(tmp
     dispatcher.stop()
     assert tmux.spawns == []
     assert tmux.delivers[0][0] == "github:octo/repo#15"
+
+
+# -- the guarded clone path (issue-569) ----------------------------------------
+
+
+def _count_clones(ws, monkeypatch):
+    """Record every ``git clone`` the workspace runs; returns the list."""
+    clones = []
+    real = ws._git
+
+    def counting(args, **kwargs):
+        if args[0] == "clone":
+            clones.append(args)
+        return real(args, **kwargs)
+
+    monkeypatch.setattr(ws, "_git", counting)
+    return clones
+
+
+def _head_resolves(repo_dir: Path) -> bool:
+    return (
+        subprocess.run(
+            ["git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"],
+            cwd=str(repo_dir),
+            capture_output=True,
+        ).returncode
+        == 0
+    )
+
+
+def test_concurrent_ensure_clone_clones_once(tmp_path, monkeypatch):
+    """Requirement: issue-569 R1.1, R1.2, R1.5 — one clone, every caller served."""
+    import threading
+
+    bare = make_origin(tmp_path)
+    ws = Workspace(tmp_path / "root")
+    target = target_for(bare)
+    clones = _count_clones(ws, monkeypatch)
+    callers = 4
+    barrier = threading.Barrier(callers)
+    results, errors = [], []
+
+    def call():
+        barrier.wait()
+        try:
+            results.append(ws.ensure_clone(target, timeout=60))
+        except Exception as exc:  # collected, asserted below
+            errors.append(exc)
+
+    threads = [threading.Thread(target=call) for _ in range(callers)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert errors == []
+    assert results == [ws.repo_dir(target)] * callers
+    assert len(clones) == 1
+    assert _head_resolves(ws.repo_dir(target))
+
+
+def test_clone_lock_timeout_raises_and_runs_no_git(tmp_path, monkeypatch):
+    """Requirement: issue-569 R1.4, abuse case 3 — a held lock bounds the wait."""
+    bare = make_origin(tmp_path)
+    ws = Workspace(tmp_path / "root")
+    target = target_for(bare)
+    clones = _count_clones(ws, monkeypatch)
+    with ws._locked(ws.repo_dir(target), timeout=5):
+        other = Workspace(tmp_path / "root")
+        with pytest.raises(WorkspaceError, match="lock"):
+            other.ensure_clone(target, timeout=0.2)
+    assert clones == []
+    # Abuse case 3: the lock file a finished holder left behind blocks nobody.
+    assert ws.ensure_clone(target, timeout=5) == ws.repo_dir(target)
+
+
+def test_clone_lock_is_per_repository(tmp_path):
+    """Requirement: issue-569 R1.3 — repository A's lock does not delay B."""
+    ws = Workspace(tmp_path / "root")
+    a = target_for(make_origin(tmp_path, "a"), repo="a")
+    b = target_for(make_origin(tmp_path, "b"), repo="b")
+    with ws._locked(ws.repo_dir(a), timeout=5):
+        assert ws.ensure_clone(b, timeout=0.5) == ws.repo_dir(b)
+
+
+def test_failed_clone_leaves_no_destination_and_no_staging(tmp_path):
+    """Requirement: issue-569 R2.1, R2.2, abuse case 2 — only our staging is removed."""
+    ws = Workspace(tmp_path / "root")
+    good = target_for(make_origin(tmp_path), repo="good")
+    ws.ensure_clone(good)
+    bad = target_for(tmp_path / "does-not-exist.git", repo="nope")
+    with pytest.raises(WorkspaceError):
+        ws.ensure_clone(bad)
+    assert not ws.repo_dir(bad).exists()
+    assert not (ws.root / ".clone-staging" / bad.rel_path).exists()
+    assert _head_resolves(ws.repo_dir(good))  # the sibling clone is untouched
+
+
+def test_stale_staging_does_not_stop_the_next_clone(tmp_path):
+    """Requirement: issue-569 R2.3 — a dead process's staging is cleared."""
+    bare = make_origin(tmp_path)
+    ws = Workspace(tmp_path / "root")
+    target = target_for(bare)
+    stale = ws.root / ".clone-staging" / target.rel_path / ".git"
+    stale.mkdir(parents=True)
+    (stale / "HEAD").write_text("ref: refs/heads/.invalid\n")
+    repo_dir = ws.ensure_clone(target)
+    assert _head_resolves(repo_dir)
+    assert not stale.exists()
+
+
+def test_clone_destination_outside_root_is_refused(tmp_path):
+    """Requirement: issue-569 abuse case 1 — nothing is written outside the root."""
+    bare = make_origin(tmp_path)
+    ws = Workspace(tmp_path / "root")
+    target = RepoTarget(host="..", owner="..", repo="escape", clone_url=str(bare))
+    with pytest.raises(WorkspaceError, match="outside"):
+        ws.ensure_clone(target)
+    assert not (tmp_path.parent / "escape").exists()
+
+
+def test_clone_lock_excludes_another_holder_of_the_lock_file(tmp_path):
+    """Requirement: issue-569 R1.2 — the file lock itself excludes, not only the thread lock."""
+    fcntl = pytest.importorskip("fcntl")  # no flock on this platform: thread lock only
+    import os
+
+    bare = make_origin(tmp_path)
+    ws = Workspace(tmp_path / "root")
+    target = target_for(bare)
+    lock = ws.root / ".locks" / "github.com" / "octo" / "repo.lock"
+    lock.parent.mkdir(parents=True)
+    fd = os.open(str(lock), os.O_RDWR | os.O_CREAT)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)  # what another process would hold
+        with pytest.raises(WorkspaceError, match="lock"):
+            ws.ensure_clone(target, timeout=0.2)
+    finally:
+        os.close(fd)
+    assert not ws.repo_dir(target).exists()
+
+
+def _break_clone(ws, target):
+    """Put the shared clone in issue-569's reported state, one worktree attached.
+
+    HEAD at ``refs/heads/.invalid``, no local branch for the clone, nothing
+    checked out. The worktree holds a branch, a commit and an uncommitted file.
+    """
+    repo_dir = ws.ensure_clone(target)
+    wt = ws.ensure_worktree(target, "s-1")
+    _git(["checkout", "-b", "feat"], wt)
+    (wt / "work.txt").write_text("committed\n")
+    _git(["add", "work.txt"], wt)
+    _git(["commit", "-m", "work"], wt)
+    (wt / "draft.txt").write_text("uncommitted\n")
+    _git(["update-ref", "-d", "refs/heads/main"], repo_dir)
+    (repo_dir / ".git" / "HEAD").write_text("ref: refs/heads/.invalid\n")
+    (repo_dir / ".git" / "index").unlink()
+    (repo_dir / "README.md").unlink()
+    assert not _head_resolves(repo_dir)
+    return repo_dir, wt
+
+
+def _rev(repo_dir, ref="HEAD"):
+    return subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", ref]
+        if ref == "BRANCH"
+        else ["git", "rev-parse", ref],
+        cwd=str(repo_dir),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+
+def test_broken_clone_is_repaired_and_its_worktree_kept(tmp_path, caplog):
+    """Requirement: issue-569 R3.1, R3.2, R3.3, R3.5 — repair in place, delete nothing."""
+    ws = Workspace(tmp_path / "root")
+    target = target_for(make_origin(tmp_path))
+    repo_dir, wt = _break_clone(ws, target)
+    commit = _rev(wt)
+    with caplog.at_level("WARNING", logger="the-loop.workspace"):
+        assert ws.ensure_clone(target) == repo_dir
+    assert _head_resolves(repo_dir)
+    assert (repo_dir / "README.md").is_file()
+    assert [r for r in caplog.records if "repaired" in r.getMessage()]
+    assert _rev(wt) == commit
+    assert (
+        subprocess.run(
+            ["git", "symbolic-ref", "--short", "HEAD"],
+            cwd=str(wt),
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        == "feat"
+    )
+    assert (wt / "draft.txt").read_text() == "uncommitted\n"
+    # A healthy clone is not repaired again.
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="the-loop.workspace"):
+        ws.ensure_clone(target)
+    assert not [r for r in caplog.records if "repaired" in r.getMessage()]
+    # New worktrees still come off the repaired clone.
+    assert (ws.ensure_worktree(target, "s-2") / "README.md").is_file()
+
+
+def test_repair_that_fails_raises_and_leaves_the_clone_alone(tmp_path):
+    """Requirement: issue-569 R3.4, abuse case 2 — fail closed, worktree intact."""
+    ws = Workspace(tmp_path / "root")
+    target = target_for(make_origin(tmp_path))
+    repo_dir, wt = _break_clone(ws, target)
+    _git(["remote", "set-url", "origin", str(tmp_path / "gone.git")], repo_dir)
+    with pytest.raises(WorkspaceError):
+        ws.ensure_clone(target)
+    assert (repo_dir / ".git" / "HEAD").read_text() == "ref: refs/heads/.invalid\n"
+    assert (wt / "draft.txt").read_text() == "uncommitted\n"
+    assert (wt / "work.txt").is_file()
+
+
+def test_empty_origin_clone_is_accepted(tmp_path):
+    """Requirement: issue-569 design — an origin with no commits is not a broken clone."""
+    bare = tmp_path / "empty.git"
+    _git(["init", "--bare", str(bare)], tmp_path)
+    ws = Workspace(tmp_path / "root")
+    target = target_for(bare, repo="empty")
+    repo_dir = ws.ensure_clone(target)
+    assert ws.ensure_clone(target) == repo_dir
+
+
+def test_workitem_clone_failure_leaves_no_destination_and_no_staging(tmp_path):
+    """Requirement: issue-569 R2.4 — the clone strategy stages its clone too."""
+    ws = Workspace(tmp_path / "root", strategy="clone")
+    bad = target_for(tmp_path / "does-not-exist.git", repo="nope")
+    with pytest.raises(WorkspaceError):
+        ws.prepare(bad, "s-1")
+    dest = ws.clone_dir(bad, "s-1")
+    assert not dest.exists()
+    assert not (ws.root / ".clone-staging" / dest.relative_to(ws.root)).exists()
+
+
+def test_workitem_clone_survives_stale_staging_and_keeps_an_unborn_branch(tmp_path):
+    """Requirement: issue-569 R2.4 — staged like the shared clone, never repaired.
+
+    A session works in this clone, so a HEAD that does not resolve may be its
+    own unborn branch.
+    """
+    ws = Workspace(tmp_path / "root", strategy="clone")
+    target = target_for(make_origin(tmp_path))
+    dest = ws.clone_dir(target, "s-1")
+    stale = ws.root / ".clone-staging" / dest.relative_to(ws.root) / ".git"
+    stale.mkdir(parents=True)
+    assert ws.prepare(target, "s-1") == dest
+    assert _head_resolves(dest) and not stale.exists()
+    _git(["checkout", "--orphan", "wip"], dest)
+    _git(["rm", "-rf", "--cached", "."], dest)
+    assert not _head_resolves(dest)
+    assert ws.prepare(target, "s-1") == dest
+    assert (dest / ".git" / "HEAD").read_text() == "ref: refs/heads/wip\n"
+
+
+def test_each_clone_attempt_stages_in_its_own_directory(tmp_path, monkeypatch):
+    """Requirement: issue-569 R2.3 — an orphaned git cannot share the next attempt's directory."""
+    ws = Workspace(tmp_path / "root")
+    bad = target_for(tmp_path / "does-not-exist.git", repo="nope")
+    clones = _count_clones(ws, monkeypatch)
+    for _ in range(2):
+        with pytest.raises(WorkspaceError):
+            ws.ensure_clone(bad)
+    first, second = (Path(args[-1]) for args in clones)
+    assert first != second
+    assert first.parent == second.parent == ws.root / ".clone-staging" / bad.rel_path
+
+
+def test_symlinked_staging_parent_outside_root_is_refused(tmp_path):
+    """Requirement: issue-569 abuse cases 1, 2 — a symlink cannot aim the staging removal outside."""
+    bare = make_origin(tmp_path)
+    ws = Workspace(tmp_path / "root")
+    target = target_for(bare)
+    victim = tmp_path / "elsewhere" / "octo" / "repo"
+    victim.mkdir(parents=True)
+    (victim / "keep.txt").write_text("not ours\n")
+    (ws.root / ".clone-staging").mkdir(parents=True)
+    (ws.root / ".clone-staging" / "github.com").symlink_to(tmp_path / "elsewhere")
+    with pytest.raises(WorkspaceError, match="outside"):
+        ws.ensure_clone(target)
+    assert (victim / "keep.txt").is_file()
+    assert not ws.repo_dir(target).exists()
