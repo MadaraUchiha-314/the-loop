@@ -25,3 +25,10 @@ It is not from this change. The same suite on `301dbf32` (this branch before any
 ## Existing multi-repository tests
 
 `tests/test_graph_multirepo_integration.py`, `tests/test_pr_spec.py`, `tests/test_pr_spec_integration.py`, `tests/test_graph_repos.py` and `tests/test_graph_loops.py` pass with no edit: `git diff 301dbf32 --stat -- cli/tests` lists only the two new files.
+
+## After merging `main`
+
+`main` moved four commits (to `1fd001a8`) while this work ran, and was merged into the
+branch with no conflict. On the merge: `ruff check`, `ruff format --check` and `pyright`
+pass, and the whole suite gives `1 failed, 9320 passed, 8 skipped`. The one failure is
+the same `test_casefold_binding_first_wins`.
