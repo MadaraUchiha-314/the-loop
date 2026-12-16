@@ -1,3 +1,9 @@
+## v21.3.0 (2026-12-16)
+
+### Feat
+
+- **issue-574**: link a scenario to a failure-mode register row (#575)
+
 ## v21.2.1 (2026-12-13)
 
 ### Fix
