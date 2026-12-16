@@ -1,0 +1,173 @@
+{
+  "schema": 1,
+  "title": "One repository name, one pr-loops folder, on GitHub Enterprise",
+  "delivers": "A repository named with or without its GitHub Enterprise host now reaches the same inner-loop folder in every verb, gate and daemon path.",
+  "briefing": {
+    "card": "On a GitHub Enterprise host a repository has two spellings, and the verbs, the gates and the daemon each used their own, so each read and wrote a different folder under pr-loops/. One resolver now turns every spelling into owner/repo and refuses a name on another host, and one lookup still reads folders an earlier version wrote. Start at short_repo in cli/the_loop/graph/hooks/loops.py, then build_runtime in cli/the_loop/graph/bootstrap.py.",
+    "effort": {
+      "score": 3,
+      "reason": "The change is small per file but touches the two gates that hold a multi-repository work item, so the fail-closed paths deserve a careful read."
+    },
+    "decisions": [
+      "The short owner/repo is the spelling written to disk; the host never appears in a new folder name (decision-166).",
+      "Nothing is migrated. A folder an earlier version wrote is read where it is, and when two folders hold state for one pull request the loop is finished only when both are.",
+      "A name on another host is refused with an error that names it. It is never shortened by dropping the host. On an enterprise deployment github.com is another host.",
+      "graph complete on a pull request's loop that has not started is refused and writes nothing. Before, it created a state folder.",
+      "Letter case in owner and repository names still gives separate folders. That is older than this change and is left for a separate ticket."
+    ],
+    "evidence": [
+      "docs/specs/issue-576/evidence/final-validation.md",
+      "docs/specs/issue-576/evidence/red-green.md",
+      "docs/specs/issue-576/evidence/security-tests.md",
+      "docs/specs/issue-576/evidence/static-checks.md",
+      "docs/specs/issue-576/evidence/security-review.md"
+    ],
+    "questions": [
+      "One test fails on this branch and on main alike: tests/test_channels.py::test_casefold_binding_first_wins. It is not touched here. Is a ticket open for it?",
+      "A pull request ref on another host is now refused. Before, it got its own folder named after that host. Does any deployment deliver one work item from two GitHub hosts?"
+    ]
+  },
+  "explanations": {
+    "cli/the_loop/core/graphs.py::pr_spec::function": {
+      "hash": "1975973013a8d6af",
+      "text": "The pr-spec verb. It now shortens --pr-repo with the deployment's host before it builds the request, and takes the record folder from the runtime instead of computing its own. Check that no second path computation is left here."
+    },
+    "cli/the_loop/graph/bootstrap.py::build_runtime::function": {
+      "hash": "00f65232eae6a3db",
+      "text": "Where every graph verb and the daemon get a runtime. Both the origin and the pull request's repository go through the resolver here; a match with the origin drops the qualifier, and the older folders are handed to the runtime as fallbacks. Check that a name on another host raises before any folder is chosen."
+    },
+    "cli/the_loop/graph/hooks/loops.py::short_repo::function": {
+      "hash": "faf69a1700ed502f",
+      "text": "The one place two spellings of a repository become one. Start reading here. Check the refusals: a host that is not this deployment's, a bad segment, and more than three parts all raise, and nothing is ever dropped silently."
+    },
+    "cli/the_loop/graph/hooks/loops.py::inner_loop_candidates::function": {
+      "hash": "b8e039f54980e14e",
+      "text": "Lists the folders one pull request's state may be in. The first is where new state goes; the rest are spellings an earlier version wrote. Check that the host-qualified folder appears only off github.com."
+    },
+    "cli/the_loop/graph/hooks/loops.py::first_with_state::function": {
+      "hash": "9281464e334b75ba",
+      "text": "Picks the folder to use: the first that already holds a state file, else the first. It reads only and creates nothing."
+    },
+    "cli/the_loop/graph/hooks/loops.py::_loop_key::function": {
+      "hash": "0f9df9b6ed293b66",
+      "text": "Reduces a folder label under pr-loops/ to one key per pull request, so a host-qualified folder and the origin's qualified folder fall in with the folder used today. Check the prefix test: it removes only this deployment's host."
+    },
+    "cli/the_loop/graph/hooks/loops.py::_group_loops::function": {
+      "hash": "c1271dbfd7de5296",
+      "text": "Groups the state files by that key. One group is one inner loop, with the folder used today listed first."
+    },
+    "cli/the_loop/graph/hooks/loops.py::_repos_without_a_loop::function": {
+      "hash": "3bd3d96c12ab24c7",
+      "text": "Matches each declared repository to a loop. It now shortens the declared name and the origin first, so a declaration matches a loop whichever spelling started it."
+    },
+    "cli/the_loop/graph/hooks/loops.py::await_inner_loops::function": {
+      "hash": "1c42fbd3f63dec92",
+      "text": "The outer gate that waits on the pull requests. It now counts groups, not folders. Check the safety property: a group is finished only when every state file in it is, so a second folder can add a hold and never remove one."
+    },
+    "cli/the_loop/graph/hooks/pr_spec.py::_parse_pr::function": {
+      "hash": "009e122496b22899",
+      "text": "Only the docstring changed: the returned name may carry a host, and the caller checks it."
+    },
+    "cli/the_loop/graph/hooks/pr_spec.py::record_candidates::function": {
+      "hash": "c33ec2bc47d2ad8f",
+      "text": "Where the pr-spec-current gate looks for a record. It now uses the same folder list as the verbs, which is the fix for the ticket's first symptom."
+    },
+    "cli/the_loop/graph/hooks/pr_spec.py::_command::function": {
+      "hash": "c02a8742554a0a48",
+      "text": "Only a docstring was added. The command the gate prints uses the short name, so it works as printed."
+    },
+    "cli/the_loop/graph/hooks/pr_spec.py::_check_one::function": {
+      "hash": "f461ef1badc5b6bc",
+      "text": "Checks one pull request's record. It shortens the repository and the origin before it looks or prints. Check that a row on another host yields no folders, so the gate blocks."
+    },
+    "cli/the_loop/graph/hooks/pr_spec.py::pr_spec_current::function": {
+      "hash": "6d163a7e0f458369",
+      "text": "Passes the deployment's host to the single-PR test, so one pull request in the origin repository on an enterprise host is not asked for a PR spec."
+    },
+    "cli/the_loop/graph/hooks/review.py::_state_pulls::function": {
+      "hash": "1a106ad8ce79a24b",
+      "text": "Turns folder names back into pull request refs for the work-item review. It now removes this deployment's host prefix first, so a host-qualified folder gives owner/repo and not host/owner."
+    },
+    "cli/the_loop/graph/prspec.py::_without_comments::function": {
+      "hash": "2e0c160340e504a6",
+      "text": "Removes HTML comment spans from a line and tracks whether a comment is still open. It exists so the template's own example citation is not read as a real one."
+    },
+    "cli/the_loop/graph/prspec.py::_unfenced::function": {
+      "hash": "03e33d8ba5da19b8",
+      "text": "The lines the citation checks read. It now also skips HTML comments. A comment can only hide text from the check; it cannot add a citation."
+    },
+    "cli/the_loop/graph/prspec.py::applicability::function": {
+      "hash": "d24d4b7f04d0669d",
+      "text": "Decides single-PR or multi-PR. Names are now compared in short form. Check the fail-closed rule: a name on another host has no short form and counts as outside the origin."
+    },
+    "cli/the_loop/graph/prspec_verb.py::PrSpecRequest::class": {
+      "hash": "8f45493c65bf08b2",
+      "text": "One new field: the deployment's host, carried to the single-PR test."
+    },
+    "cli/the_loop/graph/prspec_verb.py::record_pr_spec::function": {
+      "hash": "a4bb0cb713d08346",
+      "text": "Passes that host on. No other change."
+    },
+    "cli/the_loop/graph/runtime.py::Runtime::class": {
+      "hash": "1c6b053331447161",
+      "text": "The runtime gains a list of fallback state folders. See the three members below."
+    },
+    "cli/the_loop/graph/runtime.py::Runtime.__init__::method": {
+      "hash": "3eef87298c6280ef",
+      "text": "Stores the fallback folders. Empty for every outer loop and on github.com, so nothing changes there."
+    },
+    "cli/the_loop/graph/runtime.py::Runtime.state_dir::method": {
+      "hash": "730473872e9253e0",
+      "text": "The folder this runtime reads and writes. It is the usual one unless an older folder already holds state. Every verb, the lock and the daemon take the folder from here."
+    },
+    "cli/the_loop/graph/runtime.py::Runtime.complete::method": {
+      "hash": "8832e650b7b6e40d",
+      "text": "New early return: completing a pull request's loop that has no state file is refused with a message that names graph advance. Check that it returns before the lock is taken, so no folder is created."
+    },
+    "cli/the_loop/graph/runtime.py::declare_repos::function": {
+      "hash": "7f5aa0f6bbc65c66",
+      "text": "graph repos now runs each name through the resolver. Before, a name on another host was stored as owner/repo with the host dropped."
+    },
+    "cli/the_loop/graph/state.py::PullRequest::class": {
+      "hash": "c65f9971b69de19a",
+      "text": "The recorded pull-request row. Only from_dict changed."
+    },
+    "cli/the_loop/graph/state.py::PullRequest.from_dict::method": {
+      "hash": "5aca16e4625ddb3e",
+      "text": "Derives the row's stateDir. The folder now comes from the short name read off the row's own ref, and a host-qualified stateDir already stored is kept as it is."
+    },
+    "cli/the_loop/graph/state.py::_short_repository::function": {
+      "hash": "a5b605960f22a5bd",
+      "text": "Reads owner/repo off a pull request ref by parsing it. This module knows no deployment host, which is why the name is taken from the ref and not resolved."
+    },
+    "cli/the_loop/graph/state.py::_pr_state_dir::function": {
+      "hash": "3aa081ea2da2cfcb",
+      "text": "The origin comparison now ignores case, as the gates' comparison does."
+    },
+    "cli/the_loop/graphlink.py::_pr_repo::function": {
+      "hash": "368780301366001c",
+      "text": "The daemon's repository qualifier for a pull request. When the pull request's host differs from the origin's, the host is now written out, so the resolver refuses it. This closes the case of a github.com ref on an enterprise deployment, which writes no host."
+    },
+    "cli/the_loop/graphlink.py::GraphLink::class": {
+      "hash": "d8ab4c03ce54b531",
+      "text": "The daemon's link to the graph. Only _guarded changed."
+    },
+    "cli/the_loop/graphlink.py::GraphLink._guarded::method": {
+      "hash": "8e6d1afd46d6f6b3",
+      "text": "The lock folder is now the runtime's own state folder. Before, it was computed a second time from the raw name, which could lock one folder and write another."
+    },
+    "cli/the_loop/strings/en.json::(top-level values)::setting": {
+      "hash": "41e7fabcfcfdf1c3",
+      "text": "The message graph complete gives for a pull request's loop that has not started."
+    },
+    "cli/tests/test_graph_ghe_multirepo_integration.py::tests::test": {
+      "hash": "927fba07bfc7640d",
+      "text": "Twenty scenarios with an enterprise host configured, run through the real verbs, gates and daemon link over real git checkouts. They prove both spellings reach one folder, older folders are still read, and each abuse case is refused. Fifteen fail without the fix."
+    },
+    "cli/tests/test_repo_names.py::tests::test": {
+      "hash": "d8a57e185c5fd181",
+      "text": "Unit tests of the resolver, the folder list, the lookup and the recorded row. They hold the refusal cases: another host, bad segments, too many parts, and no configured host."
+    }
+  },
+  "entries": []
+}

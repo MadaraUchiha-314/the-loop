@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-576",
-  "currentNode": "evidence",
+  "currentNode": "code-walkthrough",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -157,8 +157,24 @@
     },
     "evidence": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-16T05:20:10+00:00",
+      "exitedAt": "2026-12-16T05:20:36+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "capability-docs": {
+      "attempts": 1,
+      "outcome": "pass",
+      "enteredAt": "2026-12-16T05:20:36+00:00",
+      "exitedAt": "2026-12-16T05:20:36+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "code-walkthrough": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-16T05:20:36+00:00",
       "exitedAt": "",
       "lastBlock": "",
       "forced": false
@@ -436,6 +452,14 @@
     },
     "security-review": {
       "at": "2026-12-16T05:20:10+00:00",
+      "by": "cli"
+    },
+    "evidence": {
+      "at": "2026-12-16T05:20:36+00:00",
+      "by": "cli"
+    },
+    "capability-docs": {
+      "at": "2026-12-16T05:20:36+00:00",
       "by": "cli"
     }
   },
