@@ -36,7 +36,7 @@ and docs.
   - _Depends on:_ 1, 2
   - _Requirements:_ R4.3, R4.4
   - _Test:_ T2 — `uv run pytest cli/tests/test_handoff_selection.py -q`
-- [ ] 5. Skill, docs and decision record
+- [x] 5. Skill, docs and decision record
   - `skills/handoff-to-the-loop/SKILL.md`, `docs/capabilities/spec-workflow.md`,
     `docs/capabilities/process-graph.md`, `docs/cli/commands/handoff.md`,
     `skills/the-loop/reference/workflow.md`, `docs/decisions/decision-167.md`.

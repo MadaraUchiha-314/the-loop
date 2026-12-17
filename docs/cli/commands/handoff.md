@@ -53,14 +53,17 @@ confirmation:     > yes, file it
   wrote it after the record.
 - **`enter`** must be the starting step for the stage and the carried artifacts:
   `brainstorming`, `context-approval`, `brainstorm-approval`, `requirements-approval`,
-  `test-planning` or `design-approval`, never later.
+  `test-planning`, `design-approval` or `spec-quiz-write`, never later.
 - **`stage`** is `exploring`, `context-settled`, `brainstorm-settled`,
-  `requirements-settled` or `design-settled`. `context-settled` (issue-553) carries
+  `requirements-settled`, `design-settled` or `spec-approved`. `spec-approved`
+  (issue-578) carries `requirements.md` or `bugfix.md`, `design.md` and
+  `testing-plan.md`, and enters at `spec-quiz-write`. `context-settled` (issue-553) carries
   `current-state.md` and nothing later, and enters at `context-approval`.
 - **Artifact names** are a closed set (`current-state.md`, `brainstorm.md`,
   `requirements.md`, `bugfix.md`, `design.md`, `testing-plan.md`), listed in that order.
   Every stage may carry `current-state.md`. No path comes from the record.
-- **`approved-in-chat`** may name only carried artifacts, and never the furthest one.
+- **`approved-in-chat`** may name only carried artifacts, and never the furthest one —
+  except under `spec-approved`, where it must name **every** carried artifact.
 - **Who may post one.** The poller admits a record only from a login in
   `routing.authorizedUsers`, and never from a comment with no author. The self-marker
   that `post` stamps grants nothing by itself: the-loop's own records count because on

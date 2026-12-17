@@ -5,6 +5,7 @@ record (`decision-<nnn>.md`). Newest first.
 
 | # | Title | Status | Date |
 |---|-------|--------|------|
+| [167](decision-167.md) | A "spec approved" handoff approves every carried file and skips every approval gate (issue-578; narrows decision-150 R8.3): the stage `spec-approved` enters `spec-quiz-write`, its record must approve every carried file, and `import-handoff` locks them all after re-validating the stored record | accepted | 2026-12-17 |
 | [166](decision-166.md) | The short `owner/repo` names a repository under `pr-loops/`, on every host (issue-576; refines decision-069): one resolver brings `host/owner/repo` and `owner/repo` to the same folder and refuses a host that is not this deployment's; folders written with the host are read where they are; two folders with state for one pull request hold the gate | accepted | 2026-12-15 |
 | [165](decision-165.md) | The repository root of a spawn directory is always pre-trusted; `harnessTrust.scope` decides the workspace root only (issue-570; revises decision-052): Claude Code reads the main worktree's trust key for a worktree, so the trust step reads it from the checkout's `.git` entry and writes it under both scopes, never `/` or the home directory | accepted | 2026-12-13 |
 | [164](decision-164.md) | The walkthrough has one stop per source file, with its whole diff (issue-568): the diff is open and syntax highlighted, each explanation sits at the line its declaration starts on, and settings and tests share one stop each. Replaces one stop per declaration. | accepted | 2026-12-13 |

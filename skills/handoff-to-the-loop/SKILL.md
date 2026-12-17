@@ -12,7 +12,8 @@ the stage the developer reached instead of at the first phase.
 
 > **The rule:** draft, interview, confirm, then post. Nothing leaves this conversation
 > before the developer confirms the summary, and the furthest artifact is never approved
-> here — its approval gate on the ticket does that.
+> here — its approval gate on the ticket does that. The one exception is *Spec approved*
+> (issue-578): the developer's "yes" approves every carried file and skips every gate.
 
 The spec behind this skill is the-loop's
 [issue-517](https://github.com/MadaraUchiha-314/the-loop/issues/517)
@@ -102,15 +103,17 @@ answer marked, and wait for the reply.
 
 | # | Question | Options (preselect one) |
 |---|---|---|
-| 1 | **How far did we get?** | *Still exploring* · *Context settled* · *Brainstorm settled* · *Requirements settled* · *Design settled* |
+| 1 | **How far did we get?** | *Still exploring* · *Context settled* · *Brainstorm settled* · *Requirements settled* · *Design settled* · *Spec approved* |
 | 2 | **Where should it go?** (multi-select) | *GitHub issue*, always selected: new, or an existing issue to attach to · *Jira copy*, offered only when the-loop CLI is present · *Spec-chain artifact*, offered only where an artifact tool exists · *Spec-chain doc*, offered only where the Claude Docs connector exists (pick at most one of the two) |
 | 3 | **Details** | `OWNER/REPO`, or the existing issue's number or URL; with Jira: project key, issue type (*Story* · *Bug* · *Task*), optional epic key |
 | 4 | **What next?** | *Run now* · *Continue in this session* (checkout only) · *Queue it* · *Just file it* |
 
 The stage decides the artifacts carried (§ Stage table). If the drafts do not fit the
 stage picked, say so and ask again; for example, *design settled* needs a
-`requirements.md` and a `design.md`, and *context settled* needs a `current-state.md`
-and nothing later.
+`requirements.md` and a `design.md`, *spec approved* needs a `requirements.md` (or
+`bugfix.md`), a `design.md` and a `testing-plan.md`, and *context settled* needs a
+`current-state.md` and nothing later. Offer *Spec approved* only when the developer
+reviewed and approved all of these in this conversation.
 
 **Validate free text as it is entered, and ask again on a bad value:**
 
@@ -140,7 +143,9 @@ Show one summary and wait for an explicit yes. It lists everything the next step
   and the draft PR title;
 - the spec-chain artifact or doc, when chosen: its title and one tab per file;
 - the handoff record: stage, starting step, artifacts, carrier, and which earlier
-  artifacts this confirmation approves (§ Approved in chat);
+  artifacts this confirmation approves (§ Approved in chat). Under *Spec approved*, add
+  this line on its own: **Your "yes" approves every file listed above and skips every
+  approval gate: the item starts at the spec quiz.**;
 - the next step, with the exact arming labels.
 
 Quote the developer's reply verbatim. It goes into the record as `confirmation`, and it
@@ -274,9 +279,10 @@ replies `the-loop execute`.
 | Requirements settled | `requirements.md` or `bugfix.md` (+ `brainstorm.md`) | `loop:requirements-definition` | `requirements-approval` | Requirements |
 | Design settled, with a testing plan | + `design.md`, `testing-plan.md` | `loop:test-planning` | `design-approval` | Design and testing plan |
 | Design settled, no testing plan | + `design.md` | `loop:design` | `test-planning` | Design and testing plan |
+| Spec approved | `requirements.md` or `bugfix.md`, `design.md`, `testing-plan.md` (+ `brainstorm.md`) | `loop:test-planning` | `spec-quiz-write` | None: every file is approved in chat |
 
 The record's `stage` values are `exploring`, `context-settled`, `brainstorm-settled`,
-`requirements-settled` and `design-settled`. `enter` must be exactly the table's value
+`requirements-settled`, `design-settled` and `spec-approved`. `enter` must be exactly the table's value
 for the stage and artifacts, or the record is ignored.
 
 **Every stage may also carry `current-state.md`**, first in chain order. It never
@@ -294,6 +300,12 @@ brainstorm.md`; the requirements wait for `requirements-approval` on the ticket.
 summary in step 4 says which files the "yes" approves. List only carried files. A record
 that names the furthest artifact is ignored.
 
+**Under *Spec approved*, the confirmation approves every carried file**, the furthest
+included: `approved-in-chat` lists all of them, and a record that leaves one out is
+ignored. `import-handoff` locks each one, and the walk starts at `spec-quiz-write` with
+every approval gate unticked in the checklist. A file that fails its check is not locked,
+and its gate comes back.
+
 ## The handoff record
 
 One comment on the GitHub issue: the marker line, then a fenced `key: value` block, then,
@@ -301,7 +313,7 @@ with `carried-by: ticket`, one `<details>` block per carried file.
 
 | Key | Required | Value |
 |---|---|---|
-| `stage` | yes | `exploring` · `context-settled` · `brainstorm-settled` · `requirements-settled` · `design-settled` |
+| `stage` | yes | `exploring` · `context-settled` · `brainstorm-settled` · `requirements-settled` · `design-settled` · `spec-approved` |
 | `enter` | yes | the stage table's starting step |
 | `artifacts` | yes | `<name> sha256:<64 hex>` per file, comma-separated, chain order (`current-state.md` first when carried); empty for an exploring handoff with no file |
 | `carried-by` | yes | `branch the-loop/<id>-<slug> · PR #<n>`, `ticket`, or `artifact` |
@@ -402,7 +414,8 @@ file may be split into consecutive chunks under the same `<summary>` name. Set
   is filed, never what this skill does.
 - **Nothing before the confirmation.** No issue, comment, label, commit, push, PR or
   artifact until the developer says yes to the summary.
-- **Never approve the furthest artifact in chat**, and never write `status: approved` in
+- **Never approve the furthest artifact in chat**, except under *Spec approved*, where
+  every carried file is approved. Never write `status: approved` in
   a file. The gates and the `import-handoff` hook own every lock.
 - **No secrets** in an issue, record, artifact or commit. Credentials stay where the
   CLI config names them.
