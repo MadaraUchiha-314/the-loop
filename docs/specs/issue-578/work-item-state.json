@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-578",
-  "currentNode": "reviewer-briefing",
+  "currentNode": "human-approval",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -181,10 +181,26 @@
     },
     "reviewer-briefing": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-17T16:53:07+00:00",
-      "exitedAt": "",
+      "exitedAt": "2026-12-17T16:53:19+00:00",
       "lastBlock": "`validate-artifacts` did not pass:\n- required section is missing: Pull requests (docs/specs/issue-578/evidence/pull-requests.md)",
+      "forced": false
+    },
+    "code-quiz": {
+      "attempts": 0,
+      "outcome": "skipped",
+      "enteredAt": "2026-12-17T16:53:19+00:00",
+      "exitedAt": "2026-12-17T16:53:19+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "human-approval": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-17T16:53:19+00:00",
+      "exitedAt": "",
+      "lastBlock": "",
       "forced": false
     }
   },
@@ -424,7 +440,11 @@
     }
   },
   "forced": [],
-  "parked": null,
+  "parked": {
+    "node": "human-approval",
+    "reason": "awaiting a human",
+    "since": "2026-12-17T16:53:19+00:00"
+  },
   "completions": {
     "requirements-definition": {
       "at": "2026-12-17T16:28:04+00:00",
@@ -475,7 +495,7 @@
       "by": "cli"
     },
     "reviewer-briefing": {
-      "at": "2026-12-17T16:53:11+00:00",
+      "at": "2026-12-17T16:53:19+00:00",
       "by": "cli"
     }
   },
