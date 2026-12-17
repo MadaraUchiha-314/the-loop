@@ -282,8 +282,8 @@ replies `the-loop execute`.
 | Spec approved | `requirements.md` or `bugfix.md`, `design.md`, `testing-plan.md` (+ `brainstorm.md`) | `loop:test-planning` | `spec-quiz-write` | None: every file is approved in chat |
 
 The record's `stage` values are `exploring`, `context-settled`, `brainstorm-settled`,
-`requirements-settled`, `design-settled` and `spec-approved`. `enter` must be exactly the table's value
-for the stage and artifacts, or the record is ignored.
+`requirements-settled`, `design-settled` and `spec-approved`. `enter` must be exactly
+the table's value for the stage and artifacts, or the record is ignored.
 
 **Every stage may also carry `current-state.md`**, first in chain order. It never
 changes the stage or `enter`. Under *context settled* the `context-approval` gate locks

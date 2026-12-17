@@ -299,8 +299,8 @@ def stage_entry(stage: str, artifact_names: Iterable[str]) -> str:
 
     *design-settled* enters ``design-approval`` when ``testing-plan.md`` is
     carried, else ``test-planning``. *spec-approved* enters ``spec-quiz-write``,
-    the node after the last approval gate (issue-578). Raises :class:`ValueError` on an unknown
-    stage.
+    the node after the last approval gate (issue-578). Raises
+    :class:`ValueError` on an unknown stage.
     """
     if stage == "exploring":
         return "brainstorming"
