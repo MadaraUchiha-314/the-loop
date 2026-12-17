@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "title": "Spec approved handoff stage",
+  "delivers": "A fifth handoff answer, Spec approved, whose record approves every carried file and starts the item at the spec quiz with no approval gate.",
+  "briefing": {
+    "card": "Adds the handoff stage spec-approved: it carries requirements, design and testing plan, must approve all of them in approved-in-chat, and enters at spec-quiz-write. import-handoff locks every carried file through a new may_lock predicate that re-validates the stored record. Start with may_lock in graph/hooks/handoff.py, then the approved-in-chat branch in parse_with_reason.",
+    "effort": {
+      "score": 2,
+      "reason": "About 90 lines of logic in two modules, but it changes what an untrusted record may approve, so may_lock deserves a careful read."
+    },
+    "decisions": [
+      "The exception to the furthest-artifact rule lives in one function, approves_all, read by both the parser and the hook.",
+      "A spec-approved record must approve every carried file; leaving one out rejects the record rather than locking a subset.",
+      "may_lock re-validates stage, enter, fit and full approval from the stored record, because the state file is agent-writable.",
+      "Accepted limit: a consistent rewrite of work-item-state.json can still fake a spec-approved record; the same file holds the skips, so this is issue-517's trust model (design.md, Security design).",
+      "No new node or key: the checklist and the walk already handle an enter of spec-quiz-write, and a dropped quiz already walks to tasks-breakdown."
+    ],
+    "evidence": [
+      "docs/specs/issue-578/evidence/verification.md",
+      "docs/specs/issue-578/evidence/critic-review.md",
+      "docs/specs/issue-578/evidence/security-review.md"
+    ],
+    "questions": [
+      "Is the accepted state-file limit acceptable here, or should the hook re-read the record comment before locking the furthest file?"
+    ]
+  },
+  "explanations": {
+    "cli/the_loop/core/handoff.py::STAGES::constant": {
+      "hash": "c5fc179a60b45d5c",
+      "text": "The closed set of stages a record may name, now with spec-approved. Check that adding a value did not change the meaning of the five older stages."
+    },
+    "cli/the_loop/core/handoff.py::SPEC_APPROVED::constant": {
+      "hash": "d5bad14014fd2a91",
+      "text": "Names the one stage whose record approves every carried file, so the parser and the hook test one constant rather than a repeated string."
+    },
+    "cli/the_loop/core/handoff.py::ALLOWED_ENTRY::constant": {
+      "hash": "de8d50589d0cb7dd",
+      "text": "Adds spec-quiz-write as an allowed starting step. Check that it is still before tasks-breakdown, so no record reaches implementation."
+    },
+    "cli/the_loop/core/handoff.py::stage_entry::function": {
+      "hash": "83c0b916261b5668",
+      "text": "Maps spec-approved to spec-quiz-write, the node right after design-approval. The parser and the hook both compare a record's enter against this."
+    },
+    "cli/the_loop/core/handoff.py::approves_all::function": {
+      "hash": "7c952bbc72be3c35",
+      "text": "The single place the exception to the furthest-artifact rule is named. Only spec-approved returns true."
+    },
+    "cli/the_loop/core/handoff.py::stage_fits::function": {
+      "hash": "eb07114689c99c23",
+      "text": "Made public for the hook's re-check, and given the spec-approved row: exactly one of requirements.md or bugfix.md, plus design.md and testing-plan.md. The exactly-one rule matters because the hook calls this without the parser's mutual-exclusion check."
+    },
+    "cli/the_loop/core/handoff.py::parse_with_reason::function": {
+      "hash": "d918109e70c08442",
+      "text": "The approved-in-chat block now branches: under spec-approved the approved set must equal the carried set, and under every other stage the furthest-artifact refusal is unchanged. Check that an empty approved-in-chat still rejects a spec-approved record."
+    },
+    "cli/the_loop/core/handoff.py::_stage_fits::function": {
+      "hash": "a636d3200776dfaa",
+      "text": "Renamed to stage_fits so the import-handoff hook can reuse it; its behaviour for the older stages is unchanged."
+    },
+    "cli/the_loop/graph/hooks/handoff.py::locked_by_handoff::function": {
+      "hash": "de06345ffa31b0f2",
+      "text": "Recognises the hook's own lock on re-run. It now asks may_lock, so a lock and its recognition can never disagree, the furthest file of a spec-approved record included."
+    },
+    "cli/the_loop/graph/hooks/handoff.py::may_lock::function": {
+      "hash": "3d0ee9ffc1b49e1e",
+      "text": "The security-critical predicate. An earlier file is lockable when approved in chat; the furthest only when the stored record re-validates as a whole spec-approved one. Check each of the four conditions, since the state file is agent-writable."
+    },
+    "cli/the_loop/graph/hooks/handoff.py::import_handoff::function": {
+      "hash": "03f223bbd458a6c9",
+      "text": "The lock loop now asks may_lock instead of excluding the furthest file outright. Locks still need the file verified and a record author."
+    },
+    "cli/the_loop/graph/hooks/selection.py::HANDOFF_STAGE_WORDS::constant": {
+      "hash": "d168b3d7bef2e7ce",
+      "text": "Gives the checklist's handoff line the words spec approved. The checklist needs no other change: it already unticks every row before enter."
+    },
+    "cli/the_loop/strings/en.json::(top-level values)::setting": {
+      "hash": "2446385f736fc957",
+      "text": "Adds the spec approved wording for the checklist line (issue-540 keeps posted text in the catalogue)."
+    },
+    "cli/tests/test_handoff_record.py::tests::test": {
+      "hash": "d669c984ff88c00d",
+      "text": "Parser tests for the new stage: round trip, required files, approve-all, a wrong enter, and design-settled still refusing its furthest file."
+    },
+    "cli/tests/test_handoff_selection.py::tests::test": {
+      "hash": "783d2567d4d467dc",
+      "text": "The checklist for a spec-approved handoff unticks every gate and ticks the quiz, and a full runtime walk from start lands on spec-quiz-write with every file approved."
+    },
+    "cli/tests/test_import_handoff.py::tests::test": {
+      "hash": "5f37dda0a83b927b",
+      "text": "Hook tests: every file locked, the lock recognised on re-run, demotion restoring design-approval on a bad design or a wrong hash, the quiz-dropped walk to tasks-breakdown, and the abuse cases where a stored record must not lock the furthest file."
+    }
+  },
+  "entries": []
+}
