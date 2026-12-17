@@ -22,9 +22,10 @@ direction only: **it never adds a skip.**
 Artifacts the developer approved in the chat (``approved-in-chat``) and that
 verified are locked here — ``status: approved``, ``approvedBy: [<author>]`` and
 ``approvedVia: handoff <commentUrl>`` (R6.5). The furthest artifact is never
-locked by the handoff; only its gate does that (R8.3). The record already
-enforces this; the hook enforces it again because the state file is
-agent-writable.
+locked by the handoff; only its gate does that (R8.3) — except under the stage
+``spec-approved`` (issue-578), whose record approves every carried file and
+skips every gate. The record already enforces this; the hook enforces it again
+(:func:`may_lock`) because the state file is agent-writable.
 
 A carried body is data. Nothing here interprets, executes or templates it: it is
 hashed, its headings are read, and its front matter gains three lines.
@@ -40,7 +41,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
-from ...core.handoff import CHAIN, HandoffRecord, contained, sha256_text
+from ...core.handoff import (
+    CHAIN,
+    HandoffRecord,
+    approves_all,
+    contained,
+    sha256_text,
+    stage_entry,
+    stage_fits,
+)
 from ..contract import HookContext, HookResult, Message
 from ..frontmatter import split_front_matter
 from ..model import Graph, Node, artifact_names
@@ -68,11 +77,10 @@ def locked_by_handoff(text: str, name: str, handoff: Mapping[str, Any]) -> bool:
     (self-review round 1). It is recognised by **content**, never by the
     ``approvedVia`` line, which anyone can write (self-review round 2): the
     runtime records the sha256 of the bytes the hook wrote under
-    ``handoff.lockedSha256``, and only for an artifact the developer approved in
-    chat that is not the furthest one.
+    ``handoff.lockedSha256``, and only for an artifact :func:`may_lock` admits.
     """
     record = HandoffRecord.from_dict(handoff)
-    if name not in record.approved_in_chat or name == _furthest(record):
+    if not may_lock(record, name):
         return False
     locked = handoff.get("lockedSha256")
     if not isinstance(locked, Mapping):
@@ -227,6 +235,32 @@ def demotion(ctx: HookContext, graph: Graph, record: HandoffRecord) -> Demotion:
     return found
 
 
+def may_lock(record: HandoffRecord, name: str) -> bool:
+    """Whether the handoff may lock ``name`` as approved in chat.
+
+    Only a file the developer approved in chat. The furthest carried file only
+    under a record that re-validates, here, as a whole ``spec-approved`` one
+    (issue-578): its stage approves every file, its ``enter`` and artifacts are
+    the stage's, and every carried file is approved. The stored record is
+    agent-writable, so the parser's checks are not taken on trust.
+    """
+    if name not in record.approved_in_chat:
+        return False
+    if name != _furthest(record):
+        return True
+    names = [a.name for a in record.artifacts]
+    try:
+        entry = stage_entry(record.stage, names)
+    except ValueError:
+        return False
+    return (
+        approves_all(record.stage)
+        and record.enter == entry
+        and stage_fits(record.stage, names)
+        and set(record.approved_in_chat) == set(names)
+    )
+
+
 def _furthest(record: HandoffRecord) -> str:
     named = _ordered(record)
     return named[-1][0] if named else ""
@@ -300,10 +334,13 @@ def import_handoff(ctx: HookContext) -> HookResult:
     findings: List[Message] = []
     locked: List[str] = []
     locked_sha: Dict[str, str] = {}
-    furthest = _furthest(record)
     via = via_of(record.comment_url)
     for name in record.approved_in_chat:
-        if name not in found.verified or name == furthest or not record.author:
+        if (
+            name not in found.verified
+            or not may_lock(record, name)
+            or not record.author
+        ):
             continue
         path = ctx.work_item.spec_dir / name
         problem = _lock(path, record.author, via)

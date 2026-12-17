@@ -1982,6 +1982,7 @@
   "graph.selection.handoff-stage.design-settled": "design settled",
   "graph.selection.handoff-stage.exploring": "still exploring",
   "graph.selection.handoff-stage.requirements-settled": "requirements settled",
+  "graph.selection.handoff-stage.spec-approved": "spec approved",
   "graph.selection.handoff.line": "Handed off by {who} at *{stage}*{link} — earlier phases are unticked.",
   "graph.selection.handoff.record-link": " ([record]({url}))",
   "graph.selection.handoff.stage-unknown": "a later stage",

@@ -17,22 +17,22 @@ and docs.
 
 ## Task list
 
-- [ ] 1. Parser: the `spec-approved` stage and the approve-all rule
+- [x] 1. Parser: the `spec-approved` stage and the approve-all rule
   - `STAGES`, `ALLOWED_ENTRY`, `stage_entry`, `_stage_fits` (exposed as `stage_fits`),
     `approves_all`; the `approved-in-chat` branch.
   - _Depends on:_ none
   - _Requirements:_ R1, R2
   - _Test:_ T1, T8 — `uv run pytest cli/tests/test_handoff_record.py -q` (red→green)
-- [ ] 2. Hook: `may_lock` for the lock loop and lock recognition
+- [x] 2. Hook: `may_lock` for the lock loop and lock recognition
   - _Depends on:_ 1
   - _Requirements:_ R3
   - _Test:_ T2, T8 — `uv run pytest cli/tests/test_import_handoff.py -q` (red→green)
-- [ ] 3. Checklist words for the new stage
+- [x] 3. Checklist words for the new stage
   - `HANDOFF_STAGE_WORDS` + `graph.selection.handoff-stage.spec-approved` in `en.json`.
   - _Depends on:_ 1
   - _Requirements:_ R4.1, R4.2
   - _Test:_ T6 — `uv run pytest cli/tests/test_handoff_selection.py -q`
-- [ ] 4. Walk scenarios: land on `spec-quiz-write`; quiz dropped → `tasks-breakdown`
+- [x] 4. Walk scenarios: land on `spec-quiz-write`; quiz dropped → `tasks-breakdown`
   - _Depends on:_ 1, 2
   - _Requirements:_ R4.3, R4.4
   - _Test:_ T2 — `uv run pytest cli/tests/test_handoff_selection.py -q`

@@ -59,9 +59,11 @@ __all__ = [
     "COMMENT_LIMIT",
     "MARKER",
     "PART_MARKER",
+    "SPEC_APPROVED",
     "STAGES",
     "HandoffArtifact",
     "HandoffRecord",
+    "approves_all",
     "collect_parts",
     "extract_files",
     "find_record",
@@ -71,6 +73,7 @@ __all__ = [
     "render",
     "sha256_text",
     "stage_entry",
+    "stage_fits",
 ]
 
 MARKER = "<!-- the-loop:handoff v1 -->"
@@ -111,7 +114,13 @@ STAGES: Tuple[str, ...] = (
     "brainstorm-settled",
     "requirements-settled",
     "design-settled",
+    # issue-578: the whole spec approved in chat — the one stage whose record
+    # approves every carried file, the furthest included, and skips every gate.
+    "spec-approved",
 )
+#: The stage whose ``approved-in-chat`` must name every carried file
+#: (:func:`approves_all`).
+SPEC_APPROVED = "spec-approved"
 ALLOWED_ENTRY = frozenset(
     {
         "context-approval",
@@ -120,6 +129,7 @@ ALLOWED_ENTRY = frozenset(
         "requirements-approval",
         "test-planning",
         "design-approval",
+        "spec-quiz-write",
     }
 )
 CARRIERS: Tuple[str, ...] = ("branch", "ticket", "artifact")
@@ -288,7 +298,8 @@ def stage_entry(stage: str, artifact_names: Iterable[str]) -> str:
     """The node a ``stage`` enters, given the carried artifact names (R6 table).
 
     *design-settled* enters ``design-approval`` when ``testing-plan.md`` is
-    carried, else ``test-planning``. Raises :class:`ValueError` on an unknown
+    carried, else ``test-planning``. *spec-approved* enters ``spec-quiz-write``,
+    the node after the last approval gate (issue-578). Raises :class:`ValueError` on an unknown
     stage.
     """
     if stage == "exploring":
@@ -303,6 +314,8 @@ def stage_entry(stage: str, artifact_names: Iterable[str]) -> str:
         if "testing-plan.md" in set(artifact_names):
             return "design-approval"
         return "test-planning"
+    if stage == SPEC_APPROVED:
+        return "spec-quiz-write"
     raise ValueError(f"unknown handoff stage {stage!r}")
 
 
@@ -333,7 +346,14 @@ def is_valid_branch(name: str) -> bool:
     )
 
 
-def _stage_fits(stage: str, names: Sequence[str]) -> bool:
+def approves_all(stage: str) -> bool:
+    """Whether ``stage`` is the one whose record approves every carried file,
+    the furthest included (issue-578). Every other stage leaves its furthest
+    artifact to its gate (issue-517, R8.3)."""
+    return stage == SPEC_APPROVED
+
+
+def stage_fits(stage: str, names: Sequence[str]) -> bool:
     """Whether the carried artifacts are the ones ``stage`` carries (R6 table)."""
     have = set(names)
     if stage == "context-settled":
@@ -351,6 +371,8 @@ def _stage_fits(stage: str, names: Sequence[str]) -> bool:
         return spec and not later
     if stage == "design-settled":
         return spec and "design.md" in have
+    if stage == SPEC_APPROVED:
+        return spec and {"design.md", "testing-plan.md"} <= have
     return False
 
 
@@ -461,7 +483,7 @@ def parse_with_reason(body: str) -> Tuple[Optional[HandoffRecord], str]:
         return None, "an artifact is listed twice"
     if "requirements.md" in names and "bugfix.md" in names:
         return None, "requirements.md and bugfix.md are mutually exclusive"
-    if not _stage_fits(stage, names):
+    if not stage_fits(stage, names):
         return None, f"stage {stage!r} does not fit the artifacts {names}"
 
     enter = values["enter"]
@@ -512,6 +534,13 @@ def parse_with_reason(body: str) -> Tuple[Optional[HandoffRecord], str]:
                 return None, f"approved-in-chat names {name!r}, which is not carried"
         if len(set(approved)) != len(approved):
             return None, "approved-in-chat lists an artifact twice"
+    if approves_all(stage):
+        if set(approved) != set(names):
+            return None, (
+                f"stage {stage!r} must approve every carried artifact in "
+                "approved-in-chat"
+            )
+    elif approved:
         furthest = _furthest(names)
         if furthest in approved:
             return None, (

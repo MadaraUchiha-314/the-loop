@@ -782,3 +782,142 @@ def test_a_gate_entered_by_a_handoff_waits_and_then_obeys_its_author(
     assert after.current_node == onward
     front, _ = split_front_matter((_spec(repo) / name).read_text())
     assert front["status"] == "approved" and front["approvedBy"] == ["dev"]
+
+
+# -- the stage `spec-approved` (issue-578) --------------------------------------
+
+DESIGN = (
+    "# Design\n\n## Architecture\n\nOne module.\n\n"
+    "## Security design\n\nThe record's trust boundary is enforced by the parser.\n\n"
+    "## Testing strategy\n\nUnit tests.\n"
+)
+PLAN = (
+    "# Testing plan\n\n## Test matrix\n\nUnit.\n\n## Verification environment\n\n"
+    "This checkout.\n\n## Evidence plan\n\nNone.\n\n## Verification results\n\n"
+    "Not yet executed.\n"
+)
+SPEC = {"requirements.md": REQUIREMENTS, "design.md": DESIGN, "testing-plan.md": PLAN}
+#: What phase selection leaves for a spec-approved handoff: every phase row
+#: before `spec-quiz-write` unticked — each approval gate included.
+SPEC_SKIPS = SETTLED_SKIPS + (
+    "requirements-approval",
+    "design",
+    "test-planning",
+    "design-approval",
+)
+QUIZ = ("spec-quiz-write", "spec-quiz", "code-quiz-write", "code-quiz")
+
+
+def _spec_record(files=SPEC, **kwargs) -> HandoffRecord:
+    kwargs.setdefault("approved", tuple(files))
+    return _record(files, stage="spec-approved", enter="spec-quiz-write", **kwargs)
+
+
+def _front(repo: Path, name: str) -> dict:
+    return split_front_matter((_spec(repo) / name).read_text())[0]
+
+
+def test_a_spec_approved_handoff_locks_every_file_and_walks_to_the_quiz(repo):
+    """
+    Feature: a handoff of a spec approved in chat
+      Scenario: a spec-approved handoff locks every carried file
+        Given a spec-approved handoff approving requirements, design and plan
+        When import-handoff verifies them
+        Then every file says status approved, approvedBy the author, approvedVia the record
+        And the walk enters spec-quiz-write with every approval gate skipped
+
+    Requirement: docs/specs/issue-578/requirements.md R3.1, R4.3
+    """
+    _write(repo, SPEC)
+    _state(repo, _spec_record(), skips=SPEC_SKIPS)
+    after = _walk(repo)
+    assert after.current_node == "spec-quiz-write"
+    assert after.handoff_demoted == []
+    for name in SPEC:
+        front = _front(repo, name)
+        assert front["status"] == "approved", name
+        assert front["approvedBy"] == ["dev"]
+        assert front["approvedVia"] == f"handoff {COMMENT_URL}"
+    assert set(after.handoff["lockedSha256"]) == set(SPEC)
+
+
+def test_a_spec_approved_handoff_with_the_quiz_dropped_walks_to_tasks(repo):
+    """
+    Scenario: a spec-approved handoff with the quiz dropped walks to tasks-breakdown
+
+    Requirement: docs/specs/issue-578/requirements.md R4.4 (open question 3)
+    """
+    _write(repo, SPEC)
+    _state(repo, _spec_record(), skips=SPEC_SKIPS + QUIZ)
+    after = _walk(repo)
+    assert after.current_node == "tasks-breakdown"
+    assert _front(repo, "testing-plan.md")["status"] == "approved"
+
+
+def test_a_rerun_recognises_its_lock_on_the_furthest_file(repo):
+    """R3.3: the lock on testing-plan.md, the furthest file, verifies again."""
+    _write(repo, SPEC)
+    record = _spec_record()
+    _state(repo, record, skips=SPEC_SKIPS)
+    after = _walk(repo)
+    again = demotion(
+        replace(_ctx(repo, record), handoff=after.handoff), load_graph(), record
+    )
+    assert again.demoted == [] and again.unskip == []
+    assert again.verified == list(SPEC)
+
+
+def test_a_spec_approved_design_that_fails_demotes_and_restores_the_gate(repo):
+    """
+    Scenario: a spec-approved handoff whose design fails demotes to design
+      Given a spec-approved handoff whose design.md lacks Security design
+      When import-handoff runs
+      Then design, test-planning and design-approval are un-skipped
+      And the walk enters design; requirements.md alone is locked
+
+    Requirement: docs/specs/issue-578/requirements.md R3.4 (abuse case 5's route)
+    """
+    files = dict(SPEC, **{"design.md": "# Design\n\n## Architecture\n\nx\n"})
+    _write(repo, files)
+    _state(repo, _spec_record(files), skips=SPEC_SKIPS)
+    after = _walk(repo)
+    assert after.current_node == "design"
+    for node in ("design", "test-planning", "design-approval"):
+        assert node not in after.skips
+    assert _front(repo, "requirements.md")["status"] == "approved"
+    assert "status" not in _front(repo, "design.md")
+    assert "status" not in _front(repo, "testing-plan.md")
+
+
+def test_a_spec_approved_plan_with_a_wrong_hash_is_not_locked(repo):
+    """Abuse case 5: tampered bytes are never locked; the gate comes back."""
+    _write(repo, SPEC)
+    record = _spec_record(shas={"testing-plan.md": "0" * 64})
+    _state(repo, record, skips=SPEC_SKIPS)
+    after = _walk(repo)
+    assert after.current_node == "test-planning"
+    assert "design-approval" not in after.skips
+    assert "status" not in _front(repo, "testing-plan.md")
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        # Abuse case 3: a design-settled record names its furthest file.
+        {"stage": "design-settled", "enter": "design-approval"},
+        # Abuse case 6: the stored record says spec-approved, but its enter
+        # or its approvals are not the stage's.
+        {"enter": "design-approval"},
+        {"approved_in_chat": ("requirements.md", "testing-plan.md")},
+    ],
+)
+def test_abuse_a_stored_record_cannot_lock_the_furthest_file(repo, edit):
+    """
+    Abuse cases 3 and 6: the state file is agent-writable, so the hook
+    re-checks the stage before locking the furthest file — R3.2.
+    """
+    _write(repo, SPEC)
+    record = replace(_spec_record(), **edit)
+    result = import_handoff(_ctx(repo, record))
+    assert "testing-plan.md" not in result.data["locked"]
+    assert "status" not in _front(repo, "testing-plan.md")

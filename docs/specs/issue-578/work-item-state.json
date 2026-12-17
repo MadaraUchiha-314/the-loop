@@ -437,7 +437,18 @@
   "effort": "medium",
   "claudeArtifact": false,
   "repos": [],
-  "pullRequests": [],
+  "pullRequests": [
+    {
+      "ref": "github:MadaraUchiha-314/the-loop#580",
+      "repository": "MadaraUchiha-314/the-loop",
+      "number": 580,
+      "url": "https://github.com/MadaraUchiha-314/the-loop/issues/580",
+      "stateDir": "pr-loops/MadaraUchiha-314__the-loop/pr-580",
+      "state": "open",
+      "linkedAt": "2026-12-17T16:29:31+00:00",
+      "linkedBy": "session"
+    }
+  ],
   "loop": "pdlc-work-item-loop",
   "phase": "implementation",
   "claudeDoc": true

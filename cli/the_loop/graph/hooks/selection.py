@@ -697,6 +697,7 @@ HANDOFF_STAGE_WORDS = {
         "graph.selection.handoff-stage.requirements-settled"
     ),
     "design-settled": strings.t("graph.selection.handoff-stage.design-settled"),
+    "spec-approved": strings.t("graph.selection.handoff-stage.spec-approved"),
 }
 
 #: What may be linked as the record (issue-517): a comment on GitHub, over https,
