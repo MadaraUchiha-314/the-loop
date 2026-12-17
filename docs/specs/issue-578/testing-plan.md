@@ -71,10 +71,17 @@ cover the skill and doc edits.
 
 ## Activities
 
-- [ ] A1 — run the new and existing handoff tests (T1, T2, T6, T8, T10)
-- [ ] A2 — run the full suite (`make test`)
-- [ ] A3 — run static checks (`make check`, `make validate`) (T12)
+- [x] A1 — run the new and existing handoff tests (T1, T2, T6, T8, T10)
+- [x] A2 — run the full suite (`make test`)
+- [x] A3 — run static checks (`make check`, `make validate`) (T12)
 
 ## Verification results
 
-Not yet executed.
+All three activities ran on 2026-12-17; detail in
+[`evidence/verification.md`](evidence/verification.md).
+
+| Activity | Outcome |
+|---|---|
+| A1 handoff suites | 242 passed; the negative tests fail when `may_lock` is weakened |
+| A2 full suite | 9342 passed, 1 failed: `test_casefold_binding_first_wins`, red on `origin/main` too and outside this diff |
+| A3 static checks | `make check` lint, format, pyright and `make validate` all clean |
