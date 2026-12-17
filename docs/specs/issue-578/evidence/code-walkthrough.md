@@ -9,4 +9,4 @@ One row per pull request of the work item. Written by `the-loop walkthrough buil
 
 | Pull request | Page | Artifact | Code digest | State |
 |---|---|---|---|---|
-| `pr-580` | `docs/specs/issue-578/walkthrough/walkthrough.html` | — | `sha256:cbf56a0e011ba228ed5ad4f6b6a38845a424eac629cd1c06e7cfa23fc367f868` | current |
+| `pr-580` | `docs/specs/issue-578/walkthrough/walkthrough.html` | https://claude.ai/artifact/5M65fAhMKL3xW4vRsvXtBq | `sha256:cbf56a0e011ba228ed5ad4f6b6a38845a424eac629cd1c06e7cfa23fc367f868` | current |
