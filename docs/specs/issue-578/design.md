@@ -152,6 +152,15 @@ Each requirements-phase trust boundary and abuse case, and where it is enforced:
 Fail closed: every new branch rejects on doubt; no path adds a skip; the
 `the-loop execute` reply is still what authorizes the walk.
 
+**Accepted limit (critic round 1).** `may_lock` checks that the stored record is
+consistent, not that it is the comment the developer posted. An agent that rewrites
+`work-item-state.json` consistently (a `design-settled` record turned into a whole
+`spec-approved` one) gets the furthest file locked. This is the trust model issue-517
+already runs on: the same file holds `skips`, the replier's declared skips, so whoever
+can rewrite it can already route around any gate. Re-reading the comment at the hook
+would add a network call to a deterministic check and still trust the same file for
+`skips`; it is left to a change that hardens the state file as a whole.
+
 ## Testing strategy
 
 Unit tests beside the existing ones: `cli/tests/test_handoff_record.py` (parser),

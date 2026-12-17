@@ -372,7 +372,10 @@ def stage_fits(stage: str, names: Sequence[str]) -> bool:
     if stage == "design-settled":
         return spec and "design.md" in have
     if stage == SPEC_APPROVED:
-        return spec and {"design.md", "testing-plan.md"} <= have
+        # Exactly one requirements rung: the hook re-checks a stored record with
+        # this alone, without the parser's mutual-exclusion check (critic round 1).
+        one_spec = len(have & {"requirements.md", "bugfix.md"}) == 1
+        return one_spec and {"design.md", "testing-plan.md"} <= have
     return False
 
 

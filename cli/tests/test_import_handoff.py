@@ -24,7 +24,7 @@ from the_loop.core.handoff import HandoffArtifact, HandoffRecord, sha256_text
 from the_loop.graph import hooks  # noqa: F401 — registers the built-ins
 from the_loop.graph.contract import HookContext, WorkItem
 from the_loop.graph.frontmatter import split_front_matter
-from the_loop.graph.hooks.handoff import NAME, demotion, import_handoff
+from the_loop.graph.hooks.handoff import NAME, demotion, import_handoff, may_lock
 from the_loop.graph.hooks.selection import _phase_rows
 from the_loop.graph.model import load_graph
 from the_loop.graph.runtime import Runtime
@@ -921,3 +921,12 @@ def test_abuse_a_stored_record_cannot_lock_the_furthest_file(repo, edit):
     result = import_handoff(_ctx(repo, record))
     assert "testing-plan.md" not in result.data["locked"]
     assert "status" not in _front(repo, "testing-plan.md")
+
+
+def test_abuse_a_stored_record_with_both_requirements_rungs_locks_nothing_furthest():
+    """Critic round 1: the hook's re-check alone (no parser) refuses a stored
+    spec-approved record carrying requirements.md and bugfix.md together."""
+    files = dict(SPEC, **{"bugfix.md": REQUIREMENTS})
+    record = _spec_record(files)
+    assert not may_lock(record, "testing-plan.md")
+    assert may_lock(_spec_record(), "testing-plan.md")
