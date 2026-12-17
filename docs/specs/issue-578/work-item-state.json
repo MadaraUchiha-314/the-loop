@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-578",
-  "currentNode": "code-walkthrough",
+  "currentNode": "reviewer-briefing",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -173,10 +173,18 @@
     },
     "code-walkthrough": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-17T16:52:23+00:00",
-      "exitedAt": "",
+      "exitedAt": "2026-12-17T16:53:07+00:00",
       "lastBlock": "",
+      "forced": false
+    },
+    "reviewer-briefing": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-17T16:53:07+00:00",
+      "exitedAt": "",
+      "lastBlock": "`validate-artifacts` did not pass:\n- required section is missing: Pull requests (docs/specs/issue-578/evidence/pull-requests.md)",
       "forced": false
     }
   },
@@ -460,6 +468,14 @@
     },
     "capability-docs": {
       "at": "2026-12-17T16:52:23+00:00",
+      "by": "cli"
+    },
+    "code-walkthrough": {
+      "at": "2026-12-17T16:53:07+00:00",
+      "by": "cli"
+    },
+    "reviewer-briefing": {
+      "at": "2026-12-17T16:53:11+00:00",
       "by": "cli"
     }
   },
