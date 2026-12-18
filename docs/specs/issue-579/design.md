@@ -130,6 +130,12 @@ N/A — no user-facing surface beyond one ticket comment.
 
 ## Security design
 
+Both trust boundaries named in `bugfix.md` are kept by existing mechanisms, which
+this change leaves in place. The integrity trust boundary is the hash, existence,
+symlink and containment checks, which run before the section check. The
+authorization trust boundary is the rule that only the runtime writes skips, and
+only from an authorized reply.
+
 - **AuthN/AuthZ.** Unchanged. A skip exists only when an authorized user's
   `the-loop execute` declared it; the hook still cannot add one, and the runtime
   still only removes.
