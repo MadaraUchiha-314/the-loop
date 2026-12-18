@@ -1,3 +1,9 @@
+## v21.5.0 (2026-12-18)
+
+### Feat
+
+- **issue-578**: Spec approved handoff stage skips every approval gate (#580)
+
 ## v21.4.0 (2026-12-16)
 
 ### Feat
