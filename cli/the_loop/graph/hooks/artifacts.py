@@ -62,6 +62,12 @@ def _rel(ctx: HookContext, path: Path) -> str:
     )
 
 
+#: How every section finding starts. `import-handoff` reads it (issue-579): only
+#: a finding of this kind, which names a section the graph declares and no text
+#: of the file, is a warning there; any other finding demotes.
+SECTION_FINDING = "required section is "
+
+
 def _does_not_apply(ctx: HookContext) -> str:
     """Why this entry is dormant, or ``""`` when it applies (issue-179).
 
@@ -269,11 +275,11 @@ def validate_artifacts(ctx: HookContext) -> HookResult:
             match = next((h for h in found if h.strip() == str(wanted).strip()), None)
             if match is None:
                 findings.append(
-                    Message(text=f"required section is missing: {wanted}", path=rel)
+                    Message(text=f"{SECTION_FINDING}missing: {wanted}", path=rel)
                 )
             elif not found[match].strip():
                 findings.append(
-                    Message(text=f"required section is empty: {wanted}", path=rel)
+                    Message(text=f"{SECTION_FINDING}empty: {wanted}", path=rel)
                 )
 
         if params.get("checkmarks") == "complete" and "- [ ]" in body:

@@ -931,8 +931,10 @@ class Runtime:
 
         The hook cannot write state, so — like the phase-selection gate's
         skips — it returns the fact and the runtime, the single writer, records
-        it: each refused artifact appended to ``handoffDemoted``, and the nodes
-        it names removed from ``state.skips``. **Removal only**: un-skipping
+        it: each refused artifact appended to ``handoffDemoted``, the nodes it
+        names removed from ``state.skips``, and each shape finding on an intact
+        file kept under ``handoff.shapeFindings`` (issue-579) — a report, which
+        removes nothing. **Removal only**: un-skipping
         adds work, so it widens nothing, and a node already walked is left as
         it is. Read only from the hook's own results.
         """
@@ -949,6 +951,28 @@ class Runtime:
                         }
                     )
                     changed = True
+            # issue-579: shape findings on files that verified. A report only —
+            # nothing routes on it — kept in the stored handoff, where the hook
+            # reads it back and knows not to post the same finding again.
+            reported = []
+            for entry in result.data.get("handoffFindings") or ():
+                if not isinstance(entry, Mapping) or not state.handoff:
+                    continue
+                finding = {
+                    k: str(entry.get(k) or "") for k in ("node", "artifact", "reason")
+                }
+                known = state.handoff.setdefault("shapeFindings", [])
+                if isinstance(known, list) and finding not in known:
+                    known.append(finding)
+                    reported.append(finding["artifact"])
+            if reported:
+                changed = True
+                eventlog.emit(
+                    "handoff.shape_findings",
+                    level="warning",
+                    work_item=item.ref,
+                    artifacts=reported,
+                )
             unskipped = []
             for node_id in result.data.get("handoffUnskip") or ():
                 rec = state.nodes.get(str(node_id))
