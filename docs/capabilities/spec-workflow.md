@@ -172,6 +172,7 @@ from a conversation at the stage it reached (issue-517).
     | `requirements-settled` | + `requirements.md` or `bugfix.md` | `requirements-approval` |
     | `design-settled` | + `design.md`, `testing-plan.md` | `design-approval` |
     | `design-settled` | + `design.md` only | `test-planning` |
+    | `spec-approved` | + `design.md`, `testing-plan.md`, all approved in chat | `spec-quiz-write` |
 
     Every stage may also carry `current-state.md`, first in chain order (issue-553).
     At `context-settled` the checklist offers the `context-approval` row ticked. Under
@@ -190,7 +191,10 @@ from a conversation at the stage it reached (issue-517).
   - **The approval rules do not change.** The phase-selection reply still authorizes the
     walk. The developer's chat confirmation may approve only the *earlier* carried
     artifacts (`approved-in-chat`, locked with `approvedVia: handoff <url>`). The
-    furthest carried artifact waits for its own gate on the ticket.
+    furthest carried artifact waits for its own gate on the ticket — except under
+    `spec-approved` (issue-578), where the confirmation approves every carried file,
+    the import locks them all, and the checklist arrives with every approval gate
+    unticked. See [decision-167](../decisions/decision-167.md).
     See [process-graph § Handed-off work items](process-graph.md#handed-off-work-items-issue-517)
     and [decision-150](../decisions/decision-150.md).
 - The work item's phase SHALL be tracked on the ticket via labels (`loop:<phase>`, a
@@ -297,6 +301,7 @@ from a conversation at the stage it reached (issue-517).
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
+| issue-578 | A handoff can say the whole spec was approved in chat (2026-12-17): the stage `spec-approved` carries requirements, design and testing plan, approves every one in `approved-in-chat`, and enters at `spec-quiz-write`; `import-handoff` locks them all and the checklist arrives with every approval gate unticked | [spec](../specs/issue-578/), [process-graph](process-graph.md), [decision-167](../decisions/decision-167.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/578) |
 | issue-568 | The walkthrough carries the reviewer briefing (2026-12-12): a work item that ran the code walkthrough posts no separate briefing; the description keeps the card, the score and a link. | [spec](../specs/issue-568/), [code walkthrough](code-walkthrough.md), [decision-162](../decisions/decision-162.md), [decision-163](../decisions/decision-163.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/568) |
 | issue-557 | Quiz only (2026-11-30): the explainer page is removed and the quizzes stay, because the quiz was the part people used. `/the-loop:quiz` and `reference/quiz.md` replace `/the-loop:explain` and `reference/explainer.md`; `templates/quiz.html` holds one JSON block rendered as text. Each quiz is its own page, committed to the branch and published as its own artifact, never a tab. The code quiz has Part 1 (the spec questions) and Part 2 (the change), and is announced in a banner at the top of the pull request for the author and every reviewer | [spec](../specs/issue-557/), [decision-157](../decisions/decision-157.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/557) |
 | issue-553 | A context-gathering phase before the spec chain (2026-11-24): the opt-in `context-gathering` node writes `current-state.md`, a description of how the affected part of the system works today with questions and answers, and the opt-in `context-approval` gate locks it on its author's approval. `/the-loop:gather-context` writes it on a developer's machine too, and the handoff carries it (stage `context-settled`). Every later phase reads it first; `implementation` checks it for staleness against `gatheredAt` and gates nothing. It is not `context.md`. See [process-graph](process-graph.md) | [spec](../specs/issue-553/), [decision-156](../decisions/decision-156.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/553) |

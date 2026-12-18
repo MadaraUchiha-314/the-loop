@@ -742,7 +742,10 @@ walk lands on `requirements-approval`, the first gate that still asks.
   that verified are locked by the hook (`status: approved`, `approvedBy: [<author>]`,
   `approvedVia: handoff <commentUrl>`). The furthest carried artifact is never in that
   list (the parser refuses it, and the hook checks again); its own approval gate locks
-  it. The runtime records the sha256 of each lock the hook wrote (`handoff.lockedSha256`),
+  it. The one exception is the stage `spec-approved` (issue-578, decision-167): its
+  record must list **every** carried file, it enters at `spec-quiz-write`, and the hook
+  locks the furthest file only when the stored record re-validates as a whole
+  `spec-approved` one (`may_lock`) — the state file is agent-writable. The runtime records the sha256 of each lock the hook wrote (`handoff.lockedSha256`),
   on a blocked run too. A re-run of the hook, or `the-loop handoff import`, SHALL accept
   a locked file only when its bytes match that recorded hash, never because the file
   carries an `approvedVia` line, which anyone can write.

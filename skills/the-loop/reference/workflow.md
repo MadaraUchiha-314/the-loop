@@ -341,7 +341,9 @@ outer-loop only: neither `pdlc-pr-loop` nor `pdlc-contribution-loop` declares on
 - **Approvals are unchanged.** Every gate from `enter` on asks as usual. The chat
   confirmation approves only the earlier carried artifacts (`approved-in-chat`, locked
   by the hook with `approvedVia: handoff <url>`). The furthest artifact always waits
-  for its own gate.
+  for its own gate — except under the stage `spec-approved` (issue-578), whose
+  confirmation approves every carried file: the hook locks them all and the walk starts
+  at `spec-quiz-write`.
 
 Items with no handoff route around `import-handoff` (`via: no-handoff`) and walk as
 before. See `docs/capabilities/process-graph.md` § Handed-off work items and

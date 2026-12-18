@@ -960,3 +960,127 @@ def test_a_spec_doc_beside_a_spec_artifact_is_rejected():
     )
     assert "spec-doc:" in both
     assert parse(both) is None
+
+
+# -- the stage `spec-approved` (issue-578) --------------------------------------
+
+DESIGN_TEXT = "# Design\n\n## Architecture\n\nOne module.\n"
+PLAN_TEXT = "# Testing plan\n\n## Test matrix\n\nUnit.\n"
+SHA_D = sha256_text(DESIGN_TEXT)
+SHA_T = sha256_text(PLAN_TEXT)
+SPEC_FILES = (
+    HandoffArtifact("requirements.md", SHA_R),
+    HandoffArtifact("design.md", SHA_D),
+    HandoffArtifact("testing-plan.md", SHA_T),
+)
+
+
+def _spec_approved(**overrides) -> HandoffRecord:
+    base = _record(
+        stage="spec-approved",
+        enter="spec-quiz-write",
+        artifacts=SPEC_FILES,
+        approved_in_chat=("requirements.md", "design.md", "testing-plan.md"),
+    )
+    return replace(base, **overrides)
+
+
+def test_spec_approved_enters_the_spec_quiz_and_approves_every_file():
+    """
+    Feature: a handoff of a spec approved in chat
+      Scenario: a spec-approved record round trips
+        Given a record carrying requirements, design and testing plan
+        And approved-in-chat naming all three, the furthest included
+        When it is rendered and parsed back
+        Then it enters spec-quiz-write, an allowed starting step
+
+    Requirement: docs/specs/issue-578/requirements.md R1.1, R1.2, R2.1
+    """
+    assert stage_entry("spec-approved", [a.name for a in SPEC_FILES]) == (
+        "spec-quiz-write"
+    )
+    assert "spec-quiz-write" in ALLOWED_ENTRY
+    assert handoff.approves_all("spec-approved")
+    parsed = parse(render(_spec_approved())[0])
+    assert parsed is not None
+    assert parsed.stage == "spec-approved"
+    assert parsed.enter == "spec-quiz-write"
+    assert set(parsed.approved_in_chat) == {
+        "requirements.md",
+        "design.md",
+        "testing-plan.md",
+    }
+
+
+def test_spec_approved_may_carry_a_bugfix_a_brainstorm_and_the_current_state():
+    """R1.3 (bugfix rung), R1.4: the earlier files ride along, all approved."""
+    artifacts = (
+        HandoffArtifact("current-state.md", SHA_C),
+        HandoffArtifact("brainstorm.md", SHA_B),
+        HandoffArtifact("bugfix.md", SHA_R),
+        HandoffArtifact("design.md", SHA_D),
+        HandoffArtifact("testing-plan.md", SHA_T),
+    )
+    record = _spec_approved(
+        artifacts=artifacts, approved_in_chat=tuple(a.name for a in artifacts)
+    )
+    parsed = parse(render(record)[0])
+    assert parsed is not None
+    assert len(parsed.approved_in_chat) == 5
+
+
+@pytest.mark.parametrize("drop", ["testing-plan.md", "design.md", "requirements.md"])
+def test_spec_approved_without_the_whole_spec_is_rejected(drop):
+    """R1.3: the stage carries requirements (or bugfix), design and testing plan."""
+    artifacts = tuple(a for a in SPEC_FILES if a.name != drop)
+    record = _spec_approved(
+        artifacts=artifacts, approved_in_chat=tuple(a.name for a in artifacts)
+    )
+    with pytest.raises(ValueError, match="does not fit"):
+        render(record)
+
+
+@pytest.mark.parametrize(
+    "approved",
+    [
+        "requirements.md, design.md",
+        "design.md, testing-plan.md",
+        None,
+    ],
+)
+def test_spec_approved_leaving_a_file_unapproved_is_rejected(approved):
+    """
+    Abuse case 4: a spec-approved record that leaves any carried file out of
+    approved-in-chat is refused, so no file reaches the quiz unapproved.
+
+    Requirement: docs/specs/issue-578/requirements.md R2.2
+    """
+    body = _swap(render(_spec_approved())[0], "approved-in-chat", approved)
+    record, reason = parse_with_reason(body)
+    assert record is None
+    assert "every carried artifact" in reason
+
+
+@pytest.mark.parametrize(
+    "enter", ["implementation", "design-approval", "tasks-breakdown"]
+)
+def test_spec_approved_with_another_enter_is_rejected(enter):
+    """Abuse case 2: the stage enters spec-quiz-write and nothing later."""
+    body = _swap(render(_spec_approved())[0], "enter", enter)
+    record, reason = parse_with_reason(body)
+    assert record is None
+    assert "enter" in reason
+
+
+def test_design_settled_still_cannot_approve_its_furthest_artifact():
+    """
+    Abuse case 3 / R2.3, R1.5: the exception is the spec-approved stage alone —
+    design-settled with a testing plan still enters design-approval and still
+    leaves its furthest file to that gate.
+    """
+    names = [a.name for a in SPEC_FILES]
+    assert stage_entry("design-settled", names) == "design-approval"
+    assert not handoff.approves_all("design-settled")
+    record = _spec_approved(stage="design-settled", enter="design-approval")
+    with pytest.raises(ValueError, match="furthest"):
+        render(record)

@@ -19,6 +19,7 @@ Requirement: docs/specs/issue-517/requirements.md R6.3, R6.4, R6 table, R7.1
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 
@@ -643,3 +644,73 @@ def test_the_confirmation_names_the_phases_skipped_by_handoff(repo, fake_github)
     confirmation = next(p for p in fake_github.posted if "selection recorded" in p)
     assert "*skipped by handoff*" in confirmation
     assert "`requirements-definition`" in confirmation
+
+
+# -- the stage `spec-approved` (issue-578) --------------------------------------
+
+SPEC_FILES = {
+    "requirements.md": REQUIREMENTS,
+    "design.md": DESIGN,
+    "testing-plan.md": TESTING_PLAN,
+}
+
+
+def _spec_approved() -> HandoffRecord:
+    return replace(
+        _record("spec-approved", SPEC_FILES), approved_in_chat=tuple(SPEC_FILES)
+    )
+
+
+def _quiz_row(body: str) -> bool:
+    line = next(x for x in body.splitlines() if x[6:].startswith("`quiz` —"))
+    return line.startswith("- [x]")
+
+
+def test_a_spec_approved_checklist_unticks_every_gate_and_ticks_the_quiz():
+    """
+    Feature: phase selection for a spec approved in chat
+      Scenario: the checklist for a spec-approved handoff
+        Given a handoff record by @dev at spec approved
+        When the phase-selection checklist is rendered
+        Then every phase row before spec-quiz-write is unticked, gates included
+        And the quiz row is ticked, and the handoff line says spec approved
+
+    Requirement: docs/specs/issue-578/requirements.md R4.1, R4.2 (T6)
+    """
+    body = selection._checklist_body(_ctx(_spec_approved()))
+    rows = _rows(body)
+    for node in (
+        "brainstorming",
+        "brainstorm-approval",
+        "requirements-definition",
+        "requirements-approval",
+        "design",
+        "test-planning",
+        "design-approval",
+    ):
+        assert rows[node] is False, node
+    assert rows["tasks-breakdown"] is True
+    assert rows["human-approval"] is True
+    assert _quiz_row(body)
+    assert "at *spec approved*" in body
+
+
+def test_a_spec_approved_handoff_walks_to_the_spec_quiz(repo, fake_github):
+    """
+    Feature: a handed-off item starts at the right step
+      Scenario: a spec-approved handoff walks to spec-quiz-write
+        Given a handoff record at spec approved, every file approved in chat
+        And the replier says the-loop execute with the boxes untouched
+        When the walk passes import-handoff
+        Then the current node is spec-quiz-write, every file is approved
+        And design-approval is skipped by the replier's selection
+
+    Requirement: docs/specs/issue-578/requirements.md R3.1, R4.3
+    """
+    after = _walk(repo, fake_github, _spec_approved(), SPEC_FILES)
+    assert after.current_node == "spec-quiz-write"
+    assert after.handoff_demoted == []
+    assert after.skips["design-approval"]["handoff"] == COMMENT_URL
+    for name in SPEC_FILES:
+        text = (_spec(repo) / name).read_text()
+        assert "status: approved" in text, name
