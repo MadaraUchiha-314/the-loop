@@ -15,7 +15,7 @@ chain order (:data:`~the_loop.core.handoff.CHAIN`), it asks three things:
 The first two are **integrity**: a file that fails one is not the file the
 record names. The third is **shape**. A file that is intact and misses a
 required section is still the file the replier signed their skips for, so it is
-*verified with a finding* (issue-579): nothing is un-skipped, the finding is
+*verified with a finding*: nothing is un-skipped, the finding is
 recorded under ``handoff.shapeFindings`` and posted once on the work item, and
 the check moves on to the next file. Only a missing or empty section is a
 finding; anything else the section check reports demotes.
@@ -104,7 +104,7 @@ def locked_by_handoff(text: str, name: str, handoff: Mapping[str, Any]) -> bool:
 class Demotion:
     """What the check found: the nodes to un-skip, the refusal (at most one —
     the first), the artifacts that verified, in chain order, and the shape
-    findings on verified ones (issue-579) — reported, never routed on."""
+    findings on verified ones — reported, never routed on."""
 
     unskip: List[str] = field(default_factory=list)
     select: List[str] = field(default_factory=list)
@@ -224,7 +224,7 @@ def demotion(ctx: HookContext, graph: Graph, record: HandoffRecord) -> Demotion:
                 if not all(s.startswith(SECTION_FINDING) for s in shape):
                     reason = "; ".join(shape)  # fail closed: it demotes
                 elif shape:
-                    # issue-579: intact and off-template. The skips the replier
+                    # Intact and off-template. The skips the replier
                     # declared were signed for these bytes, so they stand.
                     found.findings.append(
                         {"node": node.id, "artifact": name, "reason": "; ".join(shape)}

@@ -933,7 +933,7 @@ class Runtime:
         skips — it returns the fact and the runtime, the single writer, records
         it: each refused artifact appended to ``handoffDemoted``, the nodes it
         names removed from ``state.skips``, and each shape finding on an intact
-        file kept under ``handoff.shapeFindings`` (issue-579) — a report, which
+        file kept under ``handoff.shapeFindings`` — a report, which
         removes nothing. **Removal only**: un-skipping
         adds work, so it widens nothing, and a node already walked is left as
         it is. Read only from the hook's own results.
@@ -951,7 +951,7 @@ class Runtime:
                         }
                     )
                     changed = True
-            # issue-579: shape findings on files that verified. A report only —
+            # Shape findings on files that verified. A report only —
             # nothing routes on it — kept in the stored handoff, where the hook
             # reads it back and knows not to post the same finding again.
             reported = []

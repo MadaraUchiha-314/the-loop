@@ -62,7 +62,7 @@ def _rel(ctx: HookContext, path: Path) -> str:
     )
 
 
-#: How every section finding starts. `import-handoff` reads it (issue-579): only
+#: How every section finding starts. `import-handoff` reads it: only
 #: a finding of this kind, which names a section the graph declares and no text
 #: of the file, is a warning there; any other finding demotes.
 SECTION_FINDING = "required section is "
