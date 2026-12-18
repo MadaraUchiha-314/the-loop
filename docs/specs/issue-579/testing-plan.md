@@ -85,17 +85,23 @@ No secret or hostname appears in any of this output.
 
 ## Verification activities
 
-- [ ] A1 — run the regression test against `main`'s hook and show it fails, then on the branch and show it passes (`cd cli && uv run python -m pytest tests/test_import_handoff.py -q -k off_template`)
-- [ ] A2 — run the handoff suites (`cd cli && uv run python -m pytest tests/test_import_handoff.py tests/test_handoff_cmd.py tests/test_handoff_pickup.py tests/test_handoff_record.py tests/test_handoff_selection.py tests/test_handoff_state.py -q`) (T1, T2, T6, T8, T10)
-- [ ] A3 — run the full suite (`make test`)
-- [ ] A4 — run static checks (`make check`) (T12)
+- [x] A1 — run the regression test against `main`'s hook and show it fails, then on the branch and show it passes (`cd cli && uv run python -m pytest tests/test_import_handoff.py -q -k off_template`)
+- [x] A2 — run the handoff suites (`cd cli && uv run python -m pytest tests/test_import_handoff.py tests/test_handoff_cmd.py tests/test_handoff_pickup.py tests/test_handoff_record.py tests/test_handoff_selection.py tests/test_handoff_state.py -q`) (T1, T2, T6, T8, T10)
+- [x] A3 — run the full suite (`make test`)
+- [x] A4 — run static checks (`make check`) (T12)
 
 ## Verification results
 
-_Not yet executed._
+All four activities ran on 2026-12-17 on branch `issue-579`; detail in
+[`evidence/verification.md`](evidence/verification.md).
 
 | Activity | Command / procedure | Outcome | Evidence |
 |----------|--------------------|---------|----------|
-| | | | |
+| A1 regression, red then green | the branch's test file run against `origin/main`'s code, then on the branch, `-k off_template` | `main`: 1 failed (`design` instead of `spec-quiz-write`); branch: 1 passed | [`verification.md`](evidence/verification.md) |
+| A2 handoff suites | `pytest tests/test_import_handoff.py tests/test_handoff_*.py -q` | 270 passed | [`verification.md`](evidence/verification.md) |
+| A3 full suite | `make test`'s command, from `cli/` | 9359 passed, 8 skipped, 1 failed: `test_channels.py::test_casefold_binding_first_wins`, which fails the same way on `origin/main` and is outside this diff | [`verification.md`](evidence/verification.md) |
+| A4 static checks | ruff lint, ruff format check, pyright, markdownlint, `validate_config.py` | all clean; pyright 0 errors | [`verification.md`](evidence/verification.md) |
+
+**Not executed:** none.
 
 ## Review comments
