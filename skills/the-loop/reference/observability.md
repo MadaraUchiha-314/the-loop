@@ -91,7 +91,8 @@ answer to:
   | `handoff.ignored` | One or more records were not honoured (`work_item`, `reasons`: each record's URL and why — author not authorized, unknown version, malformed, item already on the graph). The item arms as one with no handoff. |
   | `handoff.unreadable` | The comments of an item being armed could not be listed, so no record was read (`work_item`, `error`). Warning-level; the item arms with no handoff — fail closed, never a guessed stage. |
   | `handoff.imported` | `the-loop handoff import` wrote the carried files into the spec folder (`work_item`, `written`, `refused`: counts). Warning-level when any file was refused; the `import-handoff` hook then demotes the walk. |
-  | `handoff.demoted` | The `import-handoff` hook refused a carried artifact (missing, a `sha256` mismatch, or a failed section check), so the runtime un-skipped the nodes from its producing node up to the record's `enter` (`work_item`, `nodes`). The item starts earlier, never later; the refusal is in `handoffDemoted`. |
+  | `handoff.demoted` | The `import-handoff` hook refused a carried artifact (missing, unreadable, linked out of the spec folder, or a `sha256` mismatch), so the runtime un-skipped the nodes from its producing node up to the record's `enter` (`work_item`, `nodes`). The item starts earlier, never later; the refusal is in `handoffDemoted`. |
+  | `handoff.shape_findings` | The `import-handoff` hook found carried artifacts that are intact and miss a required section (`work_item`, `artifacts`). Warning-level. Nothing is un-skipped; the findings are in `work-item-state.json` under `handoff.shapeFindings`, and one comment on the work item names them (issue-579). |
   | `arm.refused` | A work item was not armed (`work_item`, `reason`). `reason=mirror`: a Jira copy labelled `the-loop-mirror` — the GitHub issue it mirrors runs the loop. Settled, never retried. |
 
 ### Record shape

@@ -229,6 +229,7 @@ _EVENT_NAMES: Tuple[str, ...] = (
     "handoff.unreadable",
     "handoff.imported",
     "handoff.demoted",
+    "handoff.shape_findings",
     "arm.refused",
     "workspace.prepared",
     "workspace.cleaned",

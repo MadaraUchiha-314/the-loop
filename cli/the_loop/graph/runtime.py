@@ -924,6 +924,47 @@ class Runtime:
                     changed = True
         return changed
 
+    @staticmethod
+    def _record_handoff_findings(
+        state: "WorkItemState", item: WorkItem, outcome: ChainOutcome
+    ) -> bool:
+        """Keep the shape findings ``import-handoff`` reported on verified files.
+
+        A report only — nothing routes on it. It lives in the stored handoff,
+        where the hook reads it back and knows not to post the same finding
+        again. Called on the blocked path too: the hook has already posted by
+        the time a later hook in the same chain blocks, and the retry must not
+        post a second time.
+        """
+        if not state.handoff:
+            return False
+        reported = []
+        for result in outcome.results:
+            if result.hook != "import-handoff":
+                continue
+            for entry in result.data.get("handoffFindings") or ():
+                if not isinstance(entry, Mapping):
+                    continue
+                finding = {
+                    k: str(entry.get(k) or "") for k in ("node", "artifact", "reason")
+                }
+                known = state.handoff.get("shapeFindings")
+                if not isinstance(known, list):
+                    # A value the-loop did not write: start the list again
+                    # rather than post the same finding on every run.
+                    known = state.handoff["shapeFindings"] = []
+                if finding not in known:
+                    known.append(finding)
+                    reported.append(finding["artifact"])
+        if reported:
+            eventlog.emit(
+                "handoff.shape_findings",
+                level="warning",
+                work_item=item.ref,
+                artifacts=reported,
+            )
+        return bool(reported)
+
     def _record_handoff_import(
         self, state: "WorkItemState", item: WorkItem, outcome: ChainOutcome
     ) -> bool:
@@ -931,12 +972,15 @@ class Runtime:
 
         The hook cannot write state, so — like the phase-selection gate's
         skips — it returns the fact and the runtime, the single writer, records
-        it: each refused artifact appended to ``handoffDemoted``, and the nodes
-        it names removed from ``state.skips``. **Removal only**: un-skipping
+        it: each refused artifact appended to ``handoffDemoted``, the nodes it
+        names removed from ``state.skips``, and each shape finding on an intact
+        file kept under ``handoff.shapeFindings`` — a report, which
+        removes nothing. **Removal only**: un-skipping
         adds work, so it widens nothing, and a node already walked is left as
         it is. Read only from the hook's own results.
         """
         changed = self._record_handoff_locks(state, outcome)
+        changed = self._record_handoff_findings(state, item, outcome) or changed
         for result in outcome.results:
             if result.hook != "import-handoff":
                 continue
@@ -1610,7 +1654,8 @@ class Runtime:
         if read_only and not outcome.satisfied:
             # The one write kept: a lock `import-handoff` already put on disk
             # must be recognised when the gate is next run.
-            if self._record_handoff_locks(state, outcome):
+            locked = self._record_handoff_locks(state, outcome)
+            if self._record_handoff_findings(state, item, outcome) or locked:
                 state.save(self.state_dir(item))
             return report
 
@@ -1622,6 +1667,7 @@ class Runtime:
 
         if outcome.status == BLOCK:
             self._record_handoff_locks(state, outcome)
+            self._record_handoff_findings(state, item, outcome)
             rendered = outcome.render()
             repeated = state.note_block(node_id, rendered)
             rec = state.record(node_id)

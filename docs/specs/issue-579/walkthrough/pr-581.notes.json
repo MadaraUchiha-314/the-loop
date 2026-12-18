@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "title": "import-handoff keeps declared skips on a shape finding",
+  "delivers": "A handed-off spec file that is intact and misses a template heading is reported in one comment and no longer re-opens a phase declared skipped.",
+  "briefing": {
+    "card": "import-handoff used to treat a missing heading like a tampered file: it removed skips an authorized person declared at phase selection and re-entered the phase. Now a file that matches the record's sha256 and only misses sections is kept, locked when approved in chat, recorded under handoff.shapeFindings and named in one comment. Missing, unreadable, symlinked and hash-mismatched files demote exactly as before. Start at demotion() in cli/the_loop/graph/hooks/handoff.py.",
+    "effort": {
+      "score": 2,
+      "reason": "About 100 lines of production code in one hook and one runtime method; the rest is tests and docs."
+    },
+    "decisions": [
+      "A shape finding never removes a skip, whether the box was pre-unticked by the handoff or unticked by hand: the reply signs both.",
+      "Only a missing or empty section is a finding. Two files in one slot, a front-matter mismatch or an unreadable file still demote (fail closed).",
+      "A file with a finding that was approved in chat is locked: the approval was given to those bytes and the hash proves them. This narrows issue-517 R7.3 and issue-578 R3.4 to integrity failures.",
+      "The finding is stored inside the handoff mapping because that is the only part of the state the hook can read back to avoid a second comment.",
+      "The runtime records findings on the blocked path too, so a retry after a later hook blocks does not post again.",
+      "A section check before `the-loop handoff post` is left for a follow-up ticket."
+    ],
+    "evidence": [
+      "docs/specs/issue-579/testing-plan.md (Verification results)",
+      "docs/specs/issue-579/evidence/verification.md",
+      "docs/specs/issue-579/evidence/critic-review.md",
+      "docs/specs/issue-579/evidence/security-review.md"
+    ],
+    "questions": [
+      "Should an approved-in-chat file with missing sections be locked (current choice), or left as a draft?",
+      "Is the follow-up for a pre-post section check in `the-loop handoff post` wanted?"
+    ]
+  },
+  "explanations": {
+    "cli/the_loop/graph/hooks/artifacts.py::SECTION_FINDING::constant": {
+      "hash": "22d470687d84630c",
+      "text": "The fixed start of every missing-section or empty-section message. The handoff hook uses it to tell a section finding from any other failure of the section check. Check that both section messages are built from it and no other message is."
+    },
+    "cli/the_loop/graph/hooks/artifacts.py::validate_artifacts::function": {
+      "hash": "b438d35a3359ba76",
+      "text": "Only the two section messages changed: they are now built from SECTION_FINDING. The text a reader sees is the same as before."
+    },
+    "cli/the_loop/graph/hooks/handoff.py::Demotion::class": {
+      "hash": "e5e1911dd3cf3850",
+      "text": "Gains a findings list: shape findings on files that verified. Nothing routes on it; it is carried to the hook result for the record and the comment."
+    },
+    "cli/the_loop/graph/hooks/handoff.py::demotion::function": {
+      "hash": "7162eccc3b0e22b7",
+      "text": "The fix. A file that passes the integrity checks and whose section check reports only missing or empty sections is now verified with a finding, and the loop goes on to the next file. Any other message from the section check still becomes the demotion reason. Check that the integrity checks above it are untouched and that one non-section message is enough to demote."
+    },
+    "cli/the_loop/graph/hooks/handoff.py::_report::function": {
+      "hash": "d81cb12d406c26d4",
+      "text": "Posts the one comment that names each file and its missing sections. It returns the error text instead of raising, so a failed post never blocks the walk. Check that the body is built only from catalog strings, artifact names and reasons, never from a carried file."
+    },
+    "cli/the_loop/graph/hooks/handoff.py::import_handoff::function": {
+      "hash": "fd45e3445017ac01",
+      "text": "Returns the findings as handoffFindings and posts the comment for the ones not already in the stored handoff. A run that blocks on a failed lock posts nothing and hands over an empty list, so the retry posts once. A failed post is recorded as error on a passing result, which the runtime reports as a degradation."
+    },
+    "cli/the_loop/graph/runtime.py::Runtime::class": {
+      "hash": "1c6b053331447161",
+      "text": "The class gains one method, _record_handoff_findings, and three call sites for it. Nothing else in the runtime changed."
+    },
+    "cli/the_loop/graph/runtime.py::Runtime._record_handoff_findings::method": {
+      "hash": "dcf664731f9b0216",
+      "text": "Copies the hook's findings into handoff.shapeFindings without duplicates and emits handoff.shape_findings for new ones. It reads only the import-handoff hook's own results, replaces a stored value that is not a list, and touches no skip and no opt-in selection."
+    },
+    "cli/the_loop/graph/runtime.py::Runtime._record_handoff_import::method": {
+      "hash": "ed8114daeeb394cc",
+      "text": "Now also records the findings on the passing path. The un-skip and opt-in code below is unchanged: the hook simply stops asking for an un-skip on a shape finding."
+    },
+    "cli/the_loop/graph/runtime.py::Runtime._advance::method": {
+      "hash": "6293b3038c78c531",
+      "text": "Records findings on the two non-passing paths as well, beside the existing lock record. By then the hook has already posted, so without this a retry after a later hook blocked would post again."
+    },
+    "cli/the_loop/strings/en.json::(top-level values)::setting": {
+      "hash": "86678a8984e9cfd4",
+      "text": "Three new strings for the comment, one new event description, and the handoff.demoted description no longer lists a failed section check. Check the wording of the comment: it speaks only for the files it lists."
+    },
+    "cli/tests/test_import_handoff.py::tests::test": {
+      "hash": "cac265bbf47068c1",
+      "text": "Start with test_an_off_template_design_keeps_the_declared_skips: it is the reported case and fails on main. The tests that used a missing section to cause a demotion now use a wrong hash, so the demotion order is still covered. The abuse tests cover hostile text, a hollow file and a forged stored finding."
+    }
+  },
+  "entries": []
+}

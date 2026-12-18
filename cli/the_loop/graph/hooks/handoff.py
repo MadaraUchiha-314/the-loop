@@ -1,4 +1,5 @@
-"""``import-handoff`` — re-check a handoff's carried files, demote on a failure.
+"""``import-handoff`` — re-check a handoff's carried files; demote on an
+integrity failure, report a shape finding.
 
 A developer who talked an idea through with Claude hands it to the-loop at the
 stage they reached (issue-517). The session at the ``import-handoff`` node
@@ -11,13 +12,22 @@ chain order (:data:`~the_loop.core.handoff.CHAIN`), it asks three things:
 * it passes the ``validate-artifacts`` section check of the node that produces
   it — read from the compiled graph, so the two can never drift apart.
 
-On the **first** failure it *demotes*: the result names that producing node and
-every node after it, up to (not including) the record's ``enter``, for the
-runtime to remove from ``state.skips``. The walk then routes into the producing
-node — earlier, never later, than ``enter`` (R7.3). When no file verifies at
-all, the item starts at the first node after this one, ``brainstorming``
-(R7.5). Un-skipping only ever adds work, so the hook may be wrong in the safe
-direction only: **it never adds a skip.**
+The first two are **integrity**: a file that fails one is not the file the
+record names. The third is **shape**. A file that is intact and misses a
+required section is still the file the replier signed their skips for, so it is
+*verified with a finding*: nothing is un-skipped, the finding is
+recorded under ``handoff.shapeFindings`` and posted once on the work item, and
+the check moves on to the next file. Only a missing or empty section is a
+finding; anything else the section check reports demotes.
+
+On the **first** integrity failure it *demotes*: the result names that
+producing node and every node after it, up to (not including) the record's
+``enter``, for the runtime to remove from ``state.skips``. The walk then routes
+into the producing node — earlier, never later, than ``enter`` (R7.3). When no
+file verifies at all, the item starts at the first node after this one,
+``brainstorming`` (R7.5). A demotion removes skips the replier declared, which
+is right only because the file is not the one they declared them for. **The
+hook never adds a skip.**
 
 Artifacts the developer approved in the chat (``approved-in-chat``) and that
 verified are locked here — ``status: approved``, ``approvedBy: [<author>]`` and
@@ -41,6 +51,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
+from ... import strings
+from ...authz import mark_self_authored
 from ...core.handoff import (
     CHAIN,
     HandoffRecord,
@@ -55,7 +67,7 @@ from ..frontmatter import split_front_matter
 from ..model import Graph, Node, artifact_names
 from ..registry import hook
 from .artifacts import NAME as VALIDATE_ARTIFACTS
-from .artifacts import validate_artifacts
+from .artifacts import SECTION_FINDING, validate_artifacts
 from .feedback import _locked_text
 
 NAME = "import-handoff"
@@ -91,12 +103,14 @@ def locked_by_handoff(text: str, name: str, handoff: Mapping[str, Any]) -> bool:
 @dataclass
 class Demotion:
     """What the check found: the nodes to un-skip, the refusal (at most one —
-    the first), and the artifacts that verified, in chain order."""
+    the first), the artifacts that verified, in chain order, and the shape
+    findings on verified ones — reported, never routed on."""
 
     unskip: List[str] = field(default_factory=list)
     select: List[str] = field(default_factory=list)
     demoted: List[Dict[str, str]] = field(default_factory=list)
     verified: List[str] = field(default_factory=list)
+    findings: List[Dict[str, str]] = field(default_factory=list)
 
 
 def _producer(graph: Graph, name: str) -> Optional[Node]:
@@ -206,7 +220,15 @@ def demotion(ctx: HookContext, graph: Graph, record: HandoffRecord) -> Demotion:
             ):
                 reason = f"{name} does not match the record's sha256"
             if not reason and node is not None:
-                reason = "; ".join(_shape_findings(ctx, node))
+                shape = _shape_findings(ctx, node)
+                if not all(s.startswith(SECTION_FINDING) for s in shape):
+                    reason = "; ".join(shape)  # fail closed: it demotes
+                elif shape:
+                    # Intact and off-template. The skips the replier
+                    # declared were signed for these bytes, so they stand.
+                    found.findings.append(
+                        {"node": node.id, "artifact": name, "reason": "; ".join(shape)}
+                    )
         if reason:
             if node is not None:
                 failure = (node, name, reason)
@@ -233,6 +255,34 @@ def demotion(ctx: HookContext, graph: Graph, record: HandoffRecord) -> Demotion:
     if start:
         found.unskip = _path_to(graph, start, record.enter)
     return found
+
+
+def _report(ctx: HookContext, findings: List[Dict[str, str]]) -> str:
+    """Post one comment naming the shape findings; ``""`` or why it failed.
+
+    Best-effort, like every outbound hook: the caller records the failure as
+    ``error`` and passes. The body is built from the chain's artifact names and
+    the section check's own text — nothing of a carried file is copied.
+    """
+    lines = [strings.t("graph.handoff.findings.heading"), ""]
+    lines += [
+        strings.t(
+            "graph.handoff.findings.row", artifact=f["artifact"], reason=f["reason"]
+        )
+        for f in findings
+    ]
+    lines += ["", strings.t("graph.handoff.findings.kept")]
+    try:
+        from ..integrations import integration_for  # call-time: the test seam
+
+        integration_for(ctx.work_item.ref, ctx.config).call(
+            "add-comment",
+            ref=ctx.work_item.ref,
+            body=mark_self_authored("\n".join(lines)),
+        )
+    except Exception as exc:  # noqa: BLE001
+        return str(exc) or type(exc).__name__
+    return ""
 
 
 def may_lock(record: HandoffRecord, name: str) -> bool:
@@ -359,14 +409,38 @@ def import_handoff(ctx: HookContext) -> HookResult:
         "handoffUnskip": list(found.unskip),
         "handoffSelect": list(found.select),
         "handoffDemoted": [dict(d) for d in found.demoted],
+        "handoffFindings": [dict(f) for f in found.findings],
         "locked": locked,
         "handoffLocked": locked_sha,
     }
     if findings:
         # Fail closed, as `lock-artifacts` does: an approval this hook cannot
         # prove it recorded is not reported as recorded.
+        # Nothing was posted, so nothing is handed over as reported: the retry
+        # that passes posts the findings then.
+        data["handoffFindings"] = []
         return HookResult.blocked(NAME, findings, retriable=False, **data)
+    # A finding the runtime already recorded was already posted; a blocked run
+    # (above) posts nothing, so its retry does not post twice.
+    recorded = ctx.handoff.get("shapeFindings")
+    fresh = [
+        f
+        for f in found.findings
+        if f not in (recorded if isinstance(recorded, list) else [])
+    ]
+    if fresh:
+        problem = _report(ctx, fresh)
+        if problem:
+            data["error"] = problem
     result = HookResult.ok(NAME, **data)
+    for entry in found.findings:
+        result.messages.append(
+            Message(
+                text=f"kept as carried: {entry['reason']}",
+                path=entry["artifact"],
+                severity="warning",
+            )
+        )
     for entry in found.demoted:
         result.messages.append(
             Message(

@@ -186,8 +186,10 @@ from a conversation at the stage it reached (issue-517).
     **doc** (`spec-doc`, issue-536), which the session keeps rather than creating a new
     one; a doc carries no files. Before any later phase runs, the `import-handoff`
     node writes the files into `docs/specs/<id>/` and checks each one. A file that is
-    missing, tampered with or short of a required section **demotes** the walk to the
-    phase that produces it. A carried artifact is never re-drafted.
+    missing or tampered with **demotes** the walk to the phase that produces it. A file
+    that is intact and short of a required section is kept: the phases declared skipped
+    stay skipped, and one comment on the work item names the missing sections
+    (issue-579). A carried artifact is never re-drafted.
   - **The approval rules do not change.** The phase-selection reply still authorizes the
     walk. The developer's chat confirmation may approve only the *earlier* carried
     artifacts (`approved-in-chat`, locked with `approvedVia: handoff <url>`). The
@@ -301,6 +303,7 @@ from a conversation at the stage it reached (issue-517).
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
+| issue-579 | A handed-off spec file that misses a template heading no longer re-opens a skipped phase (2026-12-17): `import-handoff` reports the missing sections in one comment and keeps every declared skip; only a missing or tampered file demotes | [spec](../specs/issue-579/), [process-graph](process-graph.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/579) |
 | issue-578 | A handoff can say the whole spec was approved in chat (2026-12-17): the stage `spec-approved` carries requirements, design and testing plan, approves every one in `approved-in-chat`, and enters at `spec-quiz-write`; `import-handoff` locks them all and the checklist arrives with every approval gate unticked | [spec](../specs/issue-578/), [process-graph](process-graph.md), [decision-167](../decisions/decision-167.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/578) |
 | issue-568 | The walkthrough carries the reviewer briefing (2026-12-12): a work item that ran the code walkthrough posts no separate briefing; the description keeps the card, the score and a link. | [spec](../specs/issue-568/), [code walkthrough](code-walkthrough.md), [decision-162](../decisions/decision-162.md), [decision-163](../decisions/decision-163.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/568) |
 | issue-557 | Quiz only (2026-11-30): the explainer page is removed and the quizzes stay, because the quiz was the part people used. `/the-loop:quiz` and `reference/quiz.md` replace `/the-loop:explain` and `reference/explainer.md`; `templates/quiz.html` holds one JSON block rendered as text. Each quiz is its own page, committed to the branch and published as its own artifact, never a tab. The code quiz has Part 1 (the spec questions) and Part 2 (the change), and is announced in a banner at the top of the pull request for the author and every reviewer | [spec](../specs/issue-557/), [decision-157](../decisions/decision-157.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/557) |
