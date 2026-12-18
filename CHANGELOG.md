@@ -1,3 +1,9 @@
+## v21.5.1 (2026-12-18)
+
+### Fix
+
+- **issue-579**: import-handoff keeps declared skips on a shape finding (#581)
+
 ## v21.5.0 (2026-12-18)
 
 ### Feat
