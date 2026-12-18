@@ -148,8 +148,9 @@ only from an authorized reply.
 - **Least privilege.** The hook uses the work item's existing integration to add
   one comment. No new scope.
 - **Fail-closed behaviour.** Only one path yields a finding: a file that passed
-  every integrity check and then failed the section check. Every other failure,
-  including an unreadable file, demotes. Without a compiled graph the hook verifies
+  every integrity check and whose section check reports nothing but missing or
+  empty sections. Every other failure, including an unreadable file, two files in
+  one slot or a front-matter mismatch, demotes. Without a compiled graph the hook verifies
   nothing and changes nothing, as today.
 - **Abuse-case coverage.**
 

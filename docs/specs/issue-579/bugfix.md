@@ -194,6 +194,15 @@ as follows.
 - **Fail-closed.** An unknown failure kind SHALL be treated as an integrity
   failure and demote.
 
+## Earlier requirements this narrows
+
+- issue-517 R7.3 ("WHEN an artifact fails its shape check THEN the item SHALL start
+  at the step that produces that artifact"). It now applies to integrity failures
+  only.
+- issue-578 R3.4 ("IF a carried file fails its check THEN the hook SHALL demote as
+  today"). Its abuse case 5 is a hash mismatch and is unchanged; a *spec approved*
+  file that is intact and off-template is now locked and its gates stay skipped.
+
 ## Out of scope
 
 - **A section check in `the-loop handoff post` or the handoff skill.** The issue

@@ -721,21 +721,36 @@ walk lands on `requirements-approval`, the first gate that still asks.
   An opt-in row SHALL be rendered **ticked** when it is the record's `enter`
   (issue-553): a *context settled* handoff offers `context-approval` ticked. The reply
   still decides; an unticked row lets the walk pass the gate.
-- **`import-handoff` checks, then can only demote.** The session writes the carried
+- **`import-handoff` checks, then can only demote or report.** The session writes the carried
   files with `the-loop handoff import`, commits them, re-points the record with
   `the-loop handoff note`, and runs `graph complete`. The `import-handoff` exit hook then
   checks each carried artifact in chain order: the file exists, its LF bytes hash to
   the record's `sha256`, and it passes the `validate-artifacts` section check of the node
-  that produces it. On the **first** failure it names that producing node and every node
-  after it, in graph declaration order, up to (not including) `enter`. The runtime
-  removes those from `state.skips` and appends `{node, artifact, reason}` to
-  `handoffDemoted` (`handoff.demoted`). When nothing verifies, the walk starts at
-  `brainstorming`. The hook never adds a skip, so it can only make the walk longer.
+  that produces it. The first two checks are **integrity**; the third is **shape**
+  (issue-579).
+  - On the **first integrity failure** (missing, unreadable, a symlink, outside the spec
+    folder, a `sha256` mismatch) the hook names that producing node and every node after
+    it, in graph declaration order, up to (not including) `enter`. The runtime removes
+    those from `state.skips` and appends `{node, artifact, reason}` to `handoffDemoted`
+    (`handoff.demoted`). When nothing verifies, the walk starts at `brainstorming`.
+  - WHEN a carried file passes the integrity checks and misses a required section, or
+    has it empty, THEN the hook SHALL remove no skip and select no opt-in node. The
+    person who replied `the-loop execute` signed every skip for the files the record
+    names, and those are the files on disk. The file counts as verified, is locked when
+    approved in chat, and the check moves on. The runtime keeps `{node, artifact,
+    reason}` under `handoff.shapeFindings` (`handoff.shape_findings`), and the hook posts
+    **one** comment on the work item naming each file and its sections. A finding
+    already stored is not posted again; a comment that cannot be posted is a
+    degradation, not a block. The comment carries no text from a carried file.
+  - Any other finding of the section check (two files in one slot, a front-matter
+    mismatch) demotes, as an integrity failure does.
+
+  The hook never adds a skip.
 - **`current-state.md` is the first carried file, and any stage may carry it**
   (issue-553). The stage `context-settled` carries it alone and enters at
   `context-approval`, which locks it. Under a later stage the import locks it as an
   earlier artifact, and the walk enters neither context node. WHEN a carried
-  `current-state.md` fails its check THEN the hook SHALL record an opt-in selection for
+  `current-state.md` fails an integrity check THEN the hook SHALL record an opt-in selection for
   `context-gathering`, attributed to the demotion and naming the file, so the walk
   starts there. That selection only adds a phase and removes no gate.
 - **Approval stays with the gates.** Artifacts named in the record's `approved-in-chat`
@@ -1482,6 +1497,7 @@ flowchart TD
 
 | Work item | What changed | Links |
 |-----------|--------------|-------|
+| issue-579 | `import-handoff` stopped un-skipping declared skips for a missing heading (2026-12-17): a carried file that matches the record's `sha256` and misses a required section is kept, locked when approved in chat, recorded under `handoff.shapeFindings` and reported in one comment. A missing, unreadable, symlinked or hash-mismatched file still demotes. Before it, an off-template `design.md` re-opened `design` and `test-planning` after the developer had switched them off | [spec](../specs/issue-579/), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/579) |
 | issue-576 | One repository name on GitHub Enterprise (2026-12-15): a repository named with the host or without it resolves to the same `pr-loops/` folder in the graph verbs, `graph repos`, the daemon, `pr-spec-current`, `await-inner-loops` and the review scope. The short `<owner>/<repo>` is written to disk; a host-qualified folder from 21.2.1 is read where it is; two folders with state for one pull request are one loop and hold the gate. A name on another host is refused, `graph repos` included, which used to drop the host. `graph complete --pr` on a loop that has not started writes nothing and names `graph advance`. `graph pr-spec` reads no citation inside an HTML comment | [spec](../specs/issue-576/), [decision-166](../decisions/decision-166.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/576) |
 | issue-568 | The `code-walkthrough` node (2026-12-12): an agent node before `reviewer-briefing` in both loops, a `phase-selection` row ticked by default, and the exit hook `walkthrough-current` on that node, on `reviewer-briefing` and on the human approval gate. A pull request's loop follows its work item for this node (`outer-loop` provenance). | [spec](../specs/issue-568/), [code walkthrough](code-walkthrough.md), [decision-162](../decisions/decision-162.md), [decision-163](../decisions/decision-163.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/568) |
 | issue-557 | Quiz only (2026-11-30): the explainer page is gone and the quizzes stay. The `explainer` row is `quiz`, `spec-explainer` and `code-explainer` are `spec-quiz-write` and `code-quiz-write`, and the graph file's new `renamed` table translates the old names wherever state is read, so an item in flight keeps walking. The experiment rows and `explainerExperiments` are removed. Each quiz is its own page, committed under `quiz/` every time (`quiz-published`). A quiz with no questions routes around its gate on `micro`. The code quiz carries the spec questions as Part 1, and `code-quiz` puts a banner with a who-has-taken-it table in each delivering pull request's description, rebuilt from recorded state on every trigger | [spec](../specs/issue-557/), [decision-157](../decisions/decision-157.md), [decision-158](../decisions/decision-158.md), [issue](https://github.com/MadaraUchiha-314/the-loop/issues/557) |
