@@ -20,13 +20,14 @@ recorded under ``handoff.shapeFindings`` and posted once on the work item, and
 the check moves on to the next file. Only a missing or empty section is a
 finding; anything else the section check reports demotes.
 
-On the **first** integrity failure it *demotes*: the result names that producing node and
-every node after it, up to (not including) the record's ``enter``, for the
-runtime to remove from ``state.skips``. The walk then routes into the producing
-node — earlier, never later, than ``enter`` (R7.3). When no file verifies at
-all, the item starts at the first node after this one, ``brainstorming``
-(R7.5). Un-skipping only ever adds work, so the hook may be wrong in the safe
-direction only: **it never adds a skip.**
+On the **first** integrity failure it *demotes*: the result names that
+producing node and every node after it, up to (not including) the record's
+``enter``, for the runtime to remove from ``state.skips``. The walk then routes
+into the producing node — earlier, never later, than ``enter`` (R7.3). When no
+file verifies at all, the item starts at the first node after this one,
+``brainstorming`` (R7.5). A demotion removes skips the replier declared, which
+is right only because the file is not the one they declared them for. **The
+hook never adds a skip.**
 
 Artifacts the developer approved in the chat (``approved-in-chat``) and that
 verified are locked here — ``status: approved``, ``approvedBy: [<author>]`` and
