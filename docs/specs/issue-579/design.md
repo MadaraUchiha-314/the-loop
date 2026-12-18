@@ -107,7 +107,13 @@ handoff and nothing else of the state. Storing the finding there lets a re-run
 recognise it and stay silent, with no new field on the hook context.
 
 **Order with the lock.** The comment is posted only when the hook is about to pass.
-A hook that blocks on a failed lock posts nothing, so a retry does not post twice.
+A hook that blocks on a failed lock posts nothing and hands over no finding, so the
+retry that passes posts once.
+
+**A chain that blocks after the hook.** An operator may attach a hook after
+`import-handoff`. By the time that hook blocks, the comment is already posted, so
+the runtime records findings on the blocked path as well as on the passing one. A
+stored value that is not a list is replaced.
 
 **No change to routing code.** The runtime's skip routing and the handoff landing
 rule are untouched. The bug is fixed by the hook no longer asking for an un-skip.
