@@ -416,6 +416,9 @@ def import_handoff(ctx: HookContext) -> HookResult:
     if findings:
         # Fail closed, as `lock-artifacts` does: an approval this hook cannot
         # prove it recorded is not reported as recorded.
+        # Nothing was posted, so nothing is handed over as reported: the retry
+        # that passes posts the findings then.
+        data["handoffFindings"] = []
         return HookResult.blocked(NAME, findings, retriable=False, **data)
     # A finding the runtime already recorded was already posted; a blocked run
     # (above) posts nothing, so its retry does not post twice.

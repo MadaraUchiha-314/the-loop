@@ -1843,7 +1843,7 @@
   "graph.goal.request.intro": "the-loop was asked to join this work item as a contributor. It will not start until an authorized user states the intervention's purpose — in one comment, in this shape:",
   "graph.goal.request.outro": "The criteria become the definition of done: they are frozen with your name on them, carried as checkboxes, and the loop's verification gate holds until every one is met. If your `the-loop contribute` comment already contained this block, nothing more is needed.",
   "graph.handoff.findings.heading": "🤖 _the-loop_ — **handed-off files kept as carried**",
-  "graph.handoff.findings.kept": "No phase was re-opened: each file matches the handoff record, so the phases declared skipped at phase selection stay skipped. Add the sections if a later phase or reviewer needs them.",
+  "graph.handoff.findings.kept": "No phase was re-opened for these files: each one matches the handoff record, so the phase that would have written it stays skipped as declared at phase selection. Add the sections if a later phase or reviewer needs them.",
   "graph.handoff.findings.row": "- `{artifact}` — {reason}",
   "graph.quiz.committed": "Or open the committed page in your browser with one of:",
   "graph.quiz.committed-only": "Open the committed page in your browser with one of:",

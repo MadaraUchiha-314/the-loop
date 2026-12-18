@@ -1073,6 +1073,62 @@ def test_a_shape_finding_is_posted_once(repo, _hermetic_graph_integration):
     assert len(state.handoff["shapeFindings"]) == 1
 
 
+def test_a_finding_is_kept_when_a_later_hook_blocks_the_chain(
+    repo, _hermetic_graph_integration
+):
+    """Requirement: docs/specs/issue-579/bugfix.md R3.3 — the hook has posted
+    by the time a hook after it blocks, so the blocked path keeps the finding
+    and the retry posts nothing. A stored value the-loop did not write is
+    replaced rather than left to defeat the check."""
+    _write(repo, DESIGN_SETTLED)
+    record = _design_record()
+    _state(repo, record, skips=DESIGN_SETTLED_SKIPS)
+    state = WorkItemState.load(_spec(repo), WORK_ITEM)
+    state.handoff["shapeFindings"] = {}
+    first = import_handoff(replace(_ctx(repo, record), handoff=state.handoff))
+    item = WorkItem(ref=REF, id=WORK_ITEM, spec_dir=_spec(repo))
+    blocked = ChainOutcome(status="block", results=[first])
+    assert Runtime._record_handoff_findings(state, item, blocked)
+    assert len(state.handoff["shapeFindings"]) == 1
+    import_handoff(replace(_ctx(repo, record), handoff=state.handoff))
+    assert len(_posted(_hermetic_graph_integration)) == 1
+
+
+def test_a_hook_that_blocks_on_a_lock_hands_over_no_finding(repo, monkeypatch):
+    """Nothing was posted, so nothing is recorded as reported."""
+    monkeypatch.setattr(
+        "the_loop.graph.hooks.handoff._lock", lambda *a, **k: "could not lock"
+    )
+    files = {"brainstorm.md": NO_SECTIONS, "requirements.md": REQUIREMENTS}
+    _write(repo, files)
+    result = import_handoff(_ctx(repo, _record(files, approved=("brainstorm.md",))))
+    assert result.status == "block"
+    assert result.data["handoffFindings"] == []
+
+
+def test_an_empty_required_section_is_a_finding(repo):
+    files = {
+        "brainstorm.md": BRAINSTORM,
+        "requirements.md": REQUIREMENTS_NO_SECURITY + "\n## Security considerations\n",
+    }
+    _write(repo, files)
+    result = _demote(repo, _record(files))
+    assert result.demoted == [] and result.unskip == []
+    (finding,) = result.findings
+    assert finding["reason"] == "required section is empty: Security considerations"
+
+
+def test_an_unreadable_carried_file_demotes(repo):
+    """Fail closed: a file that cannot be read is never a finding."""
+    files = {"brainstorm.md": BRAINSTORM, "requirements.md": REQUIREMENTS}
+    _write(repo, files)
+    (_spec(repo) / "requirements.md").write_bytes(b"\xff\xfe not utf-8")
+    result = _demote(repo, _record(files))
+    assert result.findings == []
+    assert result.demoted[0]["node"] == "requirements-definition"
+    assert "could not be read" in result.demoted[0]["reason"]
+
+
 def test_a_comment_that_cannot_be_posted_does_not_stop_the_walk(repo, monkeypatch):
     """Requirement: docs/specs/issue-579/bugfix.md R3.4 — recorded as a
     degradation (`error` on a passing result), and the walk moves on."""
