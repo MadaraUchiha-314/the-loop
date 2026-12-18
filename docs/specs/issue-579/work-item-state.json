@@ -1,7 +1,7 @@
 {
   "version": 1,
   "workItem": "issue-579",
-  "currentNode": "design",
+  "currentNode": "test-planning",
   "nodes": {
     "phase-selection": {
       "attempts": 1,
@@ -53,10 +53,26 @@
     },
     "design": {
       "attempts": 1,
-      "outcome": "",
+      "outcome": "pass",
       "enteredAt": "2026-12-18T07:24:47+00:00",
-      "exitedAt": "",
+      "exitedAt": "2026-12-18T07:26:10+00:00",
       "lastBlock": "`enforces-boundaries-from` did not pass:\n- boundary named upstream is unanswered here: trust boundary",
+      "forced": false
+    },
+    "design-critic-review": {
+      "attempts": 0,
+      "outcome": "skipped",
+      "enteredAt": "2026-12-18T07:26:10+00:00",
+      "exitedAt": "2026-12-18T07:26:10+00:00",
+      "lastBlock": "",
+      "forced": false
+    },
+    "test-planning": {
+      "attempts": 1,
+      "outcome": "",
+      "enteredAt": "2026-12-18T07:26:10+00:00",
+      "exitedAt": "",
+      "lastBlock": "",
       "forced": false
     }
   },
@@ -303,7 +319,7 @@
       "by": "cli"
     },
     "design": {
-      "at": "2026-12-18T07:26:01+00:00",
+      "at": "2026-12-18T07:26:10+00:00",
       "by": "cli"
     }
   },
@@ -386,6 +402,6 @@
     }
   ],
   "loop": "pdlc-work-item-loop",
-  "phase": "design",
+  "phase": "test-planning",
   "claudeDoc": true
 }
